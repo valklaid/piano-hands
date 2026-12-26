@@ -117,7 +117,7 @@ function drawPlace() {
     songs: [...songs].sort((a, b) => L.LEVELS.indexOf(a.level) - L.LEVELS.indexOf(b.level) || !!b.mine - !!a.mine || (a.mine ? (a.id < b.id) - (a.id > b.id) : 0)), last, now: new Date(), warmups: songs.filter(s => s.warmup), handName: HandTypes.typeOf(saved.hand).name, saved,
     resume: last ? L.resumeText(saved, last) : '', started: s => !!saved.at[s.id], doneIn: s => L.partsDone(saved, s), partDone: (s, p) => L.partDone(saved, s, p),
   }, redo = () => { save(); drawPlace(); }, go = {
-    redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, keep: k => { save(); if (k === 'hand') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
+    redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, keep: k => { save(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
     note: m => { const mine = ++noted, since = performance.now(); Sound.start(); Sound.load(Welcome.HEAR).then(() => { if (mine === noted && place === 'welcome' && !song && performance.now() - since < 700) Sound.play(m, null, { key: 0.6, ring: 0.6 }); }); }, // a recording that comes too late stays silent
     mute: () => { saved.mute = !saved.mute; Sound.mute(saved.mute); redo(); }, volume: (k, v) => { const e = document.querySelector(`#soundbox [data-vol=${k}]`); e.value = v; e.oninput(); },
     open: (id, to) => { Sound.start(); autoplay = !!songs.find(s => s.id === id).demo; if (to) saved.at[id] = { part: to.part, stage: to.stage, mode: to.mode }; location.hash = id; }, to: id => { location.hash = id; }, upload: () => Uploads.show(), hands: openHands, help: openHelp, remove: id => Uploads.remove(id), rename: (id, name) => Uploads.rename(id, name),
@@ -323,18 +323,24 @@ $('cable').onclick = () => {
 $('waitfor').onclick = () => { saved.wait = !saved.wait; ended = false; save(); earSwitches(); if (song) { if (playing) toggle(false); draw(); } };
 $('phones').onclick = () => { saved.phones = !saved.phones; save(); earSwitches(); if (song) draw(); };
 earSwitches();
-let preview = null, chosen = saved.hand, beat = 0;
+let preview = null, chosen = saved.hand, sex = '', beat = 0;
 const handBtn = () => { $('hands').textContent = `Change hands: ${HandTypes.typeOf(saved.hand).name.toLowerCase()}`; };
 function choose(id) {
   chosen = id; const t = HandTypes.typeOf(id); preview?.setHand(id);
   for (const b of $('types').children) { b.setAttribute('aria-checked', b.value === id); b.tabIndex = b.value === id ? 0 : -1; }
   const n = song ? HandTypes.tooWide(song.whole, 'both', id).length : 0;
-  $('handnote').textContent = n ? `${n} ${n === 1 ? 'chord' : 'chords'} in ${song.title} would be too wide for this hand.` : song ? `Every chord in ${song.title} fits this hand.` : 'All four types are drawn at the same scale.';
+  $('handnote').textContent = n ? `${n} ${n === 1 ? 'chord' : 'chords'} in ${song.title} would be too wide for this hand.` : song ? `Every chord in ${song.title} fits this hand.` : 'Every hand is drawn at the same scale.';
 }
+// The list for female, male or everyone. It is saved together with the hand.
+function listHands(v) {
+  sex = v; for (const b of $('sexes').children) b.setAttribute('aria-pressed', b.value === sex);
+  $('types').replaceChildren(...HandTypes.forSex(sex).map(t => { const b = el('button', { value: t.id, onclick: () => choose(t.id) }, el('strong', { textContent: sex ? t.short : t.name.replace(/(’s)? hand$/, '') }), el('span', { textContent: t.about }), el('small', { textContent: `${t.sex ? '' : 'About '}${Math.round(t.length)} cm long, ${t.keys} white keys` })); b.setAttribute('role', 'radio'); return b; }));
+}
+$('sexes').onclick = e => { const b = e.target.closest('button'); if (!b) return; listHands(b.value); choose(HandTypes.swap(chosen, sex)); $('types').querySelector('[aria-checked=true]').scrollIntoView({ block: 'nearest' }); };
 function openHands() {
   if (playing) toggle(false); panel(null); $('handbox').showModal();
   if (!preview && stage3d) try { preview = createHandShow($('handview')); } catch (e) { console.error(e); }
-  palms(false); hue(); choose(saved.hand); $('types').querySelector('[aria-checked=true]').focus();
+  palms(false); hue(); listHands(HandTypes.sexOf(saved.about)); choose(HandTypes.swap(saved.hand, sex)); $('types').querySelector('[aria-checked=true]').focus();
 }
 function palms(on) { $('palms').textContent = on ? 'Show backs' : 'Show palms'; $('handview').setAttribute('aria-label', `Your left and right hand, open, seen from the ${on ? 'palm' : 'back'}`); preview?.turn(on); }
 function hue() { // the chosen hand colour, on the hands and by name
@@ -511,15 +517,14 @@ for (const e of document.querySelectorAll('[data-vol]')) {
   const k = e.dataset.vol, say = () => { e.previousElementSibling.textContent = `${e.value}%`; }; e.value = Math.round(saved.vol[k] * 100); Sound.volume(k, saved.vol[k]); say();
   e.oninput = () => { saved.vol[k] = e.value / 100; Sound.volume(k, saved.vol[k]); say(); save(); };
 }
-$('types').append(...HandTypes.TYPES.map(t => { const b = el('button', { value: t.id, onclick: () => choose(t.id) }, el('strong', { textContent: t.name }), el('span', { textContent: t.about }), el('small', { textContent: `${Math.round(t.length)} cm long, ${t.id === 'large' || t.id === 'small' ? '' : 'about '}${Math.round(t.span)} cm stretch` })); b.setAttribute('role', 'radio'); return b; }));
 $('types').onkeydown = e => {
-  const ids = HandTypes.TYPES.map(t => t.id), d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
+  const ids = HandTypes.forSex(sex).map(t => t.id), d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
   e.preventDefault(); choose(ids[(ids.indexOf(chosen) + d + ids.length) % ids.length]); $('types').querySelector('[aria-checked=true]').focus();
 };
 $('paintprev').onclick = () => recolour(-1); $('paintnext').onclick = () => recolour(1); $('palms').onclick = e => palms(e.target.textContent === 'Show palms');
 $('hands').onclick = openHands; $('handno').onclick = () => $('handbox').close();
 $('handyes').onclick = () => {
-  saved.hand = chosen; save(); stage3d?.setHand(chosen); stage3d?.snap(); handBtn(); $('handbox').close(); if (song?.mine) Uploads.refit(song.id); if (!song) drawPlace();
+  saved.hand = chosen; if (sex) saved.about.gender = sex; else delete saved.about.gender; save(); stage3d?.setHand(chosen); stage3d?.snap(); handBtn(); $('handbox').close(); if (song?.mine) Uploads.refit(song.id); if (!song) drawPlace();
   if (song) { strip(); draw(); }
 };
 $('pedal').onclick = () => {

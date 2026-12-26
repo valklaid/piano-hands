@@ -254,6 +254,7 @@ function next({ part, stage, mode }, song) {
 // wait: stay on a note until it is played right. phones: headphones on, so the app may sound while the microphone listens.
 // sheet: sheet music in a lesson, 'off', 'with' the hands or 'only'.
 // paint: the colour of the hands (js/colours.js), and before: what it was before colour-blind mode. look: 'device', 'light' or 'dark'. safe: colour-blind mode. vol: how loud each kind of sound is, 0 to 1. at[id].bars: a run of bars being looped.
+const HANDTYPES = ['large', 'small', 'older', 'young', ...['female', 'male'].flatMap(s => ['small', 'large', 'extra-large'].map(z => `${s}-${z}`))]; // js/hand-types.js
 const VOLUMES = { piano: 1, click: 0.6, music: 0.5 };
 // likes: hearts by song id. wait: pause until the right notes are played. stars: 1 to 3 by song id. days: seconds practised by date. goal: practice days a week.
 // remind: weekdays (0 is Sunday) and a time for the calendar event. course: 'done' or 'skipped' by lesson id.
@@ -265,7 +266,7 @@ function loadProgress(text) {
   const songs = {};
   for (const [id, v] of Object.entries(obj(p.songs))) songs[id] = obj(v);
   const at = obj(p.at), last = typeof p.last === 'string' ? p.last : p.last ? '' : Object.keys(at).pop() || '';
-  return { songs, at, last, click: p.click === true, mute: p.mute === true, words: p.words !== false, welcome: p.welcome === true, about: some(p.about, v => typeof v === 'string' || Array.isArray(v) && v.every(x => typeof x === 'string')), hand: ['large', 'small', 'older', 'young'].includes(p.hand) ? p.hand : 'large', pedal: p.pedal === true, speed: [0.25, 0.5, 0.75, 1].includes(p.speed) ? p.speed : 0.5,
+  return { songs, at, last, click: p.click === true, mute: p.mute === true, words: p.words !== false, welcome: p.welcome === true, about: some(p.about, v => typeof v === 'string' || Array.isArray(v) && v.every(x => typeof x === 'string')), hand: HANDTYPES.includes(p.hand) ? p.hand : 'large', pedal: p.pedal === true, speed: [0.25, 0.5, 0.75, 1].includes(p.speed) ? p.speed : 0.5,
     paint: typeof p.paint === 'string' ? p.paint : 'tone-4', before: typeof p.before === 'string' ? p.before : 'tone-4',
     likes: some(p.likes, v => v === 1), backing: p.backing === true, goals: some(p.goals, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 7), wait: p.wait !== false, stars: some(p.stars, v => [1, 2, 3].includes(v)), days: some(p.days, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && v > 0), goal: Number.isInteger(p.goal) && p.goal >= 1 && p.goal <= 7 ? p.goal : 3,
     remind: { days: Array.isArray(p.remind?.days) ? p.remind.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [], time: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.remind?.time) ? p.remind.time : '18:00' }, course: some(p.course, v => v === 'done' || v === 'skipped'),

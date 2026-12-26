@@ -78,8 +78,8 @@ function turn({ x, z, tips }, keys, by, H = BIG) {
   const go = (a, qx, qz) => { const c = Math.cos(a), s = Math.sin(a); return [px + c * (qx - px) - s * (qz - pz), pz + s * (qx - px) + c * (qz - pz)]; };
   const far = (a, f) => { const { base } = H[f], [bx, bz] = go(a, x + base[0], z + base[2]); return Math.hypot(tips[f][0] - bx, tips[f][1] - 0.8 - base[1], tips[f][2] - bz) / lengths(f, H).reduce((s, l) => s + l); };
   const good = a => on.every(k => far(a, k.f) <= Math.max(0.985, far(0, k.f)) && far(a, k.f) >= Math.min(0.55, far(0, k.f)));
-  let a = by, much = 1; for (let n = 0; n < 8 && !good(a); n++) a = n < 7 ? by * (much *= 0.75) : 0;
-  if (a && a !== by) for (let lo = much, hi = much / 0.75, n = 0; n < 3; n++) { const k = (lo + hi) / 2; good(by * k) ? lo = k : hi = k; a = by * lo; } // close to the furthest it can turn, so that a small change stays small
+  let a = by, much = 1; for (let n = 0; n < 16 && !good(a); n++) a = n < 15 ? by * (much *= 0.75) : 0;
+  if (a && a !== by) for (let lo = much, hi = much / 0.75, n = 0; n < 8; n++) { const k = (lo + hi) / 2; good(by * k) ? lo = k : hi = k; a = by * lo; } // close to the furthest it can turn, so that a small change stays small
   const stay = keys.filter(k => !k.idle || tips[k.f][0] === k.x && far(a, k.f) < 0.985 && far(a, k.f) > 0.55).map(k => k.f).sort(), [nx, nz] = go(a, x, z);
   const out = tips.map((t, f) => { if (stay.includes(f)) return [...t]; // a waiting finger that can't keep its key rests with the hand
     const lost = keys.some(k => k.f === f), [qx, qz] = lost ? go(a, restTip(f)[0] + x, restTip(f)[2] + z * 0.6) : go(a, t[0], t[2]); return [qx, restTip(f)[1] + (qz < -5.6 ? 1.4 : 0), qz]; });

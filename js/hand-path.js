@@ -4,11 +4,18 @@
 const L = Lesson, GRID = 0.25;
 // How many white keys each finger can open away from its resting key, thumb first, while the palm stays still.
 // The outer fingers' limits were read off the 3D hands (Pose.place); fingers 2 to 4 are held to a comfortable part of that, scaled by the hand's stretch.
+// These four hands were measured. Every other one gets its limits from its own stretch, between or beyond them, so only size counts and never whose hand it is.
 const OPEN = { large: [2, 1.4, 1, 1.2, 1.5], small: [1.5, 1.1, 0.8, 0.95, 1], older: [1.5, 0.95, 0.7, 0.8, 1], young: [1, 0.55, 0.4, 0.5, 0.5] };
 const CLOSE = { large: [1.3, 1, 1, 1, 1.3], small: [1.2, 0.9, 0.8, 0.9, 1.2], older: [1.1, 0.85, 0.7, 0.85, 1.1], young: [1, 0.75, 0.4, 0.75, 1] }; // and how far it can fold in
+const KNOWN = ['young', 'older', 'small', 'large'], spanOf = id => HandTypes.typeOf(id).room, limits = {};
+function limit(table, type, f) {
+  const x = spanOf(type), up = KNOWN.findIndex(k => spanOf(k) >= x), at = up < 0 ? KNOWN.length - 1 : Math.max(1, up), a = KNOWN[at - 1], b = KNOWN[at];
+  return table[a][f] + (table[b][f] - table[a][f]) * (x - spanOf(a)) / (spanOf(b) - spanOf(a));
+}
+const limitsOf = type => limits[type] ||= { out: OPEN.large.map((_, f) => limit(OPEN, type, f)), back: CLOSE.large.map((_, f) => limit(CLOSE, type, f)) };
 // The places from which this finger reaches this key without moving the hand: [lowest, highest].
 function reach(n, type) {
-  const f = n.finger - 1, out = (OPEN[type] || OPEN.large)[f], back = (CLOSE[type] || CLOSE.large)[f], c = L.anchor([n]);
+  const f = n.finger - 1, out = limitsOf(type).out[f], back = limitsOf(type).back[f], c = L.anchor([n]);
   return (f < 2) === (n.hand === 'right') ? [c - back, c + out] : [c - out, c + back];
 }
 // The places that serve every one of these notes. When none does, the middle of what is missing: every finger is then short by the same amount.
@@ -43,5 +50,5 @@ function waiting(steps, places, i) {
   };
   look(1); look(-1); return out;
 }
-globalThis.HandPath = { reach, zone, plan, waiting, OPEN, CLOSE };
+globalThis.HandPath = { spanOf, reach, zone, plan, waiting, OPEN, CLOSE };
 }

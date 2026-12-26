@@ -1,32 +1,56 @@
 // The hands a learner can choose, in centimetres, from published measurements (see hands/HAND-TYPES.md).
-// Adults: US Air Force surveys by Garrett, 1970. Stretch: Boyle, Boyle and Booker, 2015. Children: Wen 2020 and Porter; "about" values are estimates.
+// Adults: US Air Force surveys by Garrett, 1970. Stretch: 473 adult pianists, Boyle, Boyle and Booker, 2015. Children: Wen 2020 and Porter; "about" values are estimates.
 {
 // fingers: visible length, thumb first. mid and end: [width, depth] at the middle and last joint (the thumb has one joint, used for both).
-const TYPES = [
-  { id: 'large', name: 'Large adult hand', about: 'Broad palm with long, thick fingers. Can just reach a tenth.', length: 19.7, breadth: 8.97, thick: 3.28, span: 22.6, soft: 0,
-    fingers: [5.87, 7.52, 8.56, 8.05, 6.15], mid: [[2.29, 2.01], [2.13, 1.96], [2.18, 2.01], [2.01, 1.88], [1.78, 1.68]], end: [[2.29, 2.01], [1.83, 1.55], [1.83, 1.60], [1.73, 1.52], [1.57, 1.37]] },
-  { id: 'small', name: 'Small adult hand', about: 'Narrower palm with slimmer fingers. Reaches an octave.', length: 17.9, breadth: 7.70, thick: 2.77, span: 20.1, soft: 0.15,
+// The two averages keep the ids 'large' (male) and 'small' (female), because saved progress already uses them.
+const AVERAGE = {
+  female: { id: 'small', soft: 0.15, length: 17.9, breadth: 7.70, thick: 2.77, span: 20.1,
     fingers: [5.38, 6.91, 7.80, 7.32, 5.46], mid: [[1.91, 1.68], [1.83, 1.63], [1.83, 1.68], [1.70, 1.57], [1.45, 1.40]], end: [[1.91, 1.68], [1.55, 1.30], [1.52, 1.32], [1.45, 1.24], [1.32, 1.14]] },
-  { id: 'older', name: 'Older child’s hand', about: 'About 10 to 11 years old. Slim fingers. An octave is a stretch.', length: 16.7, breadth: 7.6, thick: 2.6, span: 19.0, soft: 0.55,
+  male: { id: 'large', soft: 0, length: 19.7, breadth: 8.97, thick: 3.28, span: 22.6,
+    fingers: [5.87, 7.52, 8.56, 8.05, 6.15], mid: [[2.29, 2.01], [2.13, 1.96], [2.18, 2.01], [2.01, 1.88], [1.78, 1.68]], end: [[2.29, 2.01], [1.83, 1.55], [1.83, 1.60], [1.73, 1.52], [1.57, 1.37]] },
+};
+// How much people differ (standard deviations): Garrett for the hand, Boyle for the stretch.
+const SPREAD = { female: { length: 0.86, breadth: 0.38, span: 1.35 }, male: { length: 0.94, breadth: 0.5, span: 1.43 } };
+// Length and stretch go up together here, which is an estimate. Width follows less (their measured correlation is 0.545), so longer hands are slimmer for their length.
+const SIZES = [['small', -1.28, 'Shorter than about 9 in 10 WHO hands.'], ['average', 0, 'The middle of all WHO hands.'], ['large', 1, 'Longer than about 5 in 6 WHO hands.'], ['extra large', 2, 'Longer than almost all WHO hands.']];
+const cut = v => Math.round(v * 100) / 100, cap = s => s[0].toUpperCase() + s.slice(1);
+function adult(sex, [size, z, about]) {
+  const a = AVERAGE[sex], s = SPREAD[sex], length = a.length + z * s.length, breadth = a.breadth + z * 0.545 * s.breadth, long = length / a.length, wide = breadth / a.breadth, joint = l => l.map(p => p.map(v => cut(v * wide)));
+  return { id: z ? `${sex}-${size.replace(' ', '-')}` : a.id, sex, size, short: cap(size), name: `${cap(size)} ${sex} hand`, about: about.replace('WHO', sex === 'female' ? 'women’s' : 'men’s'),
+    length: cut(length), breadth: cut(breadth), thick: cut(a.thick * wide), span: cut(a.span + z * s.span), soft: a.soft, fingers: a.fingers.map(v => cut(v * long)), mid: joint(a.mid), end: joint(a.end) };
+}
+const TYPES = [
+  ...['female', 'male'].flatMap(sex => SIZES.map(s => adult(sex, s))),
+  { id: 'older', short: 'Older child', name: 'Older child’s hand', about: 'About 10 to 11 years old. Slim fingers.', length: 16.7, breadth: 7.6, thick: 2.6, span: 19.0, soft: 0.55,
     fingers: [5.3, 6.5, 7.2, 6.7, 5.5], mid: [[1.79, 1.6], [1.61, 1.46], [1.63, 1.48], [1.54, 1.40], [1.41, 1.28]], end: [[1.79, 1.6], [1.40, 1.2], [1.42, 1.22], [1.34, 1.16], [1.23, 1.07]] },
-  { id: 'young', name: 'Young child’s hand', about: 'About 6 to 7 years old. Small palm and short, rounded fingers. Reaches seven white keys.', length: 13.9, breadth: 6.4, thick: 2.2, span: 15.8, soft: 1,
+  { id: 'young', short: 'Young child', name: 'Young child’s hand', about: 'About 6 to 7 years old. Small palm and short, rounded fingers.', length: 13.9, breadth: 6.4, thick: 2.2, span: 15.8, soft: 1,
     fingers: [4.5, 5.4, 5.9, 5.3, 4.5], mid: [[1.56, 1.42], [1.40, 1.27], [1.43, 1.30], [1.35, 1.22], [1.23, 1.12]], end: [[1.56, 1.42], [1.22, 1.06], [1.24, 1.08], [1.17, 1.02], [1.07, 0.93]] },
 ];
-const typeOf = id => TYPES.find(t => t.id === id) || TYPES[0];
+const typeOf = id => TYPES.find(t => t.id === id) || TYPES.find(t => t.id === 'large');
+// Female or male, as answered in the welcome or chosen with the hands (saved.about.gender). Anything else counts as not answered.
+const sexOf = about => ['female', 'male'].includes(about?.gender) ? about.gender : '';
+// The hands to choose from: one sex and both children, or everything when it isn't known.
+const forSex = sex => ['female', 'male'].includes(sex) ? TYPES.filter(t => !t.sex || t.sex === sex) : TYPES;
+// The same size of hand on the other list. Children's hands are on both.
+const swap = (id, sex) => { const t = typeOf(id); return t.sex && sex && t.sex !== sex ? TYPES.find(o => o.sex === sex && o.size === t.size).id : t.id; };
 
 /* ---------- what the hand can reach ---------- */
-const KEY = 2.35;
+// room: the stretch that this palm, thumb and little finger can carry. It is less than the span for a long stretch on slim fingers, whose inner fingers would else be drawn past their bones.
+for (const t of TYPES) t.room = Math.min(t.span, 1.085 * (t.breadth + t.fingers[0] + t.fingers[4]));
+const KEY = 2.35, EDGE = 0.55;
 // Each pair's stretch as a share of 1 to 5. Thumb pairs: Parncutt 1997. 2 and 5: Boyle 2015. The other pairs are estimates.
 const SHARE = { 12: 10 / 15, 13: 12 / 15, 14: 14 / 15, 15: 1, 23: 0.36, 24: 0.56, 25: 0.76, 34: 0.3, 35: 0.56, 45: 0.36 };
 // '' fits, 'stretch' is possible but tight, 'wide' is out of reach. An octave needs 17.0 cm at the very least, and 19.3 to be comfortable.
 function fit(notes, id) {
-  const { span } = typeOf(id); let most = 0;
+  const { span, room } = typeOf(id); let most = 0;
   notes.forEach((a, i) => notes.slice(i + 1).forEach(b => {
     const share = SHARE[Math.min(a.finger, b.finger) * 10 + Math.max(a.finger, b.finger)]; if (!share || a.hand !== b.hand) return;
-    most = Math.max(most, (Math.abs(Lesson.keyPos(a.midi) - Lesson.keyPos(b.midi)) * KEY + 0.55) / (span * share));
+    most = Math.max(most, (Math.abs(Lesson.keyPos(a.midi) - Lesson.keyPos(b.midi)) * KEY + EDGE) / ((share === 1 ? span : room) * share));
   }));
   return most > 1 ? 'wide' : most > 0.88 ? 'stretch' : '';
 }
+// How many white keys, first to last, thumb and little finger can hold together. It is the same sum as in fit.
+for (const t of TYPES) t.keys = Math.floor((t.span - EDGE) / KEY) + 1;
 // The first note of every chord in a part that this hand can't reach.
 const tooWide = (part, stage, id) => Lesson.HANDS.filter(hand => Lesson.inStage({ hand }, stage))
   .flatMap(hand => Lesson.steps(part, hand).filter(s => fit([...s.held, ...s.notes], id) === 'wide').map(s => s.notes[0]));
@@ -99,5 +123,5 @@ function measure(id) {
     mid: rest.map((j, f) => { const k = f ? 1 : 2, fr = frame(j[k - 1], j[k], NAIL_UP[f]); return range(p.map((_, i) => i).filter(i => of(i, f) > 0.6 && Math.abs(dot(sub(p[i], j[k]), fr.d)) < 0.5).map(i => dot(q[i], fr.s))); }),
   };
 }
-globalThis.HandTypes = { TYPES, typeOf, fit, tooWide, shape, joints, warp, skin, measure, frame, rest, NAIL_UP };
+globalThis.HandTypes = { TYPES, typeOf, sexOf, forSex, swap, fit, tooWide, shape, joints, warp, skin, measure, frame, rest, NAIL_UP };
 }
