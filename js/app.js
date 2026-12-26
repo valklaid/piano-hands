@@ -334,13 +334,14 @@ function choose(id) {
 // The list for female, male or everyone. It is saved together with the hand.
 function listHands(v) {
   sex = v; for (const b of $('sexes').children) b.setAttribute('aria-pressed', b.value === sex);
+  $('types').ariaLabel = sex ? `Hand types, ${sex} and children` : 'Hand types, all';
   $('types').replaceChildren(...HandTypes.forSex(sex).map(t => { const b = el('button', { value: t.id, onclick: () => choose(t.id) }, el('strong', { textContent: sex ? t.short : t.name.replace(/(’s)? hand$/, '') }), el('span', { textContent: t.about }), el('small', { textContent: `${t.sex ? '' : 'About '}${Math.round(t.length)} cm long, ${t.keys} white keys` })); b.setAttribute('role', 'radio'); return b; }));
 }
-$('sexes').onclick = e => { const b = e.target.closest('button'); if (!b) return; listHands(b.value); choose(HandTypes.swap(chosen, sex)); $('types').querySelector('[aria-checked=true]').scrollIntoView({ block: 'nearest' }); };
+$('sexes').onclick = e => { const b = e.target.closest('button'); if (!b) return; listHands(b.value); choose(HandTypes.swap(chosen, sex)); $('handsaid').textContent = `${HandTypes.forSex(sex).length} hands. Chosen: ${HandTypes.typeOf(chosen).name.toLowerCase()}.`; $('types').querySelector('[aria-checked=true]').scrollIntoView({ block: 'nearest' }); };
 function openHands() {
   if (playing) toggle(false); panel(null); $('handbox').showModal();
   if (!preview && stage3d) try { preview = createHandShow($('handview')); } catch (e) { console.error(e); }
-  palms(false); hue(); listHands(HandTypes.sexOf(saved.about)); choose(HandTypes.swap(saved.hand, sex)); $('types').querySelector('[aria-checked=true]').focus();
+  palms(false); hue(); $('handsaid').textContent = ''; listHands(HandTypes.sexOf(saved.about)); choose(HandTypes.swap(saved.hand, sex)); $('types').querySelector('[aria-checked=true]').focus();
 }
 function palms(on) { $('palms').textContent = on ? 'Show backs' : 'Show palms'; $('handview').setAttribute('aria-label', `Your left and right hand, open, seen from the ${on ? 'palm' : 'back'}`); preview?.turn(on); }
 function hue() { // the chosen hand colour, on the hands and by name

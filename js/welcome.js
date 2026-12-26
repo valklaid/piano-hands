@@ -9,8 +9,8 @@ const ASK = [
   { k: 'reads', when: a => a.level !== 'none', q: 'Can you read sheet music?', note: 'If you choose Yes, the letters inside the notes are turned off.', opts: () => [['no', 'Not yet'], ['little', 'A little'], ['yes', 'Yes']] },
   { k: 'why', many: true, two: true, q: 'What do you want to do?', note: 'Choose as many as you like.', opts: () => [['songs', 'Play songs I love'], ['zero', 'Start from zero'], ['back', 'Get back into it'], ['lessons', 'Get ready for lessons']] },
   { k: 'music', many: true, two: true, q: 'What music do you like?', note: 'Choose as many as you like.', opts: () => [['Classical', 'Classical'], ['Folk and hymns', 'Folk and hymns'], ['Nursery rhyme', 'Nursery rhymes'], ['Carol', 'Christmas carols'], ['pop', 'Pop and film'], ['all', 'A bit of everything']] },
-  { k: 'gender', q: 'Are you female or male?', note: 'This only chooses which hand sizes you see next.', opts: () => [['female', 'Female'], ['male', 'Male']] },
-  { k: 'hand', q: 'Which hand size is closest to yours?', note: a => `Length from wrist to middle fingertip${HandTypes.sexOf(a) ? ', and the white keys it reaches' : ''}.${suggested(a) ? ` ${HandTypes.typeOf(suggested(a)).short} is a good first guess.` : ''}`,
+  { k: 'gender', q: 'Are you female or male?', note: 'This chooses which hand sizes you see.', opts: () => [['female', 'Female'], ['male', 'Male']] },
+  { k: 'hand', q: 'Which hand size is closest to yours?', note: a => `Length from wrist to middle fingertip${HandTypes.sexOf(a) || child(a) ? ', and the white keys it reaches' : ''}.${!a.age && !HandTypes.sexOf(a) ? ' Children’s sizes are in Settings.' : ''}${suggested(a) ? ` ${HandTypes.typeOf(suggested(a)).short} is a good first guess.` : ''}`,
     opts: a => sizes(a).map(t => [t.id, t.short, t.sex && sizes(a).some(o => o.sex && o.sex !== t.sex) ? `${t.sex === 'female' ? 'Female' : 'Male'} ${Math.round(t.length)}\u00a0cm` : `${Math.round(t.length)}\u00a0cm, ${t.keys}\u00a0keys`]) },
 ];
 const asked = a => ASK.filter(q => !q.when || q.when(a));
@@ -28,7 +28,7 @@ const has = (saved, k, v) => [answer(saved, k)].flat().includes(v);
 function put(saved, k, v, now) {
   const a = saved.about; if (ASK.find(q => q.k === k)?.many) { const l = [a[k] || []].flat(), next = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (next.length) a[k] = next; else delete a[k]; return; }
   a[k] = v;
-  if (k === 'hand') saved.hand = v; if (k === 'gender') { saved.hand = HandTypes.swap(saved.hand, v); if (a.hand) a.hand = saved.hand; } if (k === 'goal') Rewards.setGoal(saved, +v, now); if (k === 'reads') saved.letters = v !== 'yes'; if (k === 'level' && v === 'none') { delete a.reads; saved.letters = true; } // someone new isn't asked, and needs the letters
+  if (k === 'hand') saved.hand = v; if (k === 'gender' && (a.hand || !used(saved))) { saved.hand = HandTypes.swap(saved.hand, v); if (a.hand) a.hand = saved.hand; } if (k === 'goal') Rewards.setGoal(saved, +v, now); if (k === 'reads') saved.letters = v !== 'yes'; if (k === 'level' && v === 'none') { delete a.reads; saved.letters = true; } // someone new isn't asked, and needs the letters
 }
 // From the easiest song to the hardest.
 const ORDER = ['hot-cross-buns', 'mary-lamb', 'ode-to-joy', 'twinkle', 'au-clair', 'frere-jacques', 'london-bridge', 'jingle-bells', 'saints', 'amazing-grace', 'silent-night', 'minuet-in-g', 'fur-elise'];
@@ -49,7 +49,7 @@ const tips = a => [[a.music || []].flat().includes('pop') && 'For pop and film s
 /* ---------- drawing ---------- */
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
-const NOTES = [60, 62, 64, 65, 67, 69], HEAR = Array.from({ length: 24 }, (_, i) => 53 + i), STAY = 420; // each answer plays a white key from middle C up; ms an answer is seen before the next question
+const NOTES = [60, 62, 64, 65, 67, 69, 71, 72], HEAR = Array.from({ length: 24 }, (_, i) => 53 + i), STAY = 420; // each answer plays a white key from middle C up; ms an answer is seen before the next question
 let step = 0, timer = 0, seen = null;
 // step: 0 opening, then the questions asked, then the plan and the first note
 const begin = () => { clearTimeout(timer); step = 0; seen = null; };

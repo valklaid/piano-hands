@@ -32,7 +32,7 @@ const sexOf = about => ['female', 'male'].includes(about?.gender) ? about.gender
 // The hands to choose from: one sex and both children, or everything when it isn't known.
 const forSex = sex => ['female', 'male'].includes(sex) ? TYPES.filter(t => !t.sex || t.sex === sex) : TYPES;
 // The same size of hand on the other list. Children's hands are on both.
-const swap = (id, sex) => { const t = typeOf(id); return t.sex && sex && t.sex !== sex ? TYPES.find(o => o.sex === sex && o.size === t.size).id : t.id; };
+const swap = (id, sex) => { const t = typeOf(id); return t.sex && ['female', 'male'].includes(sex) && t.sex !== sex ? TYPES.find(o => o.sex === sex && o.size === t.size).id : t.id; };
 
 /* ---------- what the hand can reach ---------- */
 // room: the stretch that this palm, thumb and little finger can carry. It is less than the span for a long stretch on slim fingers, whose inner fingers would else be drawn past their bones.

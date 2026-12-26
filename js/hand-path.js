@@ -12,7 +12,7 @@ function limit(table, type, f) {
   const x = spanOf(type), up = KNOWN.findIndex(k => spanOf(k) >= x), at = up < 0 ? KNOWN.length - 1 : Math.max(1, up), a = KNOWN[at - 1], b = KNOWN[at];
   return table[a][f] + (table[b][f] - table[a][f]) * (x - spanOf(a)) / (spanOf(b) - spanOf(a));
 }
-const limitsOf = type => limits[type] ||= { out: OPEN.large.map((_, f) => limit(OPEN, type, f)), back: CLOSE.large.map((_, f) => limit(CLOSE, type, f)) };
+const limitsOf = type => { const { id } = HandTypes.typeOf(type); return limits[id] ||= { out: OPEN.large.map((_, f) => limit(OPEN, id, f)), back: CLOSE.large.map((_, f) => limit(CLOSE, id, f)) }; };
 // The places from which this finger reaches this key without moving the hand: [lowest, highest].
 function reach(n, type) {
   const f = n.finger - 1, out = limitsOf(type).out[f], back = limitsOf(type).back[f], c = L.anchor([n]);
