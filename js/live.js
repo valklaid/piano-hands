@@ -1,5 +1,5 @@
 // Only on the public tester site (tools/site.js adds it): when a new version is out, fetch what changed and reload, but never while someone is busy.
-// The address keeps the song and saved progress keeps the part, so the page opens where it was.
+// Looks once a minute. The address keeps the song and saved progress keeps the part, so the page opens where it was.
 {
 const mine = globalThis.BUILD; let touched = Date.now(), next = null;
 for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(e, () => { touched = Date.now(); }, { capture: true, passive: true });
