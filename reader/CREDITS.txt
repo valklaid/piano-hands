@@ -1,0 +1,5 @@
+Reading pictures of sheet music
+Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0. The full licence is in LICENSE.txt.
+The model files encoder-0.wasm, decoder-0.wasm and decoder-1.wasm are homr's transformer weights (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/), changed to a smaller number format for browsers. They are ONNX files; the .wasm ending is only there so the host will store them, and the two decoder files are one file cut in half.
+js/reader.js ports homr's decoding loop to JavaScript and is under AGPL-3.0 too.
+ort.wasm.min.js, ort-wasm-simd-threaded.mjs and ort-wasm-simd-threaded.wasm are ONNX Runtime Web 1.23.2 by Microsoft (MIT, https://github.com/microsoft/onnxruntime).

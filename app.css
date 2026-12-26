@@ -1,0 +1,297 @@
+/* Colours: a calm light grey page with white cards. Yellow is for the one main button and behind the hands; black (yellow at night) marks what is chosen. At night the page is deep violet. */
+:root{color-scheme:light dark;
+  --ground:light-dark(#f3f3f6,#211738);--ink:light-dark(#17151c,#fff);--panel:light-dark(#fff,#352858);--soft:light-dark(#e6e6ec,#43356e);--sheet:var(--ground);--stage:light-dark(#ffc92e,#4a3580);--lead:#ffc92e;--quiet:light-dark(#55525f,#cfc4ea);--hair:light-dark(#17151c1f,#ffffff2b);
+  --main:light-dark(#17151c,#ffc92e);--mainInk:light-dark(#fff,#17151c);--key:light-dark(#fff,#f3eee4);
+  /* the two hands: on keys, as an outline, as words, and as blocks with white letters */
+  --right:#2f6bff;--rightLine:light-dark(#0c2ea8,#3f6dff);--rightText:light-dark(#0c2ea8,#a9c0ff);--rightChip:#2f62f0;
+  --left:#ff5a45;--leftLine:light-dark(#a3170a,#ff4a33);--leftText:light-dark(#a3170a,#ffb3a8);--leftChip:#d02f1c}
+:root[data-pair=orange]{--left:#ff8c1a;--leftLine:light-dark(#8a3b00,#ff8c1a);--leftText:light-dark(#8a3b00,#ffc48a);--leftChip:#b45000}
+:root[data-pair=green]{--right:#8b4dff;--rightLine:light-dark(#4a14a8,#9d6bff);--rightText:light-dark(#4a14a8,#cdb4ff);--rightChip:#7a3df0;--left:#1fae5e;--leftLine:light-dark(#0b5a2d,#2fc573);--leftText:light-dark(#0b5a2d,#93e6b6);--leftChip:#13803f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root:root[data-look=light]{color-scheme:light}:root:root[data-look=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:500 16px/1.4 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;
+  --l:max(16px,env(safe-area-inset-left,0px));--r:max(16px,env(safe-area-inset-right,0px));padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+h1,h2,h3,p{margin:0}a{color:inherit}
+[hidden]{display:none!important}
+
+/* One style of button: a solid slab with a word on it. Yellow is the main one, black (yellow at night) the one switched on. */
+button,.btn{font:inherit;font-weight:600;color:inherit;border:0;border-radius:14px;min-height:46px;padding:0 15px;background:var(--panel);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}#sheet:focus-visible{outline:3px solid #17151c;outline-offset:-3px}#title:focus{outline:0}#sheetbox button:focus-visible{outline-color:#17151c}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]:not(.switch){background:var(--main);color:var(--mainInk)}.lead{background:var(--lead);color:#17151c}
+/* Buttons are made like piano keys: a darker front edge (--lip) that goes when the key is down. Movement is further below, under Pressing. */
+button,.btn{--lip:3px;--edge:light-dark(#0002,#0005);--ring:0px;box-shadow:inset 0 0 0 var(--ring) var(--ink),inset 0 calc(var(--lip)*-1) 0 var(--edge);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button[aria-pressed=true]:not(.switch){--edge:light-dark(#fff5,#0004)}.lead{--edge:#0003}
+:is(button,.btn)[data-down]{--lip:0px}button:disabled,.pick button,.x,.song,.corner button,#place .corner button,.lessonrow,.keybed button,.handpic button{--lip:0px}
+@media(hover:hover){button:not(:disabled):hover,.btn:hover{--ring:2px}}
+/* The chosen one of a row: js/press.js puts one highlight behind it, which slides to the next choice */
+.pick{position:relative;isolation:isolate}.pick.glides::before{content:'';position:absolute;z-index:-1;left:0;top:0;width:var(--w);height:var(--h);translate:var(--x) var(--y);border-radius:inherit;background:var(--main);box-shadow:inset 0 -3px 0 light-dark(#fff5,#0004)}
+.pick.glides button[aria-pressed=true]{background:none!important}
+#stages.glides:has([value=right][aria-pressed=true])::before{background:var(--rightChip);box-shadow:inset 0 -3px 0 #0003}#stages.glides:has([value=left][aria-pressed=true])::before{background:var(--leftChip);box-shadow:inset 0 -3px 0 #0003}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.300;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.pick{display:flex;gap:3px;background:var(--soft);border-radius:14px;padding:0}
+.pick button{background:none;white-space:nowrap;padding:0 13px;flex:1 0 auto}
+.switch{justify-content:space-between;width:100%}
+.switch::after{content:'Off';content:'Off'/'';--knob:var(--ink);flex:none;min-width:62px;padding:4px 10px 4px 27px;text-align:right;border-radius:14px;background-image:radial-gradient(circle,var(--knob) 8px,#0000 8.500px)!important;background-size:18px 18px!important;background-repeat:no-repeat!important;background-position:4px 50%!important;background:var(--soft);font-size:14px;font-weight:800}
+.switch[aria-pressed=true]::after{content:'On';content:'On'/'';--knob:var(--mainInk);padding:4px 27px 4px 10px;text-align:left;background-position:calc(100% - 4px) 50%!important;background:var(--main);color:var(--mainInk)}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--main);display:block}
+input[type=number]{font:800 20px/1 "Be Vietnam Pro",system-ui,sans-serif;text-align:center;color:inherit;background:none;border:0;width:100%;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
+
+/* Top of the screen */
+header{display:flex;align-items:center;gap:14px;padding:10px var(--r) 9px var(--l)}
+#name{flex:1;display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+h1{font-size:22px;font-weight:800;line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+#where{font-weight:600;font-size:15px}
+#tools{display:flex;gap:8px}#tools button{position:relative}
+#tools button[aria-expanded=true]{background:var(--main);color:var(--mainInk)}
+#todo{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--leftChip);color:#fff;font:800 13px/22px "Be Vietnam Pro",sans-serif}
+[data-view=lesson] #places,body:not([data-view=lesson]) :is(#back,#where,#tools,#say,footer){display:none}
+[data-view=lesson] #place,body:not([data-view=lesson])>#stage{display:none}
+
+/* Home, Songs, Learn and Settings */
+#place{flex:1 0 auto;background:var(--sheet);padding:22px var(--r) 32px var(--l)}
+.disc{flex:none;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:var(--lead);color:#17151c}.disc svg{width:36px;height:36px;margin-left:3px}
+#place button:not(.song,.gone,.like,.pen,.lead,.quiet,.card,.line,#continue,.answercard,.answers button,.pick button,[aria-pressed=true]){background:var(--soft)}
+.group{padding-top:26px}#place>.group:first-child{padding-top:0}
+.group :is(h2,h3){margin:0 0 10px;font-size:25px;font-weight:800;letter-spacing:-.02em;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}.group small{font-size:16px;font-weight:500;letter-spacing:0}
+.group>.pick{width:fit-content;max-width:100%}.group>.switch{max-width:420px}[data-view=settings] .group>.switch::after{background:var(--panel)}[data-view=settings] .switch[aria-pressed=true]::after{background:var(--main)}
+.about p{max-width:80ch;font-size:15px}
+@media(max-width:620px){.disc{width:56px;height:56px}.group>.pick{width:100%}.group>.pick button{padding:0 6px}}
+
+.r{color:var(--rightText)}.l{color:var(--leftText)}
+#say{flex:none;padding:10px var(--r) 8px var(--l);min-height:62px}
+#caption{font-size:19px;font-weight:600;line-height:1.3;max-width:70ch;text-wrap:pretty}#caption b{font-weight:800}
+#tip{max-width:80ch;margin-top:3px}
+#stage{flex:1;min-height:150px;position:relative;overflow:hidden;background:var(--stage)}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;background:#211738}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(90px,26vh,220px);font-weight:800;color:#ffc92e;pointer-events:none;-webkit-text-stroke:.14em #211738;paint-order:stroke fill}
+#problem{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+
+/* The controls: which hand, speed, pedal, back, play, next */
+footer{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;gap:10px 14px;padding:11px var(--r) 14px var(--l)}
+#stages button[value=right][aria-pressed=true]{background:var(--rightChip);color:#fff}#stages button[value=left][aria-pressed=true]{background:var(--leftChip);color:#fff}
+#stages button{min-height:56px}
+#tempo{display:flex;background:var(--soft);border-radius:12px}#speeds{background:none}#speeds button{min-height:56px;padding:0 12px}
+#bpm{display:grid;grid-template:1fr 1fr/50px auto;align-items:center;justify-items:start;align-content:center;padding:4px 10px 4px 4px;margin:4px;background:var(--panel);border-radius:9px;line-height:1.1;font-size:13px;font-weight:600;column-gap:4px;cursor:text}#bpm input{grid-row:1/3;padding:0;border-radius:6px;height:100%}#bpm span{align-self:end}#pct{align-self:start;font-weight:800}
+#pedal{min-height:56px;gap:7px;padding:0 13px}#pedal small{min-width:42px;padding:2px 7px;border-radius:7px;background:var(--soft);color:var(--ink);font-size:13px;font-weight:800}#pedal[aria-pressed=true] small{background:var(--mainInk);color:var(--main)}
+@media(prefers-reduced-motion:no-preference){#pedal svg{transition:translate .1s}#pedal.down svg{translate:0 3px}}#pedal.down small{background:#2fc573!important;color:#17151c!important}
+#go{display:flex;gap:8px;justify-content:flex-end}#go button{min-height:56px;white-space:nowrap;padding:0 18px}
+#play{min-width:120px}#next.lead,#play.lead{min-width:150px}
+
+#speedbtn{display:none}
+
+/* The two panels: Practice and Sound. Same place every time, under their buttons. */
+.panel{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 66px);right:var(--r);width:min(372px,calc(100vw - 32px));max-height:calc(100dvh - 164px);overflow-y:auto;overscroll-behavior:contain;padding:0 18px 20px;background:var(--panel);border-radius:22px;box-shadow:0 14px 44px #0006;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.panel button{background:var(--soft)}.panel .pick button{background:none}.panel button[aria-pressed=true]:not(.switch){background:var(--main)}.panel .switch{padding-right:8px}.panel .switch::after{background:var(--panel)}.panel .switch[aria-pressed=true]::after{background:var(--main)}
+.ptop{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:14px 0 6px;background:var(--panel)}.ptop h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.panel h3{font-size:16px;font-weight:800;margin-top:10px}.panel p{font-size:15px}
+#parts{display:flex;flex-wrap:wrap;gap:6px}#parts button{min-width:46px;gap:5px}#parts svg{width:16px;height:16px;stroke-width:3.400}
+.line{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;gap:8px;align-items:center}.line label{display:grid;justify-items:center;font-size:13px;font-weight:600;line-height:1.1}.line button{padding:0}
+.vol{display:grid;grid-template-columns:1fr auto;font-weight:600}.vol input{grid-column:1/-1}.vol output{font-weight:800}
+#check{background:var(--leftChip)!important;color:#fff}
+
+/* Hand type menu */
+#handbox{color:inherit;background:var(--ground);border:0;border-radius:22px;padding:0;width:min(1000px,calc(100vw - 24px));height:min(680px,calc(100dvh - 24px));max-width:none;max-height:none;overflow:hidden}
+#handbox[open]{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 340px;column-gap:0}
+#handbox::backdrop{background:#17151cb0}
+#handbox .top{grid-column:1/-1;padding:18px 20px 12px}#handbox h2{margin:0 0 2px;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+#handshow{grid-row:2/5;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}#handview{width:100%;height:100%;min-height:0;display:block}
+#paints{display:flex;gap:8px;align-items:center;justify-content:center;padding:4px 14px 18px 20px}#paints button{min-width:52px;min-height:52px}#paintname{width:190px;display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;font-size:16px}#paintname i{flex:none;width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
+#types{overflow-y:auto;padding:4px 20px 4px 14px;display:flex;flex-direction:column;gap:8px}
+#types button{flex:none;text-align:left;justify-content:start;padding:10px 14px;display:grid;gap:1px;font-weight:500;font-size:15px;line-height:1.35}
+#types strong{font-size:17px;font-weight:800}#types small{font-size:14px}
+#types button[aria-checked=true]{background:var(--ink);color:var(--ground)}
+#handnote{padding:8px 20px 0 14px;font-weight:600;font-size:15px}
+#handbox .act{display:flex;gap:8px;padding:12px 20px 18px 14px}#handbox .act button{min-height:52px}#handyes{flex:1}
+@media(max-width:900px) and (min-height:481px),(max-width:559px){
+  #handbox{height:min(900px,calc(100dvh - 24px))}#handbox[open]{grid-template:auto minmax(120px,1fr) minmax(0,auto) auto auto/minmax(0,1fr)}
+  #handbox .top{padding:14px 16px 4px}#handbox h2{font-size:21px}#handshow{grid-row:2}#paints{padding:0 12px 4px;gap:6px}#paints button{min-height:46px;min-width:46px}
+  #types{padding:8px 16px 0;gap:6px;display:grid;grid-template-columns:1fr 1fr}#types button{padding:8px 12px}#handnote{padding:8px 16px 0}#handbox .act{padding:10px 16px 14px}
+}
+@media(max-width:380px){#paintname{font-size:14px!important;gap:6px!important}}
+@media(max-width:559px) and (max-height:560px){#handbox{overflow-y:auto}#types{overflow:visible}#handbox .act{position:sticky;bottom:0;background:var(--ground)}#handbox[open]{grid-template:auto 210px auto auto auto/minmax(0,1fr)}}
+@media(max-width:559px){#handbox .top p{font-size:14px;line-height:1.3}#types span{display:none}#types strong{font-size:16px;line-height:1.2}#types small{font-size:13px}#paintname{width:auto;flex:1;font-size:15px;line-height:1.2;gap:8px}#paints{gap:4px}#palms{padding:0 10px;font-size:14px}}
+@media(max-height:480px) and (min-width:560px){#handbox .top p{display:none}#handbox .top{padding:10px 16px 6px}#handbox[open]{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 320px}#handshow{grid-row:2/5}#paints{padding:0 8px 8px 12px}#paints button{min-height:44px;min-width:44px}#paintname{width:auto;flex:1;font-size:15px}#types span{display:none}#types{gap:6px;display:grid;grid-template-columns:1fr 1fr;align-content:start}#types button{padding:6px 10px;justify-content:start}#types strong{font-size:15px;line-height:1.2}#types small{font-size:13px;line-height:1.25}#handbox .act{padding:8px 16px 10px 14px}#handbox .act button{min-height:44px}}
+
+/* Help page */
+#helpbox{color:inherit;background:var(--ground);border:0;border-radius:22px;padding:22px;width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}#helpbox::backdrop{background:#17151cb0}
+#helpbox h2{margin:0 48px 4px 0;font-size:26px;font-weight:800;letter-spacing:-.02em}#helpbox h3{margin:18px 0 4px;font-size:18px;font-weight:800}#helpbox p{max-width:66ch;text-wrap:pretty}#helpbox .r{color:var(--rightText)}#helpbox .l{color:var(--leftText)}
+#helpbox .act{margin:12px 0 -22px;padding:10px 0 18px;background:var(--ground);position:sticky;bottom:-22px}#helpdone{min-height:52px;width:100%}
+.keys,.fingers{width:min(100%,360px);height:auto;margin:6px 0 8px;stroke:none;fill:currentColor;font-weight:800}
+.keys .white{fill:#fff;stroke:#17151c;stroke-width:1.500}.keys text{fill:#17151c}.keys .black{fill:#17151c}.keys .pair{fill:#17151c;stroke:var(--right);stroke-width:3}.keys .dot{fill:#17151c}.keys text.ondot{fill:#fff}
+.fingers .righty{fill:var(--rightChip);stroke:var(--rightChip)}.fingers .lefty{fill:var(--leftChip);stroke:var(--leftChip)}.fingers .num{fill:#fff}.fingers text{fill:#17151c}.fingers g rect{stroke:none}
+@media(min-width:700px){#helpbox{column-gap:28px}}
+
+/* Adding sheet music, and checking notes */
+#upbox,#fixbox{color:inherit;background:var(--ground);border:0;border-radius:22px;padding:22px;width:min(600px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}
+#upbox::backdrop,#fixbox::backdrop{background:#17151cb0}
+#upbox h2,#fixbox h2{margin:0 48px 12px 0;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.x{position:absolute;right:12px;top:12px;width:44px;padding:0;background:none}
+#upbox>*:not(h2,.x){display:none}
+#upbox[data-view=pick] .pickup{display:grid;gap:14px}#upbox[data-view=order] .pageorder{display:grid;gap:12px}
+#upbox[data-view=busy] :is(#upbar,#upsay,.act){display:flex}#upbox[data-view=busy] #upfields:not([hidden]){display:grid}
+#upbox[data-view=done] :is(#upsay,#upnotes){display:block}#upbox:is([data-view=done],[data-view=fail]) .act{display:flex}#upbox[data-view=fail] #upsay{display:block}
+#upbox .act{gap:8px;flex-wrap:wrap;margin-top:18px}#upbox .act button{min-height:52px;flex:1 1 auto}
+#upbox:not([data-view=busy]) :is(#upstop,#upfirst),#upbox:not([data-view=done]) :is(#upcheck,#upgo),#upbox:not([data-view=fail]) [data-again]{display:none}
+label.drop{position:relative;display:grid;place-items:center;align-content:center;gap:2px;min-height:130px;border:3px dashed var(--ink);border-radius:14px;background:var(--panel);cursor:pointer;text-align:center}
+.drop strong{font-size:20px;font-weight:800}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}.drop:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+@media(hover:none){.mouse{display:none}}
+#upbox dl{margin:0;display:grid;gap:2px}#upbox dt{font-weight:800}#upbox dd{margin:0 0 8px}
+#upbar{width:100%;height:14px;accent-color:var(--right)}#upsay{font-size:18px;font-weight:600;margin-top:10px}
+#upfields{grid-template-columns:minmax(0,1fr) 130px;gap:6px 12px;margin-top:18px}#upfields p{grid-column:1/-1;font-size:14px}#upfields label{font-weight:600;font-size:15px}
+#upfields input{display:block;width:100%;height:46px;margin-top:4px;padding:0 12px;font:600 17px "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--panel);border:0;border-radius:10px}
+#upnotes{margin:12px 0 0;padding-left:20px}#upnotes li+li{margin-top:6px}
+#uplist{list-style:none;margin:0;padding:0;display:grid;gap:8px}#uplist li{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:10px;padding:8px}#uplist img{width:52px;height:64px;object-fit:cover;object-position:top;border-radius:4px}#uplist span{flex:1;font-weight:600}#uplist button{width:44px;padding:0;background:var(--soft)}
+#upread{min-height:52px}
+#fixwhere{font-weight:600;margin-top:-8px}#fixview{width:100%;height:clamp(120px,28dvh,210px);border-radius:10px;margin-top:10px;background:#fff}#fixhelp{margin-top:8px;font-size:15px}
+.dials{display:grid;gap:8px;margin-top:12px}.dials>div{display:grid;grid-template-columns:minmax(0,1fr) 52px 96px 52px;gap:6px;align-items:center;font-weight:600}.dials output{text-align:center;font-size:19px;font-weight:800;white-space:nowrap}.dials button{font-size:22px;padding:0}
+.more{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.more button{flex:1 1 auto;background:var(--soft);font-size:15px;padding:0 10px}
+#fixbox .act{display:flex;gap:8px;align-items:center;margin-top:14px}#fixbox .act button{min-height:52px;min-width:52px}#fixok{flex:1}#fixcount{white-space:nowrap;font-weight:600;min-width:64px;text-align:center}
+#dropnote{display:none;position:fixed;inset:12px;z-index:20;border:4px dashed var(--ink);border-radius:18px;background:color-mix(in srgb,var(--ground) 88%,transparent);place-items:center;font-size:28px;font-weight:800;pointer-events:none}body.drop #dropnote{display:grid}
+@media(max-height:480px) and (min-width:560px){#fixview{height:90px}#fixbox{padding:14px 18px;width:min(720px,calc(100vw - 24px))}#fixhelp{display:none}#fixbox h2{margin-bottom:8px}.dials{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.dials>div{grid-template-columns:44px minmax(0,1fr) 44px}.dials span{grid-column:1/-1}}
+
+/* Tablets and narrow windows. Phones have their own file, phone.css */
+@media(max-width:1100px) and (min-height:481px),(max-width:559px){footer{grid-template-columns:auto auto 1fr}#pedal{justify-self:end}#go{grid-column:1/-1}#go button{flex:1;padding:0 8px;min-width:0!important;gap:6px;font-size:15px}#go svg{width:19px;height:19px}#play{flex:1.300!important}#onward{flex:1.800!important}}
+@media(max-width:759px){
+  [data-view=lesson] header{gap:8px;padding-block:8px}[data-view=lesson] h1{font-size:17px}#where{font-size:14px;line-height:1.2}#name{gap:0;display:block}
+  [data-view=lesson] #back{padding:0 10px;gap:2px;font-size:14px}#tools{gap:6px}#tools button{padding:0 10px;font-size:14px;gap:5px}#back svg,#tools svg{width:19px;height:19px}
+  #caption{font-size:17px}#say{min-height:78px}
+  #stages button,#speeds button,#pedal{min-height:46px;padding:0 9px;font-size:15px}
+  .panel{right:8px;left:8px;width:auto;top:calc(env(safe-area-inset-top,0px) + 62px);max-height:calc(100dvh - 210px)}
+}
+/* Checking what the learner plays. A sign and words come with every colour. */
+#say>div{grid-column:1;grid-row:1/3}#heard{grid-row:3}#say{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:start}#say{grid-template-columns:minmax(0,1fr) auto auto}#listen{position:relative;overflow:hidden;grid-column:3;grid-row:1/3}#sheetbtn{grid-column:2;grid-row:1/3}@media(max-width:640px){#say{grid-template-columns:minmax(0,1fr) auto}#listen,#sheetbtn{grid-column:2;width:100%;min-height:42px;padding:0 10px;font-size:14px}#listen{grid-row:1}#sheetbtn{grid-row:2}}#level{position:absolute;left:0;bottom:0;width:100%;height:5px;background:#2fc573;transform-origin:0 0;scale:0 1}
+#heard{grid-column:1;font-size:17px;font-weight:700;display:flex;gap:8px;align-items:center}#heard b:empty{display:none}#heard b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px}#heard.right b{background:#0b6b34}#heard.wrong b{background:#c01818;border-radius:6px}#heard.unsure b{background:#5b5763}
+.hearing #tip{display:none}
+#sheetbox #listen{position:absolute;z-index:2;left:8px;bottom:8px;background:#17151c;color:#fff;box-shadow:0 0 0 2px #fff}#sheetbox #heard{position:absolute;z-index:2;left:8px;right:8px;bottom:62px;padding:8px 12px;width:fit-content;background:#17151c;color:#fff;border-radius:12px}
+@media(max-width:480px){#listen{padding:0 10px;font-size:14px;gap:5px}#heard{font-size:16px}}
+
+
+/* Finding a song: the search box stays at the top while the songs scroll */
+.finder{position:sticky;top:0;z-index:3;display:flex;gap:8px;margin:-10px calc(var(--r)*-1) 0 calc(var(--l)*-1);padding:10px var(--r) 10px var(--l);background:var(--sheet)}
+#find{flex:1 1 auto;max-width:520px;height:50px;padding:0 14px;font:600 17px "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--panel);border:1.500px solid light-dark(#85828f,#a99fc6);border-radius:14px}#find::placeholder{color:inherit;opacity:.7}
+.finder button{min-height:50px;white-space:nowrap}#findmore::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2.500px 2.500px 0;rotate:45deg;translate:0 -2px}#findmore[aria-expanded=true]::after{rotate:225deg;translate:0 2px}
+#filters{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}#filters:has(+*){}:has(>#findmore[aria-expanded=false])+#filters{display:none}
+#filters .pick{max-width:100%;flex-wrap:wrap}#place #filters .pick button:not([aria-pressed=true]){background:none}#filters .pick button{flex:0 0 auto}
+#findcount{font-weight:600;margin-top:4px}.none{display:grid;gap:12px;justify-items:start;padding-top:18px;font-size:18px}#place .none #findall{background:var(--lead);color:#17151c}
+#place #goon{width:100%;max-width:640px;justify-content:start;gap:18px;text-align:left;margin-top:10px;padding:10px;border-radius:16px}#goon .cover{width:168px;height:76px;flex:none}#goon .words{display:grid;gap:2px;font-weight:500}#goon strong{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#found .group{padding-top:30px}#found h2{font-size:23px;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px 20px}
+.item{position:relative;display:grid}
+.song{display:grid;grid-template-rows:auto auto 1fr;justify-content:stretch;width:100%;text-align:left;background:none!important;padding:0;border-radius:14px;gap:0;font-weight:500;align-items:start}
+.cover{position:relative;display:block;height:92px;border-radius:14px;overflow:hidden;background:#fff;color:#17151c}.cover svg{width:100%;height:100%;stroke:none}.cover .ln{stroke:#17151c;stroke-width:1;opacity:.28}.cover .fu{fill:#17151c}.cover .op{fill:#fff;stroke:#17151c;stroke-width:2}.cover .st{stroke:#17151c;stroke-width:1.700}
+.song strong{font-size:17px;font-weight:800;line-height:1.2;letter-spacing:-.015em;overflow-wrap:anywhere;margin-top:9px}
+.item .song strong{padding-right:38px}.mine .song strong{padding-right:78px}.facts{display:flex;gap:0 14px;font-size:15px;margin-top:2px}.got{font-weight:700}
+.far{position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--right);transform-origin:0 0;scale:var(--far) 1}
+.corner{position:absolute;right:-9px;top:92px;display:flex}#place .corner button{background:none;color:inherit;width:42px;min-height:44px;padding:0}.corner svg{stroke-width:2;width:21px;height:21px}.like[aria-pressed=true] svg{fill:var(--left);stroke:var(--leftLine)}
+@media(hover:hover){.song:hover{box-shadow:none!important}.song:hover .cover{box-shadow:inset 0 0 0 2px #17151c}}
+.editing{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--soft);border-radius:12px}.editing input{flex:1 1 240px;min-height:46px;padding:0 12px;font:600 17px "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--panel);border:0;border-radius:10px}#place .editing button{background:var(--panel)}#place .editing .lead{background:var(--lead);color:#17151c}#place .editing .sure{background:var(--leftChip);color:#fff}
+#findall,.item button{scroll-margin:80px 0 110px}
+@media(max-width:620px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.cover{height:80px}.corner{top:80px}.song strong{font-size:16px}.facts{font-size:14px;flex-wrap:wrap;gap:0 8px}#goon .cover{width:110px;height:68px}#goon strong{font-size:18px}.finder{flex-wrap:wrap}#find{flex:1 1 100%}.finder button{flex:1;min-height:46px}#filters .pick button{padding:0 10px}.finder #find{height:46px}}
+
+/* Sheet music: always dark notes on light paper. The band and the colour of the hand show the notes to play now. */
+.sheet{--paper:#fff8e6;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--paper);color:#17151c;color-scheme:light;border-radius:12px;padding:8px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.sheetpage{position:relative;cursor:pointer}.sheetpage.oneline{padding-bottom:20px}.sheetpage .paper{position:relative}.sheetpage svg{width:auto;height:auto;fill:initial;stroke:initial;stroke-width:initial;stroke-linecap:initial;stroke-linejoin:initial;display:block;flex:initial}
+.sheet .paper text{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-weight:700}
+.sheetbar{position:absolute;left:0;top:0;width:30px;border-radius:9px;background:#ffd95a;pointer-events:none}
+.sheet :is(.letters,.nums){text-anchor:middle;pointer-events:none}.sheet .nums text{fill:#17151c;stroke:none!important;font-weight:800}.sheet .nums .right.now{fill:var(--rightText)}.sheet .nums .left.now{fill:var(--leftText)}.sheet .letter text{fill:#fff;stroke:none;font-weight:800}.sheet .letter.open text{fill:#17151c}.sheet .letter.open ellipse{fill:var(--paper);stroke:#17151c;stroke-width:1.500}
+[data-letters=off] .letter text{display:none}
+.sheet .right.now:not(.letter),.sheet .right.now:not(.letter) *{fill:var(--rightChip);stroke:var(--rightChip)}.sheet .left.now:not(.letter),.sheet .left.now:not(.letter) *{fill:var(--leftChip);stroke:var(--leftChip)}.sheet .right.now.open ellipse{stroke:var(--rightChip)}.sheet .left.now.open ellipse{stroke:var(--leftChip)}
+.sheet [data-stage=right] :is(.head,.bit,.letter).left,.sheet [data-stage=left] :is(.head,.bit,.letter).right{opacity:.3}
+.sheet .right-note:not(.letter),.sheet .right-note:not(.letter) *{fill:#0b6b34;stroke:#0b6b34}.sheet .wrong-note:not(.letter),.sheet .wrong-note:not(.letter) *{fill:#c01818;stroke:#c01818}.sheet .right-note.open ellipse{stroke:#0b6b34}.sheet .wrong-note.open ellipse{stroke:#c01818}
+.sheetsigns{position:absolute;inset:0;pointer-events:none}.sheetsigns span{position:absolute;left:0;top:0;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 11px/1 system-ui,sans-serif;box-shadow:0 0 0 1.500px var(--paper)}.sheetsigns .ok{background:#0b6b34}.sheetsigns .bad{background:#c01818;border-radius:3px}.sheetsigns .maybe{background:#5b5763}.sheetsigns .flag{background:#ffc92e;color:#17151c;box-shadow:0 0 0 1.500px #17151c}
+.sheetfeet i{position:absolute;height:7px;border-bottom:2px solid #17151c}.sheetfeet .from{border-left:2px solid #17151c}.sheetfeet .to{border-right:2px solid #17151c}.sheetfeet small{position:absolute;font-size:11px;font-weight:700;line-height:1.1;background:var(--paper);padding-right:5px;translate:0 -7px}
+.sheetsides{position:sticky;left:5px;width:0;height:0;z-index:1}.sheetsides b{position:absolute;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:#fff;font-size:14px;font-weight:800}.sheetsides .r{background:var(--rightChip)}.sheetsides .l{background:var(--leftChip)}
+.sheetnote{padding:18px;font-weight:600}
+/* Sheet music in a lesson */
+#sheetbox{position:relative;flex:none;height:clamp(178px,var(--want,0px),36vh);margin:0 var(--r) 0 var(--l)}#sheet{height:100%}
+#views button{padding:0 9px;flex:1}#sheetbox :is(#sheetbtn,#listen){width:auto}#sheetbox #sheetbtn{position:absolute;right:8px;bottom:8px;z-index:2;background:#17151c;color:#fff;box-shadow:0 0 0 2px #fff}
+[data-sheet=only] :is(#say,#stage){display:none!important}[data-sheet=only] #sheetbox{flex:1;height:auto;min-height:0;margin-bottom:4px}
+@media(max-width:640px){#sheetbox{height:clamp(170px,var(--want,0px),30vh)}h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}@media(max-height:700px){#sheetbox{height:clamp(150px,var(--want,0px),30vh)}}
+#ownspeed{display:flex;align-items:center;gap:8px;font-weight:600}#ownspeed input{width:84px;min-height:46px;background:var(--soft);border-radius:10px}
+
+/* Movement: only position, size and transparency, so it stays smooth, and nothing has to finish before the next tap. */
+@media(prefers-reduced-motion:no-preference){
+  /* Pressing: down at once with the finger, back up a little slower. js/press.js sets data-down, so a quick tap on a phone shows too. */
+  button,.btn,#places a{transition:scale .22s cubic-bezier(.2,.8,.3,1),translate .22s cubic-bezier(.2,.8,.3,1),box-shadow .22s cubic-bezier(.2,.8,.3,1),background-color .16s,color .16s,opacity .16s}
+  :is(button,.btn,#places a)[data-down]{translate:0 3px!important;transition-duration:.05s}
+  :is(.pick button,.x,.corner button,.handpic button)[data-down]{translate:0!important;scale:.92!important}:is(.song,.lessonrow)[data-down]{translate:0!important;scale:.975!important}
+  button svg,.btn svg{transition:translate .22s cubic-bezier(.2,.8,.3,1)}#next[data-down] svg{translate:4px 0}:is(#prev,#back)[data-down] svg{translate:-4px 0}
+  .pick.glides::before{transition:translate var(--glide,.26s) cubic-bezier(.2,.8,.3,1),width var(--glide,.26s) cubic-bezier(.2,.8,.3,1),height var(--glide,.26s) cubic-bezier(.2,.8,.3,1),background-color .2s}
+  .switch::after{transition:background-position .22s cubic-bezier(.2,.8,.3,1),background-color .18s}
+  #play svg{animation:arrive .18s cubic-bezier(.2,.8,.3,1)}#onward{animation:arrive .26s cubic-bezier(.2,.8,.3,1)}@keyframes arrive{from{opacity:0;scale:.7}}
+  .panel{transition:opacity .2s,translate .24s cubic-bezier(.2,.8,.3,1),display .24s allow-discrete}.panel[hidden]{opacity:0;translate:0 -14px;pointer-events:none}@starting-style{.panel{opacity:0;translate:0 -14px}}
+  dialog{transition:opacity .2s,translate .24s cubic-bezier(.2,.8,.3,1),display .24s allow-discrete,overlay .24s allow-discrete}dialog:not([open]){opacity:0;translate:0 24px;pointer-events:none}@starting-style{dialog[open]{opacity:0;translate:0 24px}}
+  dialog::backdrop{transition:opacity .2s,display .24s allow-discrete,overlay .24s allow-discrete}dialog:not([open])::backdrop{opacity:0}@starting-style{dialog[open]::backdrop{opacity:0}}
+  .disc{transition:scale .1s}[data-down] .disc{scale:.92}
+}
+/* With less movement chosen on the device: a dim on press, and panels fade in where they are. */
+@media(prefers-reduced-motion:reduce){:is(button,.btn,#places a)[data-down]{opacity:.65}.panel,dialog{transition:opacity .15s}@starting-style{.panel,dialog[open]{opacity:0}}}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){button:not(:disabled,[data-down]):hover,.btn:not([data-down]):hover{translate:0 -2px}.song:not([data-down]):hover,.lessonrow:not([data-down]):hover,.pick button:not([data-down]):hover{translate:0!important;scale:1.015}}
+/* Learn: the list of lessons. State is always a word, never only a colour. */
+#place#place .nextlesson{width:100%;min-height:112px;padding:16px 22px;justify-content:space-between;text-align:left;border-radius:20px;background:var(--panel);gap:18px}
+.nextlesson .words{display:grid;gap:3px;font-weight:500;font-size:17px}.nextlesson strong{font-size:clamp(24px,3.200vw,36px);font-weight:800;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+.learnbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:12px;min-height:46px;font-weight:600}
+.lessons{list-style:none;margin:0 -12px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px}
+#place#place .lessonrow{width:100%;height:100%;min-height:68px;padding:9px 12px;background:none;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;text-align:left;font-weight:500}
+#place#place .lessonrow.is-next{background:var(--soft)}
+.lessonrow .n{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:var(--soft);font-weight:800}.lessonrow.is-next .n{background:var(--main);color:var(--mainInk)}
+.lessonrow .words{display:grid}.lessonrow strong{font-size:18px;font-weight:800;line-height:1.2;letter-spacing:-.01em}.lessonrow .side{position:static;display:grid;justify-items:end;font-size:15px;white-space:nowrap}.lessonrow small{font-size:14px}
+@media(max-width:820px){.lessons{grid-template-columns:minmax(0,1fr)}}
+/* One lesson: a big picture, then words, then something to do */
+.lesson{max-width:760px;margin:0 auto;display:grid;gap:12px;scroll-margin-top:12px}
+.lessontop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px;align-items:center}.lessontop h2{font-size:18px;font-weight:700;line-height:1.2}.lessontop p{font-weight:600;white-space:nowrap}
+.stepbar{display:flex;gap:4px}.stepbar i{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 18%,transparent)}.stepbar i.y{background:var(--main)}
+.steppic{min-height:190px;display:grid;align-items:center}
+#stephead{font-size:clamp(23px,3.400vw,32px);font-weight:800;letter-spacing:-.02em;line-height:1.15;text-wrap:balance;outline:0}
+.steptext{font-size:18px;max-width:62ch;text-wrap:pretty}.stepdo{display:grid;gap:10px}.stepdo:empty{display:none}
+.choices{display:flex;flex-wrap:wrap;gap:8px}.choices button{min-height:52px;min-width:56px;font-size:17px}.choices .letter{font-size:21px;font-weight:800}.hear svg{width:20px;height:20px}
+.ask{font-size:18px;font-weight:700}.answer{min-height:52px;font-size:17px;font-weight:600;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start}.answer:empty{visibility:hidden}
+.answer::before{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;background:#0b6b34;content:'✓'/''}.answer.no::before{content:'?'/'';background:#5b5763;border-radius:6px}.answer:not(.yes,.no)::before{content:none}
+.stepnav{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;border-top:2px solid color-mix(in srgb,var(--ink) 14%,transparent);padding-top:12px}.stepnav button{min-height:54px;scroll-margin-bottom:100px}#place#place .stepnav .lead{background:var(--lead);color:#17151c;font-size:18px}
+.teacher{font-size:14px}
+.bignote{font-size:130px;line-height:1.2;text-align:center;font-weight:800}
+/* Pictures in lessons */
+.keybed{position:relative;height:190px;background:#17151c;border-radius:12px;overflow:hidden;border:3px solid #17151c}
+#place#place .keybed button{position:absolute;top:0;min-height:0;padding:0 0 8px;display:grid;align-content:end;justify-items:center;gap:4px;border-radius:0 0 8px 8px;transform:none}
+#place#place .keybed .white{height:100%;background:#fff;color:#17151c;box-shadow:inset 0 0 0 1px #17151c,inset 0 -6px 0 #0002;font-size:17px;font-weight:800}.keybed .white span{min-height:22px;line-height:22px}
+#place#place .keybed .black{height:60%;background:#17151c;color:#fff;z-index:1;box-shadow:inset 0 -6px 0 #fff3,0 0 0 1px #17151c}
+#place#place .keybed .on{background:#ffc92e;color:#17151c}#place#place .keybed .ok{background:#bfe8cd;color:#17151c}.keybed .ok::before{content:'✓'/'';font-size:18px;font-weight:800}
+#place#place .keybed button:focus-visible{outline:4px solid #2f6bff;outline-offset:-5px;z-index:2}#place#place .keybed .on:focus-visible{outline-color:#17151c}
+.keybed b{position:relative;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;background:var(--rightChip)}.keybed b.l{background:var(--leftChip);border-radius:6px}.keybed b small{position:absolute;bottom:100%;font-size:11px;line-height:13px;color:#17151c}
+.handpics{display:flex;justify-content:center;gap:12px}.handpic{margin:0;flex:0 1 230px;display:grid;justify-items:center}.handpic>div{position:relative;width:100%}.handpic svg{width:100%;height:auto;stroke:var(--right);fill:var(--right);stroke-width:20}.handpic svg rect{stroke:none}.handpic.left svg{stroke:var(--left);fill:var(--left)}.handpic figcaption{font-weight:700}
+.handpic b,#place#place .handpic button{position:absolute;translate:-50% -50%;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;color:#17151c;font-size:17px;font-weight:800}.handpic b:empty{display:none}
+#place#place .handpic button{width:19%;height:auto;aspect-ratio:1;box-shadow:0 0 0 2px #17151c}#place#place .handpic button.ok{background:#bfe8cd}.handpic button:focus-visible{outline-offset:4px}
+.staffpic{display:block;width:min(100%,calc(var(--w)*3.200px));height:auto;max-height:300px;margin:0 auto;background:#fff;color:#17151c;border-radius:12px;padding:8px 14px;fill:#17151c;stroke:none}.staffpic .bar{opacity:1}.staffpic .says{font:700 9px "Be Vietnam Pro",system-ui,sans-serif}
+.blocks{display:flex;gap:4px;width:100%}.blocks i{flex:1 1 0;min-height:92px;display:grid;place-items:center;border-radius:10px;background:var(--rightChip);color:#fff;font-style:normal;font-weight:800;font-size:19px;text-align:center}
+.beats{display:flex;justify-content:center;gap:12px}.beats i{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:26px;font-weight:800;box-shadow:inset 0 0 0 3px var(--ink)}.beats i.tap{border-radius:16px}.beats i.on{background:var(--main);color:var(--mainInk)}@media(prefers-reduced-motion:no-preference){.beats i.on{transform:scale(1.120)}}
+#place#place #beatpad{min-height:104px;font-size:24px;font-weight:800;border-radius:18px}#place#place #beatpad.hit{background:var(--main);color:var(--mainInk)}
+.steppic svg[viewBox="0 0 240 130"]{width:min(100%,420px);height:auto;margin:0 auto;stroke:none}.steppic .wood{fill:#17151c;stroke:var(--ink);stroke-width:1}.steppic .brass{fill:#b98a2b;stroke:var(--ink);stroke-width:1.500}.steppic .brass.on{fill:#ffc92e;stroke-width:4}.steppic .arrow{stroke:var(--ink);stroke-width:4;fill:none}
+@media(max-width:620px){.lesson{gap:10px}.lessontop{grid-template-columns:auto 1fr}.lessontop h2{grid-column:1/-1;grid-row:2}.lessontop p{justify-self:end}.steppic{min-height:160px}.keybed{height:170px}.steptext{font-size:17px}.stepnav{grid-template-columns:auto 1fr}.stepnav .lead{grid-column:1/-1;grid-row:1}#place#place .nextlesson{padding:14px 16px}}
+@media(max-height:480px) and (min-width:560px){.steppic{min-height:120px}.keybed{height:125px}.staffpic{max-height:190px}.handpic{flex-basis:215px}.answer{min-height:30px}.beats i{width:52px;height:52px}#place#place #beatpad{min-height:64px}}
+
+/* Your practice: this week as seven piano keys, ticked on the days you played */
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.practised{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 22px;align-items:center;margin-top:22px}
+.practised h2{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.2}.practised .words{display:grid;gap:2px}
+.facts{display:flex;flex-wrap:wrap;gap:0 18px;font-size:15px}.facts b{font-weight:800}
+.week{list-style:none;margin:0;padding:0 2px 2px;display:grid;grid-template-columns:repeat(7,42px);gap:2px;background:#17151c;border-radius:6px 6px 9px 9px}
+.week li{position:relative;height:58px;display:grid;grid-template-rows:20px 24px;align-content:end;justify-items:center;gap:1px;padding-bottom:6px;background:var(--key);color:#17151c;border-radius:0 0 7px 7px;font-size:13px;font-weight:600;line-height:20px}
+.week li.y{background:var(--rightChip);color:#fff}.week li.today>span:first-child{font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}.week svg{stroke-width:3.400;grid-row:2}
+.hint{max-width:70ch;font-size:15px;margin-top:10px}
+.group>.weekdays,.group>.pick:has(#goal-1){flex-wrap:wrap}.pick>[id^=goal-]{min-width:46px}
+.when{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:12px}.when label{display:flex;align-items:center;gap:10px;font-weight:600}
+.when input{font:700 18px/1 "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--soft);border:0;border-radius:12px;min-height:46px;padding:0 12px}
+/* Stars: filled ones are earned, outlines are still to come */
+.badge{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-weight:600}.stars{display:inline-flex;gap:2px}.stars svg{width:24px;height:24px;stroke-width:1.800}.stars svg.y{fill:currentColor}
+@media(max-width:759px){.practised{grid-template-columns:minmax(0,1fr) auto;align-items:start}.practised .week{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(7,minmax(0,1fr))}.practised>button{grid-column:2;grid-row:1}}
+@media(max-width:620px){.group>.weekdays button,.group>.pick:has(#goal-1) button{flex:1 1 0;min-width:0;padding:0 2px}.group>.weekdays,.group>.pick:has(#goal-1){flex-wrap:nowrap}.when button{flex:1 1 auto}}
+@media(max-width:480px){.practised .words{grid-column:1/-1}.practised>button{grid-column:1/-1;grid-row:3}}
+
+/* Only on phones (phone.css): the three dots, the short words and the cross that hides them */
+#more,#hush,#brief,#words{display:none}
+/* Every box to type in has an edge that is easy to see */
+:is(#bpm,#barfrom,#barto,#ownspeed input,#upfields input,.editing input,.when input){box-shadow:inset 0 0 0 1.500px light-dark(#85828f,#a99fc6)}:is(#barfrom,#barto){border-radius:8px;padding:4px 0}

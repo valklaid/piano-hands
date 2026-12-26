@@ -1,0 +1,10 @@
+Hearing chords through the microphone
+basic-pitch.wasm is the Basic Pitch note model by Spotify (https://github.com/spotify/basic-pitch), Apache License 2.0; the full licence is in LICENSE.txt and its notice in NOTICE.txt.
+Copyright 2022 Spotify AB. It is the file nmp.onnx from the Python package basic-pitch 0.4.0, unchanged; the .wasm ending is only there so the host will store it.
+Rachel M. Bittner, Juan José Bosch, David Rubinstein, Gabriel Meseguer-Brocal and Sebastian Ewert, "A Lightweight Instrument-Agnostic Model for Polyphonic Note Transcription and Multipitch Estimation", ICASSP 2022.
+It runs with ONNX Runtime Web (see reader/CREDITS.txt).
+
+js/pitch-trees.js was grown for this app from features measured in these recordings. No sound from them is in the app.
+- MAESTRO v3 by Google Magenta, CC BY-NC-SA 4.0 (Curtis Hawthorne et al., ICLR 2019). Its licence is for non-commercial use.
+- Versilian Community Sample Library, CC0. Salamander Grand Piano by Alexander Holm, CC BY 3.0.
+- ESC-50 by Karol J. Piczak, CC BY-NC 3.0. Speech Commands v0.02 by Pete Warden, Google, CC BY 4.0.

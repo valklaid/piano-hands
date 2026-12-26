@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Piano hands</title>
+<meta name="description" content="Choose a song and two hands show which finger plays each key.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;800&display=swap">
+<link rel="stylesheet" href="app.css?7da6cc7ea6">
+<link rel="stylesheet" href="phone.css?c625b58260" media="(max-width:640px),(max-height:480px)">
+<link rel="stylesheet" href="menus.css?fd5e87ad47">
+<script>try { const p = JSON.parse(localStorage.getItem('piano-hands')) || {}; if (p.look === 'dark' || p.look === 'light') document.documentElement.dataset.look = p.look; } catch {}</script>
+</head>
+<body data-view="home">
+<header>
+  <a id="back" class="btn" href="#songs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Songs</span></a>
+  <button id="more" aria-label="More" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/></svg></button>
+  <div id="name"><h1 id="title" tabindex="-1">Learn a song on the piano</h1><p id="where"></p></div>
+  <div id="tools">
+    <button id="practice" aria-expanded="false" aria-controls="practicebox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg><span>Practice</span><i id="todo" hidden></i></button>
+    <button id="soundbtn" aria-expanded="false" aria-controls="soundbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 010 6M18 6.500a7.800 7.800 0 010 11"/></svg><span>Sound</span></button>
+  </div>
+  <nav id="places" aria-label="Main places">
+    <a href="#home" data-place="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/></svg><span>Home</span></a>
+    <a href="#songs" data-place="songs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg><span>Songs</span></a>
+    <a href="#learn" data-place="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/></svg><span>Learn</span></a>
+    <a href="#options" data-place="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/></svg><span>Settings</span></a>
+  </nav>
+</header>
+<section id="sheetbox" aria-label="Sheet music" hidden><div id="sheet" tabindex="0" role="region" aria-label="Notes, scrolls"></div><button id="sheetbtn"></button></section>
+<div id="say"><div aria-live="polite"><p id="caption"></p><p id="tip"></p></div><p id="brief" aria-hidden="true"></p><p id="heard" role="status" hidden></p><button id="listen" aria-expanded="false" aria-controls="earbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4"/></svg><span>Listen</span><i id="level" aria-hidden="true"></i></button><button id="hush" aria-label="Hide the words. Turn them back on under Practice."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+<div id="stage"><canvas id="view" role="img" aria-label="Two hands on a piano keyboard, showing which fingers play"></canvas><output id="count"></output><p id="problem" hidden>This browser can't draw the 3D hands. Try an up-to-date Chrome, Edge, Safari or Firefox.</p></div>
+<main id="place"></main>
+<footer>
+  <div class="pick" id="stages" role="group" aria-label="Which hand"></div>
+  <button id="speedbtn" aria-expanded="false" aria-controls="tempo"><span>Speed</span> <b></b></button>
+  <div id="tempo" role="group" aria-label="Speed"><div class="pick" id="speeds" role="group" aria-label="Part of the song's own speed"></div><label id="bpm"><input id="bpmnum" type="number" inputmode="numeric" min="20" max="300" aria-label="Beats per minute"><span>BPM</span><output id="pct" aria-live="off" aria-label="Part of the song's own speed"></output></label></div>
+  <button id="pedal" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 3h5v7h-5zM12 10v2.500M12 12.500c4 0 5.500 2 5.500 5.500 0 2-2 3-5.500 3s-5.500-1-5.500-3c0-3.500 1.500-5.500 5.500-5.500z"/></svg><span>Pedal</span><small id="pednow"></small></button>
+  <div id="go"><button id="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-8 6 8 6zM6 6v12" fill="currentColor"/></svg><span>Previous</span></button><button id="play"></button><button id="next"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l8 6-8 6zM18 6v12" fill="currentColor"/></svg></button><button id="onward"></button></div>
+</footer>
+<aside id="practicebox" class="panel" aria-labelledby="practicetitle" hidden>
+  <div class="ptop"><h2 id="practicetitle">Practice</h2><button data-close>Close</button></div>
+  <button id="check" hidden></button>
+  <h3>Part of the song</h3><div id="parts" role="group" aria-label="Parts of the song"></div>
+  <h3>What to show</h3><div class="pick" id="views" role="group" aria-label="What to show"></div>
+  <button id="letters" class="switch" aria-pressed="true"><span>Letters inside the notes</span></button>
+  <button id="words" class="switch" aria-pressed="true"><span>Words by the hands</span></button>
+  <h3>How to practise</h3><div class="pick" id="modes" role="group" aria-label="How to practise"></div><p id="modenote"></p>
+  <h3 id="barhead">Loop only some bars</h3>
+  <div class="line"><button id="barfromless" aria-label="First bar earlier">Earlier</button><label>From bar<input id="barfrom" type="number" inputmode="numeric" min="1"></label><button id="barfrommore" aria-label="First bar later">Later</button></div>
+  <div class="line"><button id="bartoless" aria-label="Last bar earlier">Earlier</button><label>To bar<input id="barto" type="number" inputmode="numeric" min="1"></label><button id="bartomore" aria-label="Last bar later">Later</button></div>
+  <button id="barwhole"></button>
+  <h3>Speed</h3><div class="line"><button id="slower">Slower</button><input id="bpmslide" type="range" min="20" max="300" aria-label="Beats per minute"><button id="faster">Faster</button></div>
+  <label id="ownspeed" hidden>100% speed is<input id="ownbpm" type="number" inputmode="numeric" min="20" max="300"><span>BPM</span></label><p id="bpmnote"></p>
+  <h3>Hands and help</h3>
+  <button id="hands" aria-haspopup="dialog"></button>
+  <button id="help" aria-haspopup="dialog">How it works</button>
+</aside>
+<aside id="earbox" class="panel" aria-labelledby="eartitle" hidden>
+  <div class="ptop"><h2 id="eartitle">Check my playing</h2><button data-close>Close</button></div>
+  <p>The app listens while you play and shows which notes were right.</p>
+  <button id="mic">Listen with the microphone</button>
+  <button id="cable">Use a cable keyboard</button>
+  <p id="earstate" role="status"></p>
+  <button id="waitfor" class="switch"><span>Wait for the right note</span></button><p id="waitnote"></p>
+  <button id="phones" class="switch"><span>I'm wearing headphones</span></button><p id="quiet"></p>
+  <h3>Microphone or cable?</h3><p id="accuracy"></p><p>Sound from the microphone stays on this device. Nothing is recorded or sent.</p>
+</aside>
+<aside id="soundbox" class="panel" aria-labelledby="soundtitle" hidden>
+  <div class="ptop"><h2 id="soundtitle">Sound</h2><button data-close>Close</button></div>
+  <button id="mute" class="switch" aria-pressed="true"><span>All sound</span></button>
+  <button id="click" class="switch" aria-pressed="false"><span>Metronome</span></button>
+  <button id="backing" class="switch" aria-pressed="false"><span>Backing music</span></button>
+  <p id="backnote" class="hint">Soft strings and bass that follow the song while it plays.</p>
+  <h3>Volume</h3>
+  <label class="vol">Piano<output aria-live="off"></output><input type="range" min="0" max="100" data-vol="piano"></label>
+  <label class="vol">Metronome<output aria-live="off"></output><input type="range" min="0" max="100" data-vol="click"></label>
+  <label class="vol">Backing music<output aria-live="off"></output><input type="range" min="0" max="100" data-vol="music"></label>
+</aside>
+<template id="credit"><p>Piano sound: recordings of a Yamaha C5 grand from <a href="https://archive.org/details/SalamanderGrandPianoV3">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, shortened. Reading pictures of sheet music uses <a href="https://github.com/liebharc/homr">homr</a>, licensed under <a href="https://www.gnu.org/licenses/agpl-3.0.html">AGPL-3.0</a> (its note-reading model is <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, converted to run in a browser), and <a href="https://onnxruntime.ai">ONNX Runtime</a> (MIT). Sheet music is drawn with <a href="https://opensheetmusicdisplay.org">OpenSheetMusicDisplay</a> (BSD 3-Clause). Hearing chords uses <a href="https://github.com/spotify/basic-pitch">Basic Pitch</a> by Spotify (Apache 2.0). The five skin tones are from the <a href="https://skintone.google">Monk Skin Tone Scale</a> by Ellis Monk, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Backing music: <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 Community Edition</a> by Versilian Studios (CC0). Music signs in the reading lessons: <a href="https://github.com/steinbergmedia/bravura">Bravura</a> by Steinberg (SIL Open Font License 1.1). The source code of this app, with the picture reader, is <a href="https://github.com/valklaid/piano-hands">on GitHub</a>.</p></template>
+<dialog id="handbox" aria-labelledby="handtitle">
+  <div class="top"><h2 id="handtitle">Choose your hands</h2><p>Pick the closest to your own. Measure from the crease of your wrist to the tip of your middle finger.</p></div>
+  <div id="handshow">
+    <canvas id="handview" role="img" aria-label="Your left and right hand, open, seen from the back"></canvas>
+    <div id="paints" role="group" aria-label="Hand colour"><button id="paintprev" aria-label="Previous colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><p id="paintname" aria-live="polite"></p><button id="paintnext" aria-label="Next colour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="palms">Show palms</button></div>
+  </div>
+  <div id="types" role="radiogroup" aria-label="Hand type"></div>
+  <p id="handnote" aria-live="polite"></p>
+  <div class="act"><button id="handno">Close</button><button id="handyes" class="lead">Use these hands</button></div>
+</dialog>
+<dialog id="helpbox" aria-labelledby="helptitle">
+  <button id="helpclose" class="x" aria-label="Close">✕</button>
+  <h2 id="helptitle">How it works</h2>
+  <section><h3>Find middle C</h3>
+    <svg class="keys" viewBox="0 0 280 92" role="img" aria-label="White keys with groups of two and three black keys. Middle C is just left of a pair of black keys, near the middle of the piano."></svg>
+    <p>Black keys come in twos and threes. C is always the white key just left of a pair. <b>Middle C</b> is the C nearest the middle of your piano, and has a black dot here.</p></section>
+  <section><h3>Finger numbers</h3>
+    <svg class="fingers" viewBox="0 0 280 120" role="img" aria-label="Both hands seen from above. Thumbs are 1, little fingers are 5."></svg>
+    <p>Thumbs are 1, then count outwards to 5, the little finger. Each hand counts from its own thumb.</p></section>
+  <section><h3>Right and left colours</h3><p><b class="r"><span data-colour="right">Blue</span> with an R is your right hand</b> and <b class="l"><span data-colour="left">red</span> with an L is your left hand</b>, on the keys and beside the music.</p></section>
+  <section><h3>Learn a part</h3><p><b>Step</b> goes one note at a time and waits for you. <b>Loop</b> counts a bar first, then plays the part again and again so you can play along. Do the right hand, then the left, then both. Both are in the <b>Practice</b> panel, where you can also loop only the tricky bars.</p></section>
+  <section><h3>Sheet music</h3><p>Each note has its letter inside, with the finger number above it for the right hand and below it for the left. A yellow band shows the notes to play and moves along by itself. Tap a note to start from there. <b>Full screen</b> shows only the music (on a phone: <b>Practice</b>, then <b>Sheet only</b>). For a chord the numbers stand beside the notes, or in a row like 1 2 3 5, lowest note first. In <b>Practice</b> you can hide the letters.</p></section>
+  <section><h3>Speed, metronome and pedal</h3><p><b>BPM</b> means beats per minute: a lower number is slower. Choose 25%, 50%, 75% or 100% of the song's own speed, or type a BPM. On a phone, press <b>Speed</b> first (sideways, the button that shows the speed, such as 50%). New songs start at half speed. The <b>metronome</b> taps every beat: turn it on in the <b>Sound</b> panel. <b>Backing music</b>, soft strings and bass at your speed, is there too. Switch on <b>Pedal</b> to see when to press the right-hand pedal of your piano, which lets notes ring on. A line under the music shows how long to keep it down.</p></section>
+  <section><h3>Check what you play</h3><p>Press <b>Listen</b> in a lesson (on a sideways phone, press the three dots for <b>Listen</b>, <b>Practice</b> and <b>Sound</b>), then use the microphone or a keyboard connected by cable. The app waits until you play the right note, and <b>Skip</b> moves on at any time. A cable is exact. The microphone sometimes says <b>not sure</b>, and that never counts against you. Play a whole song with both hands to earn up to three stars. They count only the notes it was sure about.</p></section>
+  <section><h3>Lessons</h3><p><b>Learn</b> has a beginner course in order, with music reading and chords beside it. Each lesson takes about five minutes and ends with something to play. You can skip any of them.</p></section>
+  <section><h3>Practice days and reminders</h3><p><b>Home</b> shows the days you practised. Choose how many days a week you want in <b>Settings</b>: any days count, and one minute is enough. You can also download a repeating reminder for your own calendar there.</p></section>
+  <div class="act"><button id="helpdone" class="lead">Got it</button></div>
+</dialog>
+<dialog id="upbox" aria-labelledby="uptitle" data-view="pick">
+  <button id="upclose" class="x" aria-label="Close">✕</button>
+  <h2 id="uptitle">Add your sheet music</h2>
+  <div class="pickup">
+    <label class="drop"><input id="upfile" type="file" multiple accept=".musicxml,.mxl,.xml,image/*"><strong>Choose files</strong><span class="mouse">or drop them here</span></label>
+    <dl><dt>MusicXML file</dt><dd>Exact, and ready in a few seconds. Programs like MuseScore can export it (.musicxml, .mxl or .xml).</dd>
+    <dt>Pictures</dt><dd>One or more pages, as a photo, scan or screenshot. About a minute a page, and you can start on the first part before it finishes. Printed music only.</dd></dl>
+    <p>It's free, with no limit on songs. Pictures are read on this device and aren't sent anywhere. The first picture also loads the note reader, about 86 MB.</p>
+  </div>
+  <div class="pageorder"><ol id="uplist"></ol><button id="upread" class="lead">Read these pages</button></div>
+  <progress id="upbar" max="1" value="0" aria-label="Reading progress"></progress>
+  <p id="upsay" aria-live="polite"></p>
+  <form id="upfields"><label>Song name<input id="upname" maxlength="80" autocomplete="off"></label><label>Speed (BPM)<input id="upbpm" type="number" inputmode="numeric" min="20" max="300" value="100"></label><p>The speed isn't read from pictures, so type it if your sheet shows one.</p></form>
+  <ul id="upnotes"></ul>
+  <div class="act"><button id="upstop">Stop reading</button><button id="upfirst" class="lead" hidden>Start the first part now</button><button id="upcheck">Check those notes</button><button id="upgo">Start learning</button><button class="lead" data-again>Try another file</button></div>
+</dialog>
+<dialog id="fixbox" aria-labelledby="fixtitle">
+  <button id="fixclose" class="x" aria-label="Close">✕</button>
+  <h2 id="fixtitle"></h2><p id="fixwhere"></p>
+  <canvas id="fixview" role="img" aria-label="This place in your sheet music"></canvas>
+  <p id="fixhelp"></p>
+  <div class="dials">
+    <div role="group" aria-label="Key"><span>Key</span><button id="fixdown" aria-label="One key lower">−</button><output id="fixkey"></output><button id="fixup" aria-label="One key higher">+</button></div>
+    <div role="group" aria-label="Starts on beat"><span>Starts on beat</span><button id="fixearly" aria-label="Earlier">−</button><output id="fixbeat"></output><button id="fixlate" aria-label="Later">+</button></div>
+    <div role="group" aria-label="Lasts"><span>Lasts</span><button id="fixshort" aria-label="Shorter">−</button><output id="fixlong"></output><button id="fixlonger" aria-label="Longer">+</button></div>
+  </div>
+  <div class="more"><button id="fixplay">Hear it</button><button id="fixadd">Add a missing note</button><button id="fixdrop">Remove this note</button></div>
+  <div class="act"><button id="fixprev" aria-label="Previous note">‹</button><span id="fixcount"></span><button id="fixnext" aria-label="Next note">›</button><button id="fixok" class="lead"></button></div>
+</dialog>
+<div id="dropnote" aria-hidden="true">Drop your sheet music here</div>
+<script src="vendor/three.min.js?170c6789f4"></script>
+<script src="js/songs.js?58ab0a3459"></script>
+<script src="js/lesson.js?778c1b1f49"></script>
+<script src="js/colours.js?f30f05bd8c"></script>
+<script src="js/hand-mesh.js?57394c5306"></script>
+<script src="js/hand-types.js?7b8f54dc8e"></script>
+<script src="js/pose.js?1d013476cc"></script>
+<script src="js/nails.js?7c4fc25af4"></script>
+<script src="js/skin.js?053a0cb5af"></script>
+<script src="js/hand.js?7a68650d9c"></script>
+<script src="js/hand-show.js?ad14b9c328"></script>
+<script src="js/piano.js?00bc1269fa"></script>
+<script src="js/scene.js?86822ad8ee"></script>
+<script src="js/sound.js?c96abe01d6"></script>
+<script src="js/pitch-trees.js?132703a018"></script>
+<script src="js/pitch.js?8cc1089bfc"></script>
+<script src="js/judge.js?9812f03230"></script>
+<script src="js/midi.js?4996b13519"></script>
+<script src="js/listen.js?731ee8c9ff"></script>
+<script src="js/reading.js?1eaa443c43"></script>
+<script src="js/course.js?510b02f9db"></script>
+<script src="js/rewards.js?66d18e35af"></script>
+<script src="js/reminder.js?0ab11f267d"></script>
+<script src="js/backing.js?ed970cf488"></script>
+<script src="js/musicxml.js?b401fcfdb6"></script>
+<script src="js/hand-path.js?b281130371"></script>
+<script src="js/fingering.js?181f7a75fe"></script>
+<script src="js/staves.js?1276df8387"></script>
+<script src="js/picture-song.js?f4e982a22d"></script>
+<script src="js/library.js?17f63b8666"></script>
+<script src="js/song-list.js?c27957f8a4"></script>
+<script src="js/sheet.js?31cfdaf7f6"></script>
+<script src="js/help.js?8cc732d6ae"></script>
+<script src="js/pull.js?729178e164"></script>
+<script src="js/press.js?17b8685584"></script>
+<script src="js/pictures.js?1f9bdc81b4"></script>
+<script src="js/welcome.js?51f202c0b9"></script>
+<script src="js/start.js?730dae76e9"></script>
+<script src="js/app.js?c8570dada8"></script>
+<script src="js/upload.js?c95b0fdf78"></script>
+<script>globalThis.BUILD = {"version":"2741c5e846","files":{"app.css":"7da6cc7ea6","phone.css":"c625b58260","menus.css":"fd5e87ad47","js/app.js":"c8570dada8","js/backing.js":"ed970cf488","js/colours.js":"f30f05bd8c","js/course.js":"510b02f9db","js/fingering.js":"181f7a75fe","js/hand-mesh.js":"57394c5306","js/hand-path.js":"b281130371","js/hand-show.js":"ad14b9c328","js/hand-types.js":"7b8f54dc8e","js/hand.js":"7a68650d9c","js/help.js":"8cc732d6ae","js/judge.js":"9812f03230","js/lesson.js":"778c1b1f49","js/library.js":"17f63b8666","js/listen-worker.js":"1176fb2286","js/listen.js":"731ee8c9ff","js/live.js":"408ff211da","js/midi.js":"4996b13519","js/musicxml.js":"b401fcfdb6","js/nails.js":"7c4fc25af4","js/piano.js":"00bc1269fa","js/picture-song.js":"f4e982a22d","js/pictures.js":"1f9bdc81b4","js/pitch-trees.js":"132703a018","js/pitch.js":"8cc1089bfc","js/pose.js":"1d013476cc","js/press.js":"17b8685584","js/pull.js":"729178e164","js/reader-worker.js":"685862535a","js/reader.js":"6a0965f303","js/reading.js":"1eaa443c43","js/reminder.js":"0ab11f267d","js/rewards.js":"66d18e35af","js/scene.js":"86822ad8ee","js/sheet.js":"31cfdaf7f6","js/skin.js":"053a0cb5af","js/song-list.js":"c27957f8a4","js/songs.js":"58ab0a3459","js/sound.js":"c96abe01d6","js/start.js":"730dae76e9","js/staves.js":"1276df8387","js/upload.js":"c95b0fdf78","js/welcome.js":"51f202c0b9","listen/CREDITS.txt":"34157c002d","listen/LICENSE.txt":"929c910bae","listen/NOTICE.txt":"b810e55c0e","listen/basic-pitch.wasm":"2c3c1d144b","music/CREDITS.txt":"ca354c155b","music/bass-38.mp3":"2f36883df7","music/bass-42.mp3":"c01a8620a4","music/bass-45.mp3":"65a44ecdaa","music/bass-49.mp3":"38951cf6e3","music/strings-50.mp3":"ae2d4985c1","music/strings-53.mp3":"4a87efc1fa","music/strings-57.mp3":"ac1b870836","music/strings-60.mp3":"1d694e00d0","music/strings-64.mp3":"1aebd97b45","music/strings-67.mp3":"9cb0da1a33","reader/CREDITS.txt":"797d2390ed","reader/LICENSE.txt":"a6de0dc64a","reader/decoder-0.wasm":"3a1b810496","reader/decoder-1.wasm":"d13ba5a211","reader/encoder-0.wasm":"417612aab7","reader/ort-wasm-simd-threaded.mjs":"90a557d15c","reader/ort-wasm-simd-threaded.wasm":"45eaee2776","reader/ort.wasm.min.js":"c6bc9f8e1d","reader/vocab.json":"7159e5246a","sound/CREDITS.txt":"aa7ac8dc08","sound/click.mp3":"fcb9335f40","sound/full-102.mp3":"580e7fcf4e","sound/full-105.mp3":"9645b7e9ce","sound/full-108.mp3":"48e40fdd4a","sound/full-21.mp3":"405f2a600f","sound/full-24.mp3":"9005e2f6e3","sound/full-27.mp3":"c08e5f0d31","sound/full-30.mp3":"2df1a607b3","sound/full-33.mp3":"422f78156e","sound/full-36.mp3":"6878293f48","sound/full-39.mp3":"59dfc3b6e9","sound/full-42.mp3":"176fbadca8","sound/full-45.mp3":"a0e34f5d3d","sound/full-48.mp3":"d5e879899f","sound/full-51.mp3":"da2b6ef2a3","sound/full-54.mp3":"d2b0e61ca4","sound/full-57.mp3":"91461965af","sound/full-60.mp3":"67cdb2a2e1","sound/full-63.mp3":"14cc8c88e2","sound/full-66.mp3":"9a4e86efb3","sound/full-69.mp3":"2dda2d2b72","sound/full-72.mp3":"3a812ff09b","sound/full-75.mp3":"6364875ab0","sound/full-78.mp3":"ad1681694d","sound/full-81.mp3":"b9f04352c8","sound/full-84.mp3":"734f72b011","sound/full-87.mp3":"767f38a1e2","sound/full-90.mp3":"8f680e3d20","sound/full-93.mp3":"1cba8506b6","sound/full-96.mp3":"bc6eb453e7","sound/full-99.mp3":"46a68ca963","sound/pedal-down.mp3":"12ea395431","sound/pedal-up.mp3":"ed5bfea908","sound/soft-102.mp3":"08d440e959","sound/soft-105.mp3":"5c8d770806","sound/soft-108.mp3":"b3c41b174c","sound/soft-21.mp3":"c2bed85d6a","sound/soft-24.mp3":"55b11d1dda","sound/soft-27.mp3":"07a057137b","sound/soft-30.mp3":"9a8553602d","sound/soft-33.mp3":"0e497b032a","sound/soft-36.mp3":"56a68b14eb","sound/soft-39.mp3":"cbe2e47f2c","sound/soft-42.mp3":"be9804ce59","sound/soft-45.mp3":"29f8c8dfec","sound/soft-48.mp3":"cd51bb4bb7","sound/soft-51.mp3":"9d7df2897b","sound/soft-54.mp3":"5545908330","sound/soft-57.mp3":"5a52255fc7","sound/soft-60.mp3":"5ee994cca2","sound/soft-63.mp3":"d0493a2dd7","sound/soft-66.mp3":"036e7506b2","sound/soft-69.mp3":"0c121cb4ac","sound/soft-72.mp3":"3bd5b7e402","sound/soft-75.mp3":"06fb7715be","sound/soft-78.mp3":"12fad1b329","sound/soft-81.mp3":"fec6c1af6b","sound/soft-84.mp3":"6d71929a16","sound/soft-87.mp3":"b9e12af608","sound/soft-90.mp3":"1a06290c52","sound/soft-93.mp3":"ff7bbba791","sound/soft-96.mp3":"22250a2d05","sound/soft-99.mp3":"c6f7f46eea","sound/up-100.mp3":"90536153bd","sound/up-101.mp3":"2e8f08415c","sound/up-102.mp3":"8b6450d4e9","sound/up-103.mp3":"ee05c4a6ad","sound/up-104.mp3":"32bbd0501c","sound/up-105.mp3":"9fe6612c03","sound/up-106.mp3":"8072404413","sound/up-107.mp3":"2c521096c3","sound/up-108.mp3":"54165a4fbd","sound/up-21.mp3":"d4e5db20ef","sound/up-22.mp3":"3103bd6eb9","sound/up-23.mp3":"2070ff8bba","sound/up-24.mp3":"94ed771b54","sound/up-25.mp3":"f39226b570","sound/up-26.mp3":"549a5d4e62","sound/up-27.mp3":"b93eb368dd","sound/up-28.mp3":"5562c91669","sound/up-29.mp3":"00677f9d99","sound/up-30.mp3":"12c32db851","sound/up-31.mp3":"ff157f517e","sound/up-32.mp3":"0b31f65fd1","sound/up-33.mp3":"7cc78ab37a","sound/up-34.mp3":"e11adeb6ea","sound/up-35.mp3":"6dbc6047fd","sound/up-36.mp3":"f57ae456af","sound/up-37.mp3":"9f6b19d84e","sound/up-38.mp3":"3b070555f0","sound/up-39.mp3":"e1f189e623","sound/up-40.mp3":"d3e9337401","sound/up-41.mp3":"70c441ea7f","sound/up-42.mp3":"13d32f9204","sound/up-43.mp3":"ad239696ce","sound/up-44.mp3":"623ecead77","sound/up-45.mp3":"7ea978b4bc","sound/up-46.mp3":"92dd0c699c","sound/up-47.mp3":"2f91b1cf97","sound/up-48.mp3":"73dde1fe35","sound/up-49.mp3":"1bcf824da8","sound/up-50.mp3":"3597feff51","sound/up-51.mp3":"b74a63009e","sound/up-52.mp3":"ceb7fe199b","sound/up-53.mp3":"ecfaa9b113","sound/up-54.mp3":"5ba13e6728","sound/up-55.mp3":"c016d17229","sound/up-56.mp3":"4464b160cd","sound/up-57.mp3":"7110741eb8","sound/up-58.mp3":"b96756551e","sound/up-59.mp3":"d20e549233","sound/up-60.mp3":"96a8fb3222","sound/up-61.mp3":"10babd95c8","sound/up-62.mp3":"b0f3b2fd41","sound/up-63.mp3":"4dacf54116","sound/up-64.mp3":"c6f3b9e36d","sound/up-65.mp3":"0d3ce6a874","sound/up-66.mp3":"36f6bf0c01","sound/up-67.mp3":"e9331184bd","sound/up-68.mp3":"2ee60367be","sound/up-69.mp3":"aa79f0f995","sound/up-70.mp3":"70f61104ee","sound/up-71.mp3":"81135444c1","sound/up-72.mp3":"3333d5e7ed","sound/up-73.mp3":"d060389856","sound/up-74.mp3":"3e1eb9c61f","sound/up-75.mp3":"f8d8606b0b","sound/up-76.mp3":"839bed997a","sound/up-77.mp3":"62d3194db8","sound/up-78.mp3":"6308bd7e55","sound/up-79.mp3":"0d7915ab93","sound/up-80.mp3":"46a183d922","sound/up-81.mp3":"6404fc3717","sound/up-82.mp3":"07aa14b026","sound/up-83.mp3":"f8cb29944e","sound/up-84.mp3":"be5146dd6e","sound/up-85.mp3":"3b2638763b","sound/up-86.mp3":"167c848ec7","sound/up-87.mp3":"2291377204","sound/up-88.mp3":"958fc31063","sound/up-89.mp3":"9d5c21f0a2","sound/up-90.mp3":"b05b1cd5a6","sound/up-91.mp3":"e4d6a47a72","sound/up-92.mp3":"f7034b5f3b","sound/up-93.mp3":"60e4266922","sound/up-94.mp3":"a92b85b2e3","sound/up-95.mp3":"14057aa880","sound/up-96.mp3":"eee7bcfd7f","sound/up-97.mp3":"736b9162d8","sound/up-98.mp3":"8a1f728494","sound/up-99.mp3":"8c6d679c11","vendor/opensheetmusicdisplay.LICENSE.txt":"36d45c0235","vendor/opensheetmusicdisplay.min.js":"919b33bdc0","vendor/three.min.js":"170c6789f4"}};</script>
+<script src="js/live.js?408ff211da"></script>
+<script>App.start();</script>
+</body>
+</html>

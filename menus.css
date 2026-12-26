@@ -1,0 +1,115 @@
+/* The welcome, the menu, Home and Settings, on every size of screen. Loaded last. The lesson is in app.css and phone.css.
+   Sizes: boxes have 22px corners, buttons 14px, covers 14px. Space goes in steps of 4px. */
+.card{background:var(--panel);border-radius:22px}
+.quiet{background:none!important;--lip:0px;color:var(--quiet)}
+body:not([data-view=lesson]){--l:max(20px,env(safe-area-inset-left,0px));--r:max(20px,env(safe-area-inset-right,0px));height:auto;min-height:100%}
+body:not([data-view=lesson]) h1{font-size:34px;letter-spacing:-.03em;line-height:1.08}
+body:not([data-view=lesson]) header{padding-top:18px;padding-bottom:0}
+.slot{position:relative;overflow:hidden;background:var(--stage)}.slot #stage{position:absolute;inset:0;min-height:0;background:linear-gradient(#201e25 25%,var(--stage) 0)}
+
+/* The menu: a floating bar for the thumb on phones, a column at the side on wider screens */
+#places a{display:grid;place-items:center;align-content:center;gap:2px;border-radius:26px;font-weight:700;font-size:13px;line-height:1.2;text-decoration:none;-webkit-tap-highlight-color:transparent}
+#places a[aria-current]{background:light-dark(#ffe9a6,#ffc92e);color:#17151c;box-shadow:inset 0 0 0 2px #17151c}
+@media(hover:hover){#places a:not([aria-current]):hover{background:var(--soft)}}
+@media(max-width:759px) and (min-height:481px),(max-width:559px){
+  #places{position:fixed;z-index:4;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));max-width:460px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:64px;padding:5px;border-radius:32px;background:light-dark(#ffffffe0,#3a2c60e6);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 6px 26px #0003,0 0 0 1px var(--hair)}
+  body:not([data-view=lesson],[data-view=welcome]){padding-bottom:calc(76px + max(12px,env(safe-area-inset-bottom,0px)))}
+}
+@media(min-width:760px),(min-width:560px) and (max-height:480px){
+  body:not([data-view=lesson],[data-view=welcome]){display:grid;grid-template:auto 1fr/auto minmax(0,1fr)}
+  body:not([data-view=lesson],[data-view=welcome]) header{display:contents}
+  #name{padding:32px var(--r) 0 36px}[data-view=lesson] #name{padding:0}
+  #places{grid-area:1/1/3/2;position:sticky;top:0;align-self:start;height:100dvh;width:calc(92px + env(safe-area-inset-left,0px));padding:26px 8px 12px calc(8px + env(safe-area-inset-left,0px));display:grid;align-content:start;gap:6px;background:var(--panel)}
+  #places a{height:62px;border-radius:16px}
+  body:not([data-view=lesson],[data-view=welcome]) #place{grid-area:2/2;padding-left:36px}
+  .finder{margin-left:-36px!important;padding-left:36px!important}
+}
+@media(min-width:1000px) and (min-height:481px){#places{width:216px;padding:34px 14px}#places a{height:50px;grid-template-columns:auto 1fr;place-items:center start;gap:12px;padding:0 14px;font-size:16px}body:not([data-view=lesson],[data-view=welcome]) :is(#name,#place){width:100%;max-width:1180px}}
+@media(min-width:560px) and (max-height:480px){#places{padding-block:8px;gap:3px;width:calc(80px + env(safe-area-inset-left,0px))}#places a{height:min(62px,calc((100dvh - 26px)/4))}#name{padding:14px var(--r) 0 20px}body:not([data-view=lesson],[data-view=welcome]) #place{padding-left:20px}.finder{margin-left:-20px!important;padding-left:20px!important}body:not([data-view=lesson]) h1{font-size:26px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#places{background:var(--panel)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+#place{padding-top:16px}
+
+/* Home */
+.dash{display:grid;gap:14px}.dash>*{min-width:0}
+.card.go{overflow:hidden}.card.go .slot{height:clamp(150px,29dvh,230px);cursor:pointer}
+#place #continue{width:100%;min-height:84px;padding:14px 16px 14px 20px;justify-content:space-between;gap:14px;text-align:left;border-radius:0 0 22px 22px;background:none;--lip:0px;--ring:0px}
+#continue .words{display:grid;gap:2px;font-size:15px;font-weight:500;color:var(--quiet)}#continue strong{font-size:22px;font-weight:800;line-height:1.15;letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
+.pill{flex:none;min-height:48px;display:grid;place-items:center;padding:0 22px;border-radius:24px;background:var(--lead);color:#17151c;font-weight:800;font-size:17px;box-shadow:inset 0 -3px 0 #0003}
+.weekly{padding:18px 20px}.weekly .practised{margin:0;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.weekly .words{display:contents}.weekly h2{font-size:18px}.weekly .words p{grid-column:1/-1;font-size:15px;color:var(--quiet)}.weekly .facts b{color:var(--ink)}
+.weekly .practised>#gogoal{grid-column:2;grid-row:1;min-height:44px;margin:-8px -8px -8px 0;padding:0 8px;background:none!important;--lip:0px;color:var(--quiet);font-size:15px}
+.weekly .practised .week{grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:8px;background:none;padding:0;gap:4px}.week li{height:auto;grid-template-rows:auto auto;gap:4px;align-items:center;padding:0;background:none;color:inherit;border-radius:0}.week li::after{content:'';grid-area:2/1;width:min(28px,100%);aspect-ratio:1;border-radius:50%;background:var(--soft)}.week li.y{background:none;color:inherit}.week li.y::after{background:var(--rightChip)}.week svg{grid-area:2/1;z-index:1;align-self:center;width:16px;height:16px;color:#fff}
+#place #nextup{padding:18px 20px;min-height:0;display:grid;align-content:start;justify-items:start;gap:3px;text-align:left;font-weight:500;font-size:15px;--lip:0px}#nextup small,#nextup span{color:var(--quiet);font-size:15px}#nextup strong{font-size:20px;font-weight:800;line-height:1.2;letter-spacing:-.02em}
+.picked{padding-top:26px}.picked h2{display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}.picked h2 button{margin-right:-13px}
+.picked .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:620px){.picked .cards{grid-template-columns:repeat(3,min(44vw,190px));overflow-x:auto;margin-inline:calc(var(--l)*-1) calc(var(--r)*-1);padding-inline:var(--l) var(--r);scroll-padding-inline:var(--l);scroll-snap-type:x proximity;scrollbar-width:none}.picked .item{scroll-snap-align:start}}
+@media(min-width:760px){.dash{grid-template-columns:minmax(0,1.75fr) minmax(250px,1fr);gap:18px 20px;grid-template-rows:auto 1fr}.card.go{grid-row:1/3;display:grid;grid-template-rows:1fr auto}.card.go .slot{height:auto;min-height:clamp(240px,38dvh,420px)}.card.go:last-child,.dash:not(:has(#nextup)) .card.go{grid-row:1}#place #continue{padding:20px 24px}#continue strong{font-size:28px}#continue .words{font-size:17px}}
+@media(min-width:560px) and (max-height:480px){.dash{grid-template-columns:minmax(0,1.3fr) minmax(210px,1fr);gap:12px}.card.go{grid-row:1/3;display:block;align-self:start}.card.go .slot{height:calc(100dvh - 146px);min-height:90px}.weekly .facts{display:none}#place #continue{min-height:64px;padding:8px 12px 8px 16px}#continue strong{font-size:18px}#continue .words{font-size:13.500px}.pill{min-height:44px;padding:0 16px;font-size:15px}.weekly,#place #nextup{padding:12px 14px}}
+
+/* Settings: five groups of rows */
+.bunch{max-width:720px;padding-top:26px}.bunch:first-child{padding-top:0}.bunch>h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px 4px}
+.bunch>.card{padding:4px 20px}.bunch>.card>*{border-top:1px solid var(--hair)}.bunch>.card>:first-child{border-top:0}
+.bunch .group{padding:18px 0}.bunch .group .group{padding:0}.bunch div>.group{padding:18px 0}.bunch .group h3{font-size:18px;margin-bottom:10px}.bunch .group small{font-size:15px;color:var(--quiet)}.bunch .hint{color:var(--quiet)}
+#place .line{width:calc(100% + 24px);margin-inline:-12px;padding:10px 12px;min-height:56px;border-radius:0;background:none;--lip:0px;display:grid;grid-template-columns:auto minmax(0,1fr) 20px;gap:14px;text-align:left;font-weight:600}.line small{grid-column:2;font-size:15px;font-weight:500;color:var(--quiet);text-align:right}.line i{grid-column:3;color:var(--quiet)}.line svg{width:20px;height:20px}
+.bunch .vol{margin-top:14px}.bunch .switch{background:none!important;padding:0;--lip:0px;max-width:none!important}[data-view=settings] .bunch .switch::after{background-color:var(--soft)}[data-view=settings] .bunch .switch[aria-pressed=true]::after{background-color:var(--main)}
+.about summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer}.about summary::-webkit-details-marker{display:none}.about summary::after{content:'';width:8px;height:8px;margin-right:6px;border:solid var(--quiet);border-width:0 2.300px 2.300px 0;rotate:45deg}.about[open] summary::after{rotate:225deg}.about p{padding-bottom:18px;overflow-wrap:anywhere}
+
+/* The welcome: no menu, one thing on each screen.
+   It fills the part of the screen that can be seen, once: body already keeps clear of the notch and the home bar. If something still can't fit, only #place scrolls and the buttons stay at the bottom. */
+[data-view=welcome] header{display:none}body[data-view=welcome]{height:100dvh;min-height:0;overflow:hidden}[data-view=welcome] #place{flex:1 1 0;min-height:0;overflow:hidden auto;padding:14px var(--r) 14px var(--l);display:grid;grid-template-rows:minmax(100%,auto)}
+.welcome{display:flex;flex-direction:column;width:100%;max-width:560px;margin:0 auto}
+.welcome h1{outline:0;text-wrap:balance}.is-ask h1,.is-plan h1,.is-note h1{font-size:29px!important}.welcome .words>p{margin-top:10px;font-size:17px;color:var(--quiet);text-wrap:pretty}
+.is-open .slot{flex:1 1 0;min-height:130px;max-height:460px;border-radius:26px;margin-bottom:26px}
+.foot{position:sticky;bottom:0;z-index:3;background:linear-gradient(#0000 8px,var(--ground) 8px);display:grid;gap:4px;margin-top:auto;padding-top:18px}.foot .lead{min-height:56px;border-radius:16px;font-size:18px;font-weight:800}.foot .quiet{font-size:16px}
+.asktop{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;margin:0 -8px 14px -12px}#place#place #askback{background:none;padding:0;width:44px;--lip:0px}.asktop .far{position:static;height:8px;border-radius:4px;background:var(--soft);scale:none;overflow:hidden}.asktop .far i{display:block;height:100%;border-radius:4px;background:var(--main);transform-origin:0 0;scale:var(--far) 1}
+.plan{list-style:none;margin:22px 0 0;padding:2px 20px;background:var(--panel);border-radius:22px}.plan li{display:grid;gap:2px;padding:16px 0;border-top:1px solid var(--hair)}.plan li:first-child{border:0}.plan small{font-size:15px;color:var(--quiet)}.plan strong{font-size:19px;font-weight:800;line-height:1.3;letter-spacing:-.01em}.tips{display:grid;gap:8px;padding:16px 4px 0;color:var(--quiet)}
+
+/* Answers are cards with a picture, all the same size and in full rows. When there is little room the pictures get smaller, not the words. */
+.answercards{--cols:2;--rows:2;--row:92px;--gap:12px;flex:1 1 0;min-height:calc(var(--rows)*var(--row) + (var(--rows) - 1)*var(--gap));max-height:430px;margin-top:20px;display:grid;grid-template:repeat(var(--rows),minmax(0,1fr))/repeat(var(--cols),minmax(0,1fr));gap:var(--gap)}.answercards.n6{--rows:3;max-height:540px}.answercards.n3{--cols:1;--rows:3;--row:64px;max-height:400px}
+#place#place .answercard{position:relative;min-height:0;padding:7px 7px 10px;border-radius:24px;background:var(--panel);color:var(--ink);display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);align-content:stretch;justify-items:stretch;gap:8px;font-size:17px;line-height:1.16;box-shadow:0 3px 0 var(--edge);translate:none}
+#place#place .n3 .answercard{grid-template:minmax(0,1fr)/44% minmax(0,1fr);align-items:center;text-align:left;padding:7px;gap:18px;font-size:19px}.two.two .words{min-height:2.32em}
+.answercard .pic{position:relative;border-radius:18px;height:100%;min-height:0}.answercard .pic svg{stroke:none;translate:none;position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px)}.answercard .pic svg[viewBox^="-72"]{inset:7px 0 0;width:100%;height:calc(100% - 7px)}
+.answercard .words{display:grid;gap:1px;align-content:center;min-height:20px;padding:0 3px}.answercard strong{font-weight:800;text-wrap:balance}.answercard small{font-size:14px;color:var(--quiet)}
+.answercard i{position:absolute;right:-6px;top:-7px;width:34px;height:34px;padding:6px;border-radius:50%;background:var(--main);color:var(--mainInk);box-shadow:0 0 0 3px var(--ground);opacity:0}.answercard i svg{display:block;width:100%;height:100%;stroke-width:3.2}
+#place#place .answercard[data-down]{box-shadow:none}#place#place .answercard[aria-pressed=true]{box-shadow:0 0 0 4px var(--main)}.answercard[aria-pressed=true] i{opacity:1}.answercard:focus-visible{outline:3px solid var(--ink)!important;outline-offset:5px;z-index:2}
+.is-ask .foot{min-height:44px}.plan .pick{margin:8px 0 6px}.plan .pick button{flex:1 1 0;padding:0}
+
+/* The first note is played on a real row of piano keys */
+#place#place .answers button{position:relative;min-height:0;color:#17151c;display:grid;font-size:19px;line-height:1.2;scale:none!important;translate:none!important}
+.answers strong{font-weight:800}.answers .words{display:grid;gap:2px}.answers small{font-size:14px;font-weight:500}.answers i{visibility:hidden}#place#place .answers button[aria-pressed=true]{color:#fff}.answers [aria-pressed=true] i{visibility:visible}
+.answers button:focus-visible{outline:4px solid #2f6bff!important;outline-offset:-6px;z-index:2}.answers button[aria-pressed=true]:focus-visible{outline-color:#fff!important}
+.answers{flex:1 1 auto;margin-top:20px;display:grid;gap:2px;background:#17151c;grid-auto-flow:column;grid-auto-rows:auto;grid-auto-columns:minmax(0,1fr);min-height:190px;max-height:320px;padding:0 3px 8px;border:0;border-top:4px solid #c22336;border-radius:8px 8px 20px 20px}
+#place#place .answers.real button{padding:10px 6px 16px;grid-template-columns:minmax(0,1fr);align-content:end;justify-items:center;gap:4px;text-align:center;border-radius:0 0 12px 12px;background:linear-gradient(#dcd8e2,#fbfaf6 24%);box-shadow:inset 0 -6px 0 #0002}.answers.real i{order:-1}.answers.real .words{justify-items:center;align-content:start;min-height:48px}
+.answers .black::before{content:'';position:absolute;z-index:1;box-shadow:3px 4px 7px #0006;pointer-events:none;left:-1px;top:0;translate:-50% 0;width:58%;height:56%;border-radius:0 0 7px 7px;background:linear-gradient(90deg,#17151c,#3a3646 50%,#17151c)}
+#place#place .answers.real button:is([data-down],[aria-pressed=true]){margin:0 0 5px;box-shadow:none}#place#place .answers.real button[aria-pressed=true]{background:var(--rightChip)}
+@media(min-width:760px) and (min-height:481px){
+  .is-ask,.is-note{max-width:860px}.welcome{justify-content:center}.is-ask h1,.is-plan h1,.is-note h1,.is-open h1{font-size:40px!important}.is-ask .words,.is-note>.words{text-align:center}.welcome .foot{margin-top:0;justify-self:center;width:min(100%,360px);align-self:center}.is-open{text-align:center}.is-open .slot{max-height:min(400px,46dvh)}.is-open .words p{max-width:46ch;margin-inline:auto}
+  .answercards{--cols:4;--rows:1;--row:150px;--gap:16px;max-height:290px;margin-top:30px}.answercards.n6{--cols:3;--rows:2;--row:104px;max-height:440px}.answercards.n3{--cols:3;--rows:1;--row:150px;max-height:290px;width:min(100%,660px);align-self:center}#place#place .answercards .answercard{grid-template:minmax(0,1fr) auto/minmax(0,1fr);text-align:center;padding:7px 7px 13px;gap:10px;font-size:18px}.n6.n6 .words{min-height:0}
+  .answers.real{flex:0 0 min(330px,42dvh);max-height:none;margin-top:30px}
+}
+/* a phone on its side: words at the left, keys or picture at the right */
+@media(min-width:560px) and (max-height:480px){
+  .welcome{max-width:none;display:grid;grid-template:auto 1fr auto/minmax(0,1fr) minmax(0,1.25fr);column-gap:22px;min-height:0}.is-ask h1,.is-plan h1,.is-note h1,.is-open h1{font-size:24px!important}.welcome .words>p{font-size:15px;margin-top:6px}
+  .asktop{grid-column:1;margin-bottom:6px}.welcome>.words{grid-area:2/1}.is-open .words{grid-area:1/1/3/2;align-self:center}.is-open .slot,.answercards,.answers,.plan{grid-area:1/2/4/3;margin:0;max-height:none;min-height:0}.tips{display:none}.foot{grid-area:3/1;padding-top:8px;gap:0}.foot .lead{min-height:46px;font-size:16px}
+  .answercards{--gap:9px;--row:84px;max-height:340px;margin:4px 5px 5px}.answercards:is(.n3,.n6){--cols:3;--rows:2;max-height:340px}.answercards.n3{--rows:1;max-height:220px}#place#place .answercards .answercard{grid-template:minmax(0,1fr) auto/minmax(0,1fr);text-align:center;padding:5px 5px 7px;border-radius:19px;gap:5px;font-size:15px}.answercard .pic{border-radius:14px}.answercard small{font-size:12.500px}.answercards i{width:28px;height:28px;padding:5px}.answers small{font-size:12.500px}.plan{align-self:start}.plan li{padding:9px 0}.plan strong{font-size:16px}.plan small{font-size:13.500px}
+}
+@media(max-width:559px) and (max-height:700px){.is-ask h1,.is-plan h1,.is-note h1{font-size:25px!important}.answercards{--gap:10px;margin-top:14px}#place#place .answercard{font-size:16px;gap:6px;padding-bottom:8px}.answers{margin-top:14px}.welcome .words>p{font-size:15.500px;margin-top:6px}.is-open h1{font-size:30px}.foot{padding-top:12px}.asktop{margin-bottom:6px}.plan{margin-top:14px}.plan li{padding:11px 0}}
+@media(prefers-reduced-motion:no-preference){.asktop .far i{transition:scale .3s cubic-bezier(.2,.8,.3,1)}#places a{transition:background-color .18s,translate .22s,scale .22s cubic-bezier(.2,.8,.3,1)}#places a[data-down]{translate:0!important;scale:.94}#place#place .answers button{transition:margin .16s cubic-bezier(.2,.8,.3,1),box-shadow .16s}#place#place .answercard{transition:scale .22s cubic-bezier(.2,.8,.3,1),box-shadow .16s}#place#place .answercard[data-down]{translate:0!important;scale:.955!important;transition-duration:.05s}.answercard i{scale:.4;transition:scale .24s cubic-bezier(.2,1.3,.4,1),opacity .1s}.answercard[aria-pressed=true] i{scale:1}#continue[data-down]{translate:0!important}#continue .pill{transition:scale .2s}#continue[data-down] .pill{scale:.95}:is(#nextup,.line)[data-down]{translate:0!important;opacity:.7}}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){#continue#continue:hover,#nextup#nextup:hover,.line.line:hover,.quiet.quiet:hover{translate:0!important}#continue:hover .pill{scale:1.03}}
+@media(hover:hover){#place .line:hover{--ring:0px;background:var(--soft)}.quiet:hover{--ring:0px!important;color:var(--ink)}}
+@media(max-width:350px){.bunch .pick:has(#goal-1){margin-inline:-14px;gap:0}}
+@media(max-width:559px) and (max-height:560px){[data-view=welcome] #place{padding-block:8px}.is-ask h1,.is-note h1{font-size:21px!important}.is-ask .words>p{font-size:14px;line-height:1.3;margin-top:3px}.asktop{margin-bottom:0}.answercards{--gap:8px;--row:72px;margin-top:9px}.answercards.n3{--row:52px}#place#place .answercard{padding:5px 5px 6px;border-radius:18px;font-size:15px;gap:4px;line-height:1.1}.answercard .pic{border-radius:14px}.answercard i{width:28px;height:28px;padding:5px}#place#place .n3 .answercard{padding:5px;gap:14px;font-size:17px}.is-ask .foot{padding-top:9px;gap:0}.is-ask .foot .lead{min-height:46px}.answers small{font-size:12.500px;line-height:1.15}.answers strong{line-height:1.1}}
+/* Narrow cards: smaller names for the days, so they never touch */
+@media(min-width:760px) and (max-width:1120px),(min-width:560px) and (max-height:480px){.weekly .practised .week{gap:3px;margin-inline:-4px}.week li{font-size:11px;letter-spacing:-.02em}}
+/* Short, wide windows */
+@media(min-width:760px) and (min-height:481px) and (max-height:700px){.is-ask h1{font-size:28px!important}.is-ask .words>p{margin-top:4px}.answercards{margin-top:20px}.answercards.n6{--row:88px}.is-ask .foot{padding-top:12px;gap:0}.is-ask .foot .lead{min-height:46px}}
+#place #continue:focus-visible{outline-offset:-6px}
+/* Settings on the narrowest phones */
+@media(max-width:359px){#place .line{grid-template-columns:minmax(0,max-content) minmax(min-content,1fr) 18px;gap:8px}#place .bunch .pick{width:calc(100% + 28px);max-width:none;margin-inline:-14px;gap:0}.bunch .pick button{flex:1 1 auto;padding:0 6px;font-size:14px}.bunch .weekdays button{font-size:12.500px;padding:0!important;flex:1 1 0}}
+@media(min-width:760px) and (min-height:481px) and (max-height:560px){[data-view=welcome] #place{padding-block:8px}.asktop{margin-bottom:2px}.is-open h1,.is-note h1{font-size:28px!important}.is-open .slot{margin-bottom:14px}.answercards{margin-top:14px}.answers.real{flex-basis:44dvh;margin-top:14px}.is-note .foot,.is-open .foot{padding-top:10px;gap:0}}
+
+/* The first note on the 3D piano: see-through buttons lie over its keys */
+#place#place .answers.deep{display:block;position:relative;background:none;border:0;padding:0;border-radius:24px;overflow:hidden;height:min(330px,42dvh);cursor:pointer}.answers.deep .slot{position:absolute;inset:0}.answers.deep .slot #stage{background:none}
+#place#place .answers.deep button{position:absolute;margin:0;padding:0 0 12px;background:none!important;box-shadow:none;border-radius:10px}.answers.deep button::before{display:none}.answers.deep :is(strong,small,i){position:absolute;opacity:0}
+.answers.deep.deep button:focus-visible{outline:4px solid #17151c!important;outline-offset:-4px;box-shadow:inset 0 0 0 7px #fff!important}
+@media(min-width:560px) and (max-height:480px){#place#place .answers.deep{height:auto;align-self:stretch}}
+@media(max-width:559px) and (min-height:701px){.is-note .words p{min-height:3lh}}

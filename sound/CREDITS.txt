@@ -1,0 +1,7 @@
+Piano recordings: Salamander Grand Piano V3 by Alexander Holm, a Yamaha C5 grand piano.
+Licence: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+Source: https://archive.org/details/SalamanderGrandPianoV3
+MP3 files from the npm packages @audio-samples/piano-mp3-velocity6, -velocity10, -release and -pedals 1.0.5.
+Changes: renamed by key number, and long notes shortened.
+
+Metronome (click.mp3): a real woodblock from the Versilian Community Sample Library, https://github.com/sgossner/VCSL, CC0 (public domain). Shortened and made louder.
