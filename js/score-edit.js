@@ -27,7 +27,7 @@ function stepByLetters(typed, steps, fifths) {
   const pos = typed.octave * 7 + DIATONIC.indexOf(typed.step) + steps;
   const octave = Math.floor(pos / 7);
   const step = DIATONIC[((pos % 7) + 7) % 7];
-  const alter = keyAlter(step, fifths);
+  const alter = steps % 7 ? keyAlter(step, fifths) : typed.alter; // an octave keeps the sign
   const next = { step, alter, octave };
   return { midi: typedToMidi(next), typed: next };
 }
@@ -142,7 +142,8 @@ function hasTieTargetInBars(bars, bi, hand, vi, ei, midi) {
     return voice[ei + 1].notes.some(n => n.midi === midi);
   }
   if (bi + 1 >= bars.length) return false;
-  if (voiceTicks(voice) !== maxBarTicks(bar)) return false;
+  const len = voiceTicks(voice);
+  if (len !== maxBarTicks(bar) && len !== ticks(bar.size)) return false; // a bar that is too long for now in the other hand keeps this tie
   for (const nv of bars[bi + 1][hand]) {
     if (nv.length > 0 && !nv[0].skip && nv[0].notes.some(n => n.midi === midi)) {
       return true;
@@ -1175,7 +1176,7 @@ function shift(doc, sel, d) {
     return {
       doc,
       sel,
-      say: step < 0 ? 'This is already the first event in the bar.' : 'This is already the last event in the bar.',
+      say: step < 0 ? 'This is already first in the bar.' : 'This is already last in the bar.',
     };
   }
   const nextVoice = voice.slice();
@@ -1206,7 +1207,7 @@ function otherHand(doc, sel) {
   const sizeT = ticks(bar.size);
 
   const movingNotes = (movingAll ? event.notes : [event.notes[sel.note]]).map(n =>
-    editNote(n, { stripTie: true })
+    editNote(n, { pitch: true, stripTie: true })
   );
   const newEv = { d: event.d, notes: movingNotes };
   if (movingAll && event.acc) newEv.acc = true;
@@ -1243,6 +1244,7 @@ function otherHand(doc, sel) {
         if (te.notes.length > 0 && cur === evStartT && td === evDurT) {
           const dup = movingNotes.some(m => te.notes.some(x => x.midi === m.midi));
           if (dup) return { doc, sel, say: 'The other hand already has that note there.' };
+          if (te.notes.length + movingNotes.length > 5) return { doc, sel, say: 'A chord can have at most five notes.' };
           const merged = [...te.notes, ...movingNotes].sort((a, b) => a.midi - b.midi);
           const mergedEv = { ...te, notes: merged };
           if (newEv.acc) mergedEv.acc = true;
@@ -1579,8 +1581,25 @@ function setTime(doc, i, size, pulse) {
   }
 
   if (!changed.length) return { doc, sel: barSel(doc, i) };
+  // Pedal marks after the new end of a bar move to its end; a press there would have no length left.
+  let cut = false;
+  for (const k of changed) {
+    const { pedal, size: end } = bars[k];
+    if (!pedal || !pedal.some(m => m[0] > end)) continue;
+    cut = true;
+    const next = pedal.map(([t, kind]) => [Math.min(t, end), kind]);
+    bars[k] = { ...bars[k], pedal: next.filter(([t, kind], j) => !(t === end && (kind === 'start' && next[j + 1]?.[1] === 'stop' || kind === 'stop' && next[j - 1]?.[1] === 'start' && next[j - 1][0] === end))) };
+    const last = bars[k].pedal.at(-1);
+    if (last?.[1] === 'start' && last[0] === end) { // held into the next bar: it is pressed there instead
+      bars[k].pedal.pop();
+      if (bars[k + 1]) bars[k + 1] = { ...bars[k + 1], pedal: [[0, 'start'], ...(bars[k + 1].pedal || [])].filter((m, j, l) => !(m[0] === 0 && (m[1] === 'start' && l[j + 1]?.[1] === 'stop' && l[j + 1][0] === 0 || m[1] === 'stop' && l[j - 1]?.[1] === 'start'))) };
+    }
+    if (!bars[k].pedal.length) delete bars[k].pedal;
+  }
+  if (cut) fixPedals(bars);
   cleanTies(bars, changed);
   const nextDoc = { ...doc, bars };
+  if (isPickup && bars.length > 1 && ticks(bars[0].size) >= ticks(bars[1].size)) nextDoc.pickup = false;
   return { doc: nextDoc, sel: barSel(nextDoc, i) };
 }
 
@@ -1707,9 +1726,9 @@ function setTempo(doc, i, bpm) {
     return { doc, sel: barSel(doc, 0), say: 'Pick a bar first.' };
   }
   if (bpm === null) {
-    if (i === 0) return { doc, sel: barSel(doc, 0), say: 'The first bar must keep its tempo.' };
+    if (i === 0) return { doc, sel: barSel(doc, 0), say: 'The first bar needs a speed.' };
     if (doc.bars[i].tempo === undefined) {
-      return { doc, sel: barSel(doc, i), say: 'There is no tempo change in this bar.' };
+      return { doc, sel: barSel(doc, i), say: 'The speed doesn’t change in this bar.' };
     }
     const { tempo, ...rest } = doc.bars[i];
     const bars = doc.bars.slice();
@@ -1718,7 +1737,7 @@ function setTempo(doc, i, bpm) {
     return { doc: nextDoc, sel: barSel(nextDoc, i) };
   }
   if (typeof bpm !== 'number' || !Number.isFinite(bpm) || bpm < 20 || bpm > 300) {
-    return { doc, sel: barSel(doc, i), say: 'Tempo must be between 20 and 300.' };
+    return { doc, sel: barSel(doc, i), say: 'The speed must be between 20 and 300.' };
   }
   if (doc.bars[i].tempo === bpm) return { doc, sel: barSel(doc, i) };
   const bars = doc.bars.slice();

@@ -56,8 +56,8 @@ function createScoreView(box) {
   const fresh = r => r.heads && r.drawnKey === doc.key && r.drawnPick === doc.pickup && r.drawnFrom === r.from && r.drawn.length === r.to - r.from + 1 && r.drawn.every((b, i) => b === doc.bars[r.from + i]) && r.before === (doc.bars[r.from - 1] ? Sheet.timeOf(doc.bars[r.from - 1].size, doc.bars[r.from - 1].pulse).join() : '');
   async function run() {
     if (busy) return busy; busy = (async () => {
-      try { await Sheet.load(); while (wanted.size) { const list = [...wanted], r = list.find(r => sel && r.from <= sel.bar && r.to >= sel.bar) || list[0]; wanted.delete(r); if (!rows.includes(r) || fresh(r)) continue; try { await drawRow(r); } catch (e) { console.error(e); r.box.replaceChildren(el('p', { className: 'sheetnote', textContent: `Bars ${r.from + 1} to ${r.to + 1} can’t be drawn.` })); r.heads = []; r.drawn = doc.bars.slice(r.from, r.to + 1); } await new Promise(q => setTimeout(q)); } }
-      catch (e) { paper.replaceChildren(el('p', { className: 'sheetnote', textContent: e.message })); }
+      try { await Sheet.load(); while (wanted.size) { const list = [...wanted], r = list.find(r => sel && r.from <= sel.bar && r.to >= sel.bar) || list[0]; wanted.delete(r); if (!rows.includes(r) || fresh(r)) continue; try { await drawRow(r); } catch (e) { if (!doc || !rows.includes(r)) continue; console.error(e); r.box.replaceChildren(el('p', { className: 'sheetnote', textContent: `Bars ${r.from + 1} to ${r.to + 1} can’t be drawn.` })); r.heads = []; r.drawn = doc.bars.slice(r.from, r.to + 1); } await new Promise(q => setTimeout(q)); } }
+      catch (e) { if (doc) paper.replaceChildren(el('p', { className: 'sheetnote', textContent: e.message })); }
     })(); try { await busy; } finally { busy = null; } if (wanted.size) return run();
   }
   async function drawRow(r) {
@@ -65,7 +65,7 @@ function createScoreView(box) {
     let osmd; try {
       osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(art, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawMetronomeMarks: false, drawMeasureNumbers: false, disableCursor: true, autoBeam: true, fingeringPosition: 'aboveorbelow', defaultColorMusic: '#17151c', drawingParameters: 'compacttight' });
       Object.assign(osmd.EngravingRules, { FingeringTextSize: 1.7, PageTopMargin: 3.4, PageBottomMargin: 2, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: 5.5, MinSkyBottomDistBetweenSystems: 3, StretchLastSystemLine: true });
-      osmd.zoom = scale; await osmd.load(text); osmd.zoom = scale; osmd.render();
+      osmd.zoom = scale; await osmd.load(text); if (mine !== doc) { if (doc && rows.includes(r)) wanted.add(r); return; } osmd.zoom = scale; osmd.render();
       r.heads = places(art, osmd, order, r); r.spans = spans(art, osmd, r);
     } finally { hold.remove(); }
     if (!rows.includes(r)) return; const low = art.offsetHeight; Object.assign(r, { drawn: mine.bars.slice(r.from, r.to + 1), drawnKey: mine.key, drawnPick: mine.pickup, drawnFrom: r.from, before: mine.bars[r.from - 1] ? Sheet.timeOf(mine.bars[r.from - 1].size, mine.bars[r.from - 1].pulse).join() : '' });

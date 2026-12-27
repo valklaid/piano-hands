@@ -6,7 +6,7 @@ let job = null, filing = false, unsaved = false; // job: the pictures being read
 
 /* ---------- songs on this device ---------- */
 const songOf = rec => ({ ...rec.made, copied: !!rec.from && rec.made.title === rec.first?.title, id: rec.id, mine: true, partial: rec.partial, about: '', unsure: rec.raw.notes.filter(n => n.unsure).length });
-async function keep(rec) { recs.set(rec.id, rec); App.put(songOf(rec)); try { await Library.put(rec); } catch (e) { console.error(e); unsaved = true; } }
+async function keep(rec) { recs.set(rec.id, rec); App.put(songOf(rec)); try { await Library.put(rec); unsaved = false; } catch (e) { console.error(e); unsaved = true; } }
 const refit = id => { const rec = recs.get(id); if (rec && rec.hand !== App.hand()) keep(Library.make(rec, App.hand())); };
 async function start() {
   let all = []; try { all = await Library.all(); } catch (e) { console.error(e); }
@@ -17,7 +17,7 @@ async function remove(id) { if (job?.rec.id === id) { stop(); $('upbox').close()
 const rename = (id, title) => { const rec = recs.get(id), name = title.replace(/\s+/g, ' ').trim().slice(0, 80); if (!rec || !name) return; rec.raw.title = rec.made.title = name; if (rec.sheet) rec.sheet = { ...rec.sheet, title: name }; if (job?.rec === rec) $('upname').value = name; keep(rec); };
 // What 100% speed means, for songs that didn't say: pictures, and files without a speed. set: the learner has chosen it.
 const speedOf = id => { const rec = recs.get(id); return rec?.raw.tempo && (rec.pages.length || rec.raw.paced || rec.raw.warnings?.some(w => /gives no speed/.test(w))) ? { bpm: rec.raw.tempo[0][1], set: !!rec.raw.paced } : null; };
-function setSpeed(id, bpm) { const rec = recs.get(id); if (!rec || !Number.isFinite(bpm)) return; bpm = Math.max(20, Math.min(300, bpm)); rec.raw.tempo = [[1, bpm]]; rec.raw.paced = true; if (rec.sheet) rec.sheet = { ...rec.sheet, bars: rec.sheet.bars.map(({ tempo, ...b }, i) => i ? tempo ? b : rec.sheet.bars[i] : { ...b, tempo: bpm }) }; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); if (job?.rec === rec) { $('upbpm').value = bpm; typed = true; } keep(Library.make(rec, App.hand())); }
+function setSpeed(id, bpm) { const rec = recs.get(id); if (!rec || !Number.isFinite(bpm)) return; bpm = Math.max(20, Math.min(300, bpm)); const k = bpm / (rec.raw.tempo?.[0]?.[1] || bpm), near = v => Math.max(20, Math.min(300, Math.round(v * k))); rec.raw.tempo = (rec.raw.tempo || [[1, bpm]]).map(([b, v], i) => [b, i ? near(v) : bpm]); rec.raw.paced = true; if (rec.sheet) rec.sheet = { ...rec.sheet, bars: rec.sheet.bars.map((b, i) => !i ? { ...b, tempo: bpm } : b.tempo ? { ...b, tempo: near(b.tempo) } : b) }; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); if (job?.rec === rec) { $('upbpm').value = bpm; typed = true; } keep(Library.make(rec, App.hand())); }
 let typed = false; // the speed in the upload window was typed by the learner
 $('upbpm').oninput = () => { typed = true; };
 
@@ -31,7 +31,7 @@ let pdfs = []; const shut = () => { for (const p of pdfs) p.close(); pdfs = []; 
 async function take(files) {
   files = [...files]; if (!files.length || job || filing) return; // one at a time
   const xml = files.filter(isXml), rest = files.filter(f => isPdf(f) || isPicture(f)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  if (xml.length) return readXml(xml[0], files.length - 1);
+  if (xml.length) return shut(), readXml(xml[0], files.length - 1);
   if (!rest.length) return fail(files.some(f => /\.(mscz|mid|midi|sib|musx?)$/i.test(f.name)) ? 'That kind of file can’t be read here. In your music program, choose Export, then MusicXML or PDF, and add that file.' : 'That file isn’t sheet music this app can read. Use a MusicXML file, a PDF, or a picture (PNG or JPG).');
   const named = rest.find(f => !vague(f.name)), title = named && (rest.length === 1 || isPdf(named)) ? nameOf(named) : 'My sheet music', list = []; shut();
   filing = true; try {
@@ -135,10 +135,10 @@ function copyOf(song) {
 function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
   Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
-    save(doc) {
+    save(doc, told) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }
-      rec.sheet = doc; rec.stale = true; if (!rec.made) Library.make(rec, App.hand()); recs.set(rec.id, rec); Library.put(rec).catch(e => { console.error(e); unsaved = true; });
+      rec.sheet = doc; rec.stale = true; if (!rec.made) Library.make(rec, App.hand()); recs.set(rec.id, rec); Library.put(rec).then(() => { unsaved = false; told?.(true); }, e => { console.error(e); unsaved = true; told?.(false); });
     },
     closed(r) { if (rec) { if (r.done || r.changed) rec.ok = true; if (rec.stale || !rec.made) Library.make(rec, App.hand()); delete rec.stale; if (r.changed || r.done) keep(rec); } after?.(rec?.id || id, r); },
   }, mode, at);
@@ -151,6 +151,7 @@ const ask = id => { const rec = recs.get(id); if (!rec || rec.ok !== false || jo
 /* ---------- wiring ---------- */
 $('upfile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; take(f); };
 for (const b of document.querySelectorAll('[data-again]')) b.onclick = () => { view('pick'); $('upfile').click(); };
+$('upbox').onclose = () => { if (mode !== 'order') return; shut(); $('uplist').replaceChildren(); mode = $('upbox').dataset.view = 'pick'; $('uptitle').textContent = 'Add your sheet music'; }; // a page list that was left is forgotten
 $('upclose').onclick = () => $('upbox').close(); $('upstop').onclick = stop; $('upfirst').onclick = () => { $('upbox').close(); App.go(job.rec.id); };
 $('upfields').onsubmit = e => e.preventDefault();
 const box = $('upbox'), stops = e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); return true; } };
