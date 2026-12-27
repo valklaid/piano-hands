@@ -25,23 +25,24 @@ globalThis.createStage = function (canvas) {
   const piano = Piano.build(scene, renderer), { keys } = piano;
 
   const labelGeo = new THREE.PlaneGeometry(1.6, 2.0).rotateX(-Math.PI / 2);
-  const labelTex = (ch, middle, on) => {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    if (middle && !on) { g.fillStyle = '#17151c'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); }
-    g.fillStyle = middle || on ? '#fff' : '#3d3944'; g.font = '800 84px "Be Vietnam Pro", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; if (on) { g.lineWidth = 13; g.lineJoin = 'round'; g.strokeStyle = '#17151c'; g.strokeText(ch, 64, 94); } g.fillText(ch, 64, 94);
+  const labelTex = (ch, middle, on, up) => {
+    const c = document.createElement('canvas'), dot = middle && !on, x = ch.length > 2 ? 96 : 64; c.width = 2 * x; c.height = 128; const g = c.getContext('2d'), font = px => { g.font = `800 ${px}px "Be Vietnam Pro", system-ui, sans-serif`; }; // a long name, as Sol, gets a wider label (wear)
+    if (dot) { g.fillStyle = '#17151c'; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fill(); }
+    g.fillStyle = middle || on ? '#fff' : '#3d3944'; font(84); const px = Math.min(84, Math.floor(84 * (dot ? 88 : 2 * x - (on || up ? 18 : 6)) / g.measureText(ch).width)), y = 64 + px * 0.357; font(px); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; if (on || up && !dot) { g.lineWidth = 13; g.lineJoin = 'round'; g.strokeStyle = on ? '#17151c' : '#dfe2ff'; g.strokeText(ch, x, y); } g.fillText(ch, x, y);
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
   };
-  const texes = {}, tex = (ch, mid, on) => texes[ch + mid + on] ||= labelTex(ch, mid, on);
+  const texes = {}, tex = (name, mid, on, up) => { const ch = Names.note(name); return texes[ch + mid + on + up] ||= labelTex(ch, mid, on, up); }; // up: a long name moved up between the black keys has a light edge, so it can be read where it reaches over them
+  const wear = (k, name) => { k.label.material.map = tex(name, k.dot, k.on, !!k.up); const long = Names.note(name).length; k.wide = long > 2 ? 1.5 : 1; k.narrow = [0.8, 0.76, 0.72][long - 1] || 0.72; }, labelSize = (k, s) => k.label.scale.set(s * k.wide, s, s);
   const REST = -5.1;
   for (const k of keys.values()) {
     const { m, black, pivot } = k; Object.assign(k, { at: REST, down: 0, tint: 0, out: 0, color: new THREE.Color(), on: false, dot: m === 60 });
-    k.label = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ map: tex(L.letter(m), m === 60, false), transparent: true, depthWrite: false, toneMapped: false }));
-    k.label.position.set(0, black ? 1.26 : 0.03, 15 + REST); k.label.visible = !black; if (black) k.label.scale.setScalar(0.72); k.label.renderOrder = 1; pivot.add(k.label);
+    k.label = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+    k.label.position.set(0, black ? 1.26 : 0.03, 15 + REST); k.label.visible = !black; wear(k, L.letter(m)); labelSize(k, black ? 0.72 : 1); k.label.renderOrder = 1; pivot.add(k.label);
   }
   let lastColors = null;
   document.fonts?.load('800 84px "Be Vietnam Pro"').then(() => {
     for (const k of Object.keys(texes)) { texes[k].dispose(); delete texes[k]; }
-    for (const k of keys.values()) if (k.label) { k.label.material.map = tex(L.letter(k.m), k.dot, k.on); }
+    for (const k of keys.values()) if (k.label) wear(k, L.letter(k.m));
     if (lastColors) setColors(lastColors); // the badges too, if they were drawn with the stand-in font
   }).catch(() => {});
   // Hands
@@ -138,9 +139,9 @@ globalThis.createStage = function (canvas) {
       k.paint(k.color, k.tint);
       if (k.label) { // the letter moves along the key, just past the fingertip that is on it
         const by = n || s, on = by ? hands[by.hand].tips.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * 0.6) : [], far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
-        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), k.label.scale.setScalar(k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
+        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), labelSize(k, k.narrow < 0.8 ? 1 - (1 - k.narrow) * Math.min(1, (REST - k.at) / 1.2) : k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
       }
-      const dot = k.m === 60 && !want.plain; if (k.label && (!!n !== k.on || dot !== k.dot)) { k.on = !!n; k.dot = dot; k.label.material.map = tex(n?.name || L.letter(k.m), dot, k.on); }
+      const dot = k.m === 60 && !want.plain, up = !k.black && k.narrow < 0.8 && REST - k.at > 0.4; if (k.label && (!!n !== k.on || dot !== k.dot || k.style !== Names.style || up !== k.up)) { k.up = up; k.on = !!n; k.dot = dot; k.style = Names.style; wear(k, n?.name || L.letter(k.m)); if (k.black) labelSize(k, 0.72); }
     }
     piano.light(view.x, Math.max(view.d * HALF * camera.aspect, (want.range[1] - want.range[0]) * KEY * 0.5), [...keys.values()].filter(k => k.tint > 0.35 && !k.color.equals(GOLD)).map(k => ({ x: k.pivot.position.x, much: (k.tint - 0.3) / 0.7, color: k.color })));
     clock += dt; const toPlay = [...want.down, ...want.ready, ...want.soon].map(n => { const k = keys.get(n.midi); return { hand: n.hand, spot: [k.pivot.position.x, k.black ? 1.2 : 0, k.far] }; });

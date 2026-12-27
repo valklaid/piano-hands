@@ -87,7 +87,7 @@ function createSheet(box) {
   box.classList.add('sheet'); const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   async function show(song, part = song.whole, stage = 'both', { line = box.clientHeight < 300, zoom } = {}) {
-    const me = ++asked, width = Math.floor(box.clientWidth), scale = zoom || (width < 560 ? 0.8 : 1), text = xml(song, part, true), key = [line ? `line ${innerHeight} ${innerWidth < 560} ${innerWidth <= 640}` : width, scale, text].join('|'); api.asked = [song, part, stage, { line, zoom }]; if (width < 60) return; // hidden: size() draws it later
+    const me = ++asked, width = Math.floor(box.clientWidth), scale = zoom || (width < 560 ? 0.8 : 1), text = xml(song, part, true), key = [Names.style, line ? `line ${innerHeight} ${innerWidth < 560} ${innerWidth <= 640}` : width, scale, text].join('|'); api.asked = [song, part, stage, { line, zoom }]; if (width < 60) return; // hidden: size() draws it later
     let page = cache.get(key);
     if (!page) {
       try { await load(); } catch (e) { if (me === asked) box.replaceChildren(el('p', { className: 'sheetnote', textContent: e.message })); throw e; }
@@ -157,9 +157,9 @@ function createSheet(box) {
   function name(page, heads, z) {
     const all = svg('g', { class: 'letters', transform: `translate(${page.viewBox.baseVal?.x || 0} ${page.viewBox.baseVal?.y || 0})` }), words = [];
     for (const h of heads) {
-      const g = svg('g', { class: `letter ${h.n.hand}${h.open ? ' open' : ''}`, transform: `translate(${h.x / z} ${h.y / z})` }), tall = h.h / z;
+      const word = Names.note(h.letter), big = [0.86, 0.76, 0.68][word.length - 1], g = svg('g', { class: `letter ${h.n.hand}${h.open ? ' open' : ''}${word.length > 1 ? ' long' : ''}`, transform: `translate(${h.x / z} ${h.y / z})` }), tall = h.h / z;
       if (h.open) g.append(svg('ellipse', { rx: Math.max(h.w / z / 2, tall * 0.62) - 0.7, ry: tall / 2 - 0.2 }));
-      const top = g.cloneNode(); top.append(svg('text', { 'font-size': tall * 0.86, y: tall * 0.305 }, h.letter)); words.push(top); all.append(g); h.bits.push(g, top);
+      const top = g.cloneNode(); top.append(svg('text', { 'font-size': tall * big, y: tall * big * 0.355 }, word)); words.push(top); all.append(g); h.bits.push(g, top);
     }
     all.append(...words); page.append(all); // letters on top, so a chord can't cover them
   }

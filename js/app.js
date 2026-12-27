@@ -6,12 +6,12 @@ const songs = [...SONGS, ...Course.SONGS].map(s => L.compile(s));
 const still = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:640px),(max-height:480px)'); // the same sizes as phone.css
 const sideways = matchMedia('(max-height:480px) and (min-width:560px)'); // as in phone.css: buttons at the two sides, and Listen, Practice and Sound behind the three dots
 const store = { get() { try { return localStorage.getItem(KEY); } catch { store.lost = true; return null; } }, set(v) { try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
-const saved = L.loadProgress(store.get()); globalThis.SightToday?.(saved);
+const saved = L.loadProgress(store.get()); Names.set(saved.names); globalThis.SightToday?.(saved);
 const save = () => store.set(JSON.stringify(saved));
 // The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other. With a song open only the progress is taken, so nothing on the screen changes under the learner's hands.
 addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const got = L.loadProgress(e.newValue);
   for (const k of song || course ? ['songs', 'at', 'last', 'stars', 'likes', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
-  globalThis.SightToday?.(saved); if (song || course) return;
+  globalThis.SightToday?.(saved); if (song || course) return; Names.set(saved.names); Names.page();
   dress(); handBtn(); stage3d?.setHand(saved.hand); Sound.mute(saved.mute); if (place !== 'welcome' && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) drawPlace();
 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -126,7 +126,7 @@ function drawPlace() {
     songs: [...songs].sort((a, b) => L.LEVELS.indexOf(a.level) - L.LEVELS.indexOf(b.level) || !!b.mine - !!a.mine || (a.mine ? (a.id < b.id) - (a.id > b.id) : 0)), last, now: new Date(), warmups: songs.filter(s => s.warmup), handName: HandTypes.typeOf(saved.hand).name, saved,
     resume: last ? L.resumeText(saved, last) : '', started: s => !!saved.at[s.id], doneIn: s => L.partsDone(saved, s), partDone: (s, p) => L.partDone(saved, s, p),
   }, redo = () => { save(); drawPlace(); }, go = {
-    redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, keep: k => { save(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
+    redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, names: v => { Welcome.put(saved, 'names', v); save(); Names.page(); drawPlace(); }, keep: k => { save(); if (k === 'names') Names.page(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
     note: m => { const mine = ++noted, since = performance.now(); Sound.start(); Sound.load(Welcome.HEAR).then(() => { if (mine === noted && place === 'welcome' && !song && performance.now() - since < 700) Sound.play(m, null, { key: 0.6, ring: 0.6 }); }); }, // a recording that comes too late stays silent
     mute: () => { saved.mute = !saved.mute; Sound.mute(saved.mute); redo(); }, volume: (k, v) => { const e = document.querySelector(`#soundbox [data-vol=${k}]`); e.value = v; e.oninput(); },
     open: (id, to) => { Sound.start(); autoplay = !!songs.find(s => s.id === id)?.demo; if (to) saved.at[id] = { part: to.part, stage: to.stage, mode: to.mode }; location.hash = id; }, to: id => { location.hash = id; }, upload: () => Uploads.show(), hands: openHands, help: openHelp, remove: id => Uploads.remove(id), rename: (id, name) => Uploads.rename(id, name),
@@ -203,7 +203,7 @@ function draw() {
   if (finished) { text = `You reached the end of ${song.title}.`; if (!song.warmup && !song.demo) tip = saved.stars[song.id] ? `Your best so far: ${saved.stars[song.id]} of 3 stars.` : outcome || (used ? 'Play the whole song, first note to last, while the app listens to earn stars.' : Rewards.why(null)); }
   else if (at.mode === 'step') {
     text = i < 0 ? L.placeText(p, at.stage) : L.describe(step);
-    if (i < 0 && at.part === 0) tip = { right: 'Middle C is the C nearest the middle of your piano, just left of a pair of black keys. It has a black dot here.', left: /low C/.test(text) ? 'Low C is the next C to the left of middle C.' : '', both: 'Go slowly. The keys to press light up for both hands together.' }[at.stage];
+    if (i < 0 && at.part === 0) tip = { right: Names.say('Middle C is the C nearest the middle of your piano, just left of a pair of black keys. It has a black dot here.'), left: text.includes(`low ${L.letter(60)}`) ? Names.say('Low C is the next C to the left of middle C.') : '', both: 'Go slowly. The keys to press light up for both hands together.' }[at.stage];
     if (last && step && !playing) text += ' This is the last note.';
   } else if (!playing && step) text = L.describe(step);
   else {
@@ -264,7 +264,7 @@ function reachText(p, step) {
 let ears = '', judge = null, judged = '', verdicts = new Map(), before = null, cue = 0; // before: the round that just ended. cue: the first step to judge when playing along
 // The learner sets the pace: the app stays on a note until it is right. With waiting switched off, Play and Loop keep time instead.
 const paced = () => !playing && (at.mode === 'step' || saved.wait);
-const nameOf = midi => song.whole.notes.find(n => n.midi === midi)?.name || L.letter(midi); // the song's own name for a black key
+const nameOf = midi => Names.note(song.whole.notes.find(n => n.midi === midi)?.name || L.letter(midi)); // the song's own name for a black key
 const names = notes => [...new Set(notes.map(n => nameOf(n.midi)))].join(', ');
 function tell(sign, text) { const e = $('heard'); e.hidden = !text; e.className = sign; e.replaceChildren(el('b', { ariaHidden: 'true', textContent: { right: '✓', wrong: '✕', unsure: '?' }[sign] || '' }), text); }
 // Called from draw(): starts a new judge whenever the notes, the hand, the speed or the way of playing changed.
@@ -663,7 +663,7 @@ function backTo(id, spot, r) {
   if (!r.changed) return loadPiano(); const p = part(), k = spot.bar + 1 - p.from; if (spot.began && at.mode === 'step' && k >= 0 && k < p.bars.length && list.length) { i = Math.max(0, L.stepAt(list, p.bars[k] + spot.t)); pos = list[i].t; } draw();
 }
 async function start() {
-  Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); // don't wait for ever if the browser won't open its store
+  Names.page(); Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); // don't wait for ever if the browser won't open its store
   setTimeout(() => Sheet.load().catch(() => {}), 1200); // fetched early, so a song opens at once
   let before = performance.now(), skip = false; const loop = t => {
     requestAnimationFrame(loop); const rests = song && !playing && strike < -1.5 && !$('handbox').open; if (stage3d) stage3d.want.rests = !!rests;

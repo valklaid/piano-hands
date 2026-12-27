@@ -1,4 +1,4 @@
-// The welcome for new learners: an opening, seven questions answered on picture cards (six for someone who has never played), a plan with the days a week, and a first note.
+// The welcome for new learners: an opening, eight questions answered on picture cards (seven for someone who has never played), a plan with the days a week, and a first note.
 // Answers are kept in saved.about (hand size, letters and weekly goal go where the app already keeps them). app.js calls Welcome.draw(box, info, go).
 {
 // opts may depend on the earlier answers. many: more than one answer. two: long answers, so every card keeps room for two lines. when: who gets the question (everyone, if left out).
@@ -6,7 +6,8 @@
 const ASK = [
   { k: 'age', q: 'How old are you?', note: 'This helps suggest a hand size.', opts: () => [['7', 'Under 8'], ['12', '8 to 12'], ['17', '13 to 17'], ['59', '18 or over']] },
   { k: 'level', q: 'How much have you played?', note: 'This sets what you learn first.', opts: () => [['none', 'Never'], ['little', 'A little'], ['some', 'A few songs'], ['sure', 'I play well']] },
-  { k: 'reads', when: a => a.level !== 'none', q: 'Can you read sheet music?', note: 'If you choose Yes, the letters inside the notes are turned off.', opts: () => [['no', 'Not yet'], ['little', 'A little'], ['yes', 'Yes']] },
+  { k: 'names', two: true, q: 'Which note names do you use?', note: 'The whole app will use them. You can switch in Settings.', opts: () => [['abc', 'C D E F G A B'], ['do', 'Do Re Mi Fa Sol La Si']] },
+  { k: 'reads', when: a => a.level !== 'none', q: 'Can you read sheet music?', note: () => Names.say('If you choose Yes, the letters inside the notes are turned off.'), opts: () => [['no', 'Not yet'], ['little', 'A little'], ['yes', 'Yes']] },
   { k: 'why', many: true, two: true, q: 'What do you want to do?', note: 'Choose as many as you like.', opts: () => [['songs', 'Play songs I love'], ['zero', 'Start from zero'], ['back', 'Get back into it'], ['lessons', 'Get ready for lessons']] },
   { k: 'music', many: true, two: true, q: 'What music do you like?', note: 'Choose as many as you like.', opts: () => [['Classical', 'Classical'], ['Folk and hymns', 'Folk and hymns'], ['Nursery rhyme', 'Nursery rhymes'], ['Carol', 'Christmas carols'], ['pop', 'Pop and film'], ['all', 'A bit of everything']] },
   { k: 'gender', q: 'Are you female or male?', note: 'This chooses which hand sizes you see.', opts: () => [['female', 'Female'], ['male', 'Male']] },
@@ -28,7 +29,7 @@ const has = (saved, k, v) => [answer(saved, k)].flat().includes(v);
 function put(saved, k, v, now) {
   const a = saved.about; if (ASK.find(q => q.k === k)?.many) { const l = [a[k] || []].flat(), next = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (next.length) a[k] = next; else delete a[k]; return; }
   a[k] = v;
-  if (k === 'hand') saved.hand = v; if (k === 'gender' && (a.hand || !used(saved))) { saved.hand = HandTypes.swap(saved.hand, v); if (a.hand) a.hand = saved.hand; } if (k === 'goal') Rewards.setGoal(saved, +v, now); if (k === 'reads') saved.letters = v !== 'yes'; if (k === 'level' && v === 'none') { delete a.reads; saved.letters = true; } // someone new isn't asked, and needs the letters
+  if (k === 'names') { saved.names = v; Names.set(v); } if (k === 'hand') saved.hand = v; if (k === 'gender' && (a.hand || !used(saved))) { saved.hand = HandTypes.swap(saved.hand, v); if (a.hand) a.hand = saved.hand; } if (k === 'goal') Rewards.setGoal(saved, +v, now); if (k === 'reads') saved.letters = v !== 'yes'; if (k === 'level' && v === 'none') { delete a.reads; saved.letters = true; } // someone new isn't asked, and needs the letters
 }
 const tips = a => [[a.music || []].flat().includes('pop') && 'For pop and film songs, add your own sheet music in Songs.'].filter(Boolean);
 
@@ -76,14 +77,14 @@ const SCREENS = {
       el('div', { className: 'tips' }, ...tips(s.about).map(t => el('p', { textContent: t }))), el('div', { className: 'foot' }, lead('firstnote', 'Play your first note', () => { go.ready(); to(step + 1); }), quiet('gohome', 'Go to Home', () => go.finish('home')))];
   },
   note(info, go, to) {
-    const first = Path.now(info.songs, info.saved), says = el('p', { role: 'status', textContent: 'Tap C, the white key just left of the two black keys. On a piano, your right thumb plays it.' });
+    const first = Path.now(info.songs, info.saved), says = el('p', { role: 'status', textContent: Names.say('Tap C, the white key just left of the two black keys. On a piano, your right thumb plays it.') });
     const begins = lead('startfirst', !first ? 'Go to Home' : first.kind === 'song' ? `Start ${titleOf(info, first)}` : 'Start this lesson', () => go.finish(!first ? 'home' : first.kind === 'song' ? first.id : `learn-${first.id}`)), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK; begins.hidden = true;
-    deep = null; const names = ['C', 'D', 'E', 'F', 'G'], WHERE = 'just left of the two black keys';
+    deep = null; const names = ['C', 'D', 'E', 'F', 'G'].map(Names.note), C = names[0], WHERE = 'just left of the two black keys';
     const tap = m => { // any key on the 3D piano, or one of the five buttons
-      deep = { midi: m, at: performance.now() }; go.note(m); [...board.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-pressed', NOTES[k] === m)); if (m === 60) { says.textContent = 'That’s middle C, your first note.'; begins.hidden = false; return; }
-      const n = Lesson.letter(m); says.textContent = Lesson.isBlack(m) ? 'That was a black key. C is the white key just left of the two black keys.' : n === 'C' ? `That was ${m > 60 ? 'a higher' : 'a lower'} C. Middle C is further ${m > 60 ? 'left' : 'right'}.` : `That was ${n}. C is further ${m > 60 ? 'left' : 'right'}, ${WHERE}.`;
+      deep = { midi: m, at: performance.now() }; go.note(m); [...board.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-pressed', NOTES[k] === m)); if (m === 60) { says.textContent = `That’s middle ${C}, your first note.`; begins.hidden = false; return; }
+      const n = Lesson.letter(m); says.textContent = Lesson.isBlack(m) ? `That was a black key. ${C} is the white key just left of the two black keys.` : n === C ? `That was ${m > 60 ? 'a higher' : 'a lower'} ${C}. Middle ${C} is further ${m > 60 ? 'left' : 'right'}.` : `That was ${n}. ${C} is further ${m > 60 ? 'left' : 'right'}, ${WHERE}.`;
     };
-    const board = keys('Piano keys', names.map((n, i) => [`key-${n}`, n, i ? '' : 'Thumb', false, () => tap(NOTES[i])])); board.classList.add('real');
+    const board = keys('Piano keys', names.map((n, i) => [`key-${'CDEFG'[i]}`, n, i ? '' : 'Thumb', false, () => tap(NOTES[i])])); board.classList.add('real');
     if (info.keyAt) { // see-through buttons lie over the 3D piano for keyboards and screen readers; a finger or mouse plays the key it is really on
       board.classList.add('deep'); [...board.children].forEach((b, i) => { b.dataset.key = NOTES[i]; }); board.prepend(el('div', { className: 'slot', ariaHidden: 'true' }));
       board.addEventListener('click', e => { if (!e.detail || !e.clientX && !e.clientY) return; e.stopPropagation(); const m = info.keyAt(e.clientX, e.clientY); if (m) tap(m); }, true);

@@ -64,7 +64,7 @@ function staff({ clef, notes, time, sig, names = true }) {
   }
   const w = Math.max(x + 4, edgeOf + 4, 120), lines = clefs.map(c => [0, 10, 20, 30, 40].map(k => line('line', 2, k + off(c), w - 2, k + off(c), 1.1)).join('') + g(c, 6, (c === 'treble' ? 30 : 10) + off(c), 'clef') + (time ? g(`t${time}`, 38 + (sig ? 14 : 0), 10 + off(c), 'time') + g('t4', 38 + (sig ? 14 : 0), 30 + off(c), 'time') : '') + (sig ? g(SIGN[sig[1]], 36, yOf(clef === 'both' && c === 'bass' ? sig.replace(/\d$/, d => d - 2) : sig, c) + off(c), 'sign') : '')).join('');
   const edge = clef === 'both' ? line('edge', 2, 0, 2, foot, 2) : '', h = foot + (list.some(n => n.says) ? 36 : 16) - TOP;
-  const says = `${clef === 'both' ? 'Two staves, treble above and bass below' : clef === 'treble' ? 'Treble staff' : 'Bass staff'}${sig ? `, with a ${SIGN[sig[1]]} on the ${sig[0]} line at the start` : ''}${time ? `, ${time} beats in a bar` : ''}${list.length ? ': ' : ''}` + list.map(n => n.bar ? 'bar line' : n.rest ? `rest for ${LONG[n.d]}` : `${names ? `${n.p[0]}${sign2(n.p)} ` : `a ${n.d >= 2 ? 'hollow' : 'black'} note ${n.d >= 4 ? 'with no stem' : n.d < 1 ? 'with a stem and a tail' : 'with a stem'}, `}${clef === 'both' ? `(${n.clef}) ` : ''}${where(n.p, n.clef)}${names ? `, ${LONG[n.d]}${n.tie ? ', tied to the next one' : ''}` : ''}`).join('; ') + '.';
+  const says = `${clef === 'both' ? 'Two staves, treble above and bass below' : clef === 'treble' ? 'Treble staff' : 'Bass staff'}${sig ? `, with a ${SIGN[sig[1]]} on the ${Names.note(sig[0])} line at the start` : ''}${time ? `, ${time} beats in a bar` : ''}${list.length ? ': ' : ''}` + list.map(n => n.bar ? 'bar line' : n.rest ? `rest for ${LONG[n.d]}` : `${names ? `${Names.note(n.p[0])}${sign2(n.p)} ` : `a ${n.d >= 2 ? 'hollow' : 'black'} note ${n.d >= 4 ? 'with no stem' : n.d < 1 ? 'with a stem and a tail' : 'with a stem'}, `}${clef === 'both' ? `(${n.clef}) ` : ''}${where(n.p, n.clef)}${names ? `, ${LONG[n.d]}${n.tie ? ', tied to the next one' : ''}` : ''}`).join('; ') + '.';
   return `<svg class="staffpic" viewBox="0 ${TOP} ${Math.round(w)} ${h}" style="--w:${Math.round(w)}" role="img" aria-label="${says}">${lines}${edge}${out}</svg>`;
 }
 const sign2 = p => SIGN[p[1]] ? ' ' + SIGN[p[1]] : '';
@@ -77,17 +77,17 @@ function order(notes, n) {
 }
 // on: 'the top staff' when there are two. from: the line a lesson counts from; otherwise middle C.
 const seat = (p, clef, on) => `${on ? `on ${on}, ` : ''}${where(p, clef)}`;
-function hintFor(p, clef, on = '', from = 'C4') { const n = step(p) - step(from), base = from === 'C4' ? 'middle C' : `the ${from[0]} line`, k = Math.abs(n); return `It is ${seat(p, clef, on)}. ${n ? `Count ${COUNT[k] || k} ${k === 1 ? 'letter' : 'letters'} ${n > 0 ? 'up' : 'down'} from ${base}.` : `That is ${from === 'C4' ? 'the line for middle C' : base}.`}`; }
+function hintFor(p, clef, on = '', from = 'C4') { const n = step(p) - step(from), base = Names.say(from === 'C4' ? 'middle C' : `the ${from[0]} line`), k = Math.abs(n); return `It is ${seat(p, clef, on)}. ${n ? `Count ${COUNT[k] || k} ${Names.say(k === 1 ? 'letter' : 'letters')} ${n > 0 ? 'up' : 'down'} from ${base}.` : `That is ${from === 'C4' ? Names.say('the line for middle C') : base}.`}`; }
 // pic and body: two empty boxes for the staff and for the buttons. q: { clef, notes, rounds, from: the line to count from }. on: { play(pitch), done() }. A wrong answer only brings a hint.
 function quiz(pic, body, q, on = {}) {
-  const strip = p => p.replace('_', ''), list = order(q.notes, q.rounds || Math.max(6, q.notes.length)), letters = [...new Set(q.notes.map(p => strip(p)[0]))].sort(); let i = 0;
+  const strip = p => p.replace('_', ''), list = order(q.notes, q.rounds || Math.max(6, q.notes.length)), letters = [...new Set(q.notes.map(p => strip(p)[0]))].sort((a, b) => Names.style === 'do' ? LETTERS.indexOf(a) - LETTERS.indexOf(b) : a < b ? -1 : 1); let i = 0;
   const say = el('p', { className: 'answer', role: 'status' }), ask = el('p', { className: 'ask' }), clefOf = p => q.clef === 'both' ? (p[0] === '_' ? 'bass' : 'treble') : q.clef, on2 = p => q.clef === 'both' ? `the ${clefOf(p) === 'treble' ? 'top' : 'bottom'} staff` : '';
-  const keys = letters.map(l => el('button', { className: 'letter', textContent: l, ariaLabel: `The note is ${l}`, onclick: () => press(l) })), box = el('div', { className: 'choices', role: 'group', ariaLabel: 'Which note is it?' }, ...keys);
-  function show() { pic.innerHTML = staff({ clef: q.clef, notes: list[i], names: false }); ask.textContent = `Note ${i + 1} of ${list.length}. What is its letter?`; }
+  const keys = letters.map(l => el('button', { className: 'letter', textContent: Names.note(l), ariaLabel: `The note is ${Names.note(l)}`, onclick: () => press(l) })), box = el('div', { className: 'choices', role: 'group', ariaLabel: 'Which note is it?' }, ...keys);
+  function show() { pic.innerHTML = staff({ clef: q.clef, notes: list[i], names: false }); ask.textContent = `Note ${i + 1} of ${list.length}. ${Names.say('What is its letter?')}`; }
   function press(l) {
-    if (i >= list.length) return; const p = strip(list[i]); if (l !== p[0]) { say.className = 'answer no'; say.textContent = `Not ${l}. ${hintFor(p, clefOf(list[i]), on2(list[i]), q.from)}`; return; }
+    if (i >= list.length) return; const p = strip(list[i]); if (l !== p[0]) { say.className = 'answer no'; say.textContent = `Not ${Names.note(l)}. ${hintFor(p, clefOf(list[i]), on2(list[i]), q.from)}`; return; }
     on.play?.(p); i++; say.className = 'answer yes';
-    if (i === list.length) { say.textContent = `Yes, ${l}. You read all ${list.length} notes.`; ask.textContent = 'All done.'; on.done?.(); } else { show(); say.textContent = `Yes, that was ${l}. Next note: ${seat(strip(list[i]), clefOf(list[i]), on2(list[i]))}.`; }
+    if (i === list.length) { say.textContent = `Yes, ${Names.note(l)}. You read all ${list.length} notes.`; ask.textContent = 'All done.'; on.done?.(); } else { show(); say.textContent = `Yes, that was ${Names.note(l)}. Next note: ${seat(strip(list[i]), clefOf(list[i]), on2(list[i]))}.`; }
   }
   show(); body.append(ask, box, say);
 }

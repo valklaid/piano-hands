@@ -6,7 +6,7 @@ const K = '#17151c', Y = '#ffc92e', W = '#fff', V = '#4a3580', V2 = '#6a4fb3', P
 const GROUND = { sun: '#ffd65c', sky: '#a9c1ff', rose: '#ffb1a6', lilac: '#c6b5ff', mint: '#a5e3c0', paper: '#f4ead6' };
 const f1 = n => +(+n).toFixed(2);
 const r = (x, y, w, h, f, q = 3) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${q}" fill="${f}"/>`, c = (x, y, q, f, more = '') => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${q}" fill="${f}" ${more}/>`, p = (d, f, more = '') => `<path d="${d}" fill="${f}" ${more}/>`, s = (d, f, w = 4, more = '') => `<path d="${d}" fill="none" stroke="${f}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
-const t = (text, x, y, size, f = K, more = '') => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-weight="800" font-size="${size}" fill="${f}" ${more}>${text}</text>`;
+const t = (text, x, y, size, f = K, more = '') => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="middle" font-weight="800" font-size="${size}" fill="${f}" ${more}>${Names.note(text)}</text>`;
 const g = (x, y, k, inside, turn = 0) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${k})${turn ? ` rotate(${turn})` : ''}">${inside}</g>`;
 const badge = (x, y, n, f = B, q = 7.5) => c(x, y, q + 1.6, W) + c(x, y, q, f) + t(n, x, y + q * 0.48, q * 1.35, W);
 const dark = hex => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.84).toString(16).padStart(2, '0')).join('');

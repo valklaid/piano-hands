@@ -14,7 +14,7 @@ function stateOf(s, saved) { const n = Lesson.partsDone(saved, s); return n === 
 function find(songs, { text = '', level = '', type = '', show = 'all' } = {}, saved = { songs: {}, at: {}, likes: {} }) {
   const words = plain(text).split(' ').filter(Boolean);
   return songs.filter(s => !s.warmup && (!level || s.level === level) && (!type || typeOf(s) === type) && (show === 'all' || (show === 'liked' ? hearted(saved, s) : stateOf(s, saved) === show))
-    && (!words.length || (hay => words.every(w => hay.includes(w)))(plain(`${s.title} ${s.by || ''} ${typeOf(s)}`))));
+    && (!words.length || (hay => words.every(w => hay.includes(w)))(plain(`${s.title} ${s.named || ''} ${s.by || ''} ${typeOf(s)}`))));
 }
 
 /* ---------- drawing ---------- */

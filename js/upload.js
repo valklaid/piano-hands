@@ -5,7 +5,7 @@ const recs = new Map(), plural = (n, one, many = one + 's') => `${n} ${n === 1 ?
 let job = null, filing = false, unsaved = false; // job: the pictures being read now. filing: a MusicXML file or a PDF is being opened now
 
 /* ---------- songs on this device ---------- */
-const songOf = rec => ({ ...rec.made, id: rec.id, mine: true, partial: rec.partial, about: '', unsure: rec.raw.notes.filter(n => n.unsure).length });
+const songOf = rec => ({ ...rec.made, copied: !!rec.from && / \(my version\)$/.test(rec.made.title), id: rec.id, mine: true, partial: rec.partial, about: '', unsure: rec.raw.notes.filter(n => n.unsure).length });
 async function keep(rec) { recs.set(rec.id, rec); App.put(songOf(rec)); try { await Library.put(rec); } catch (e) { console.error(e); unsaved = true; } }
 const refit = id => { const rec = recs.get(id); if (rec && rec.hand !== App.hand()) keep(Library.make(rec, App.hand())); };
 async function start() {
@@ -128,13 +128,13 @@ const stop = () => { const j = job; if (!j) return; j.stop = true; job = null; s
 // A song that comes with the app becomes the learner's own copy the first time something in it is changed. dry: it has no pedal, so none is suggested.
 function copyOf(song) {
   const w = song.whole, start = b => w.bars[b - 1], barAt = t => Math.max(1, w.bars.findLastIndex(b => b <= t + 1e-6) + 1), spot = t => { const b = barAt(t); return [b, t - start(b)]; };
-  return { ...(w.pedal.length ? {} : { dry: true }), title: `${song.title} (my version)`.slice(0, 80), by: song.by || '', imported: true, key: song.key, pickup: w.pickup, meter: song.meter, pulse: song.pulse || [[1, 1]], tempo: song.tempo, bars: song.count, ...(song.starts ? { starts: song.starts } : {}), warnings: [],
+  return { ...(w.pedal.length ? {} : { dry: true }), title: `${song.named} (my version)`.slice(0, 80), by: song.by || '', imported: true, key: song.key, pickup: w.pickup, meter: song.meter, pulse: song.pulse || [[1, 1]], tempo: song.tempo, bars: song.count, ...(song.starts ? { starts: song.starts } : {}), warnings: [],
     notes: w.notes.map(n => ({ hand: n.hand, midi: n.midi, bar: n.bar, t: Math.round((n.t - start(n.bar)) * 960) / 960, d: n.d, typed: n.spell, finger: n.finger, marked: true })), pedal: w.pedal.map(([a, b]) => [...spot(a), ...(b >= w.beats - 1e-6 ? [song.count, w.beats - start(song.count)] : spot(b))]) };
 }
 // mode: 'confirm' or 'edit'. at: { bar, hand, t }, where to begin. after(id, result) says where to go when the screen closes.
 function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
-  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
+  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!songOf(rec).copied, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
     save(doc) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }

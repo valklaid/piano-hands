@@ -41,7 +41,7 @@ function route(songs, saved) {
   const a = about(saved);
   const back = wants(saved, 'back'), likes = [a.music || []].flat(), used = new Set(), out = []; let said = '';
   for (const x of PATHS[level(saved).id]({ reads: a.reads, back, song: back || wants(saved, 'songs'), early: wants(saved, 'lessons') })) {
-    if (WHY[x]) { if (!(a.reads === 'yes' && x.startsWith('read-')) && !(['pedal', 'sk-pedal'].includes(x) && a.age === '7')) out.push({ kind: 'lesson', id: x, why: WHY[x] }); continue; } // someone under 8 may not reach the pedal
+    if (WHY[x]) { if (!(a.reads === 'yes' && x.startsWith('read-')) && !(['pedal', 'sk-pedal'].includes(x) && a.age === '7')) out.push({ kind: 'lesson', id: x, why: Names.say(WHY[x]) }); continue; } // someone under 8 may not reach the pedal
     const pool = [x].flat().map(id => songs.find(s => s.id === id)).filter(s => s && !used.has(s.id)), s = pool.find(s => likes.includes(s.type)) || pool[0]; if (!s) continue; used.add(s.id);
     const fits = likes.includes(s.type) && !said.includes(s.type) && LIKES[s.type]; if (fits) said += s.type; // said once for each kind of music, then each song speaks for itself
     out.push({ kind: 'song', id: s.id, why: fits ? `You like ${fits}` : back && !out.length ? 'A good one to get back into it' : s.about.replace(/\.$/, '') });

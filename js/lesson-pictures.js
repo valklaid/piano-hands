@@ -3,8 +3,8 @@
 const K = '#17151c', Y = '#ffc92e', B = '#2f62f0', R = '#ff5a45', W = '#fff', V = '#4a3580', V2 = '#6a4fb3', LOW = '#1f1639';
 const r = (x, y, w, h, f, q = 3) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${f}"/>`, c = (x, y, q, f) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${f}"/>`, p = (d, f) => `<path d="${d}" fill="${f}"/>`, s = (d, f, w = 5, more = '') => `<path d="${d}" fill="none" stroke="${f}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
 // A white label with a line to the thing it names: words, middle of the label, end of the line.
-const tag = (text, x, y, tx, ty) => { const w = text.length * 8.6 + 22; return (tx === undefined ? '' : s(`M${x} ${y}L${tx} ${ty}`, W, 2.5) + c(tx, ty, 4, W)) + r(x - w / 2, y - 15, w, 30, W, 10) + `<text x="${x}" y="${y + 5.5}" text-anchor="middle" font-weight="800" font-size="15.500" fill="${K}">${text}</text>`; };
-const svg = (w, h, says, inside) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${says}" font-family="'Be Vietnam Pro',system-ui,sans-serif">${inside}</svg>`;
+const tag = (words, x, y, tx, ty) => { const text = Names.say(words), w = text.length * 8.6 + 22; return (tx === undefined ? '' : s(`M${x} ${y}L${tx} ${ty}`, W, 2.5) + c(tx, ty, 4, W)) + r(x - w / 2, y - 15, w, 30, W, 10) + `<text x="${x}" y="${y + 5.5}" text-anchor="middle" font-weight="800" font-size="15.500" fill="${K}">${text}</text>`; };
+const svg = (w, h, says, inside) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${Names.say(says)}" font-family="'Be Vietnam Pro',system-ui,sans-serif">${inside}</svg>`;
 // The skin as js/skin.js lights it on the 3D hand.
 const lit = hex => '#' + [1.04, 0.83, 0.76].map((k, i) => Math.min(255, Math.round(((parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255) ** 2.2 * k) ** (1 / 2.2) * 255)).toString(16).padStart(2, '0')).join('');
 const skinOf = saved => lit(Colours.of(saved?.paint).skin || Colours.of().skin), darker = hex => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.82).toString(16).padStart(2, '0')).join('');

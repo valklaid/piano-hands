@@ -15,7 +15,7 @@ const midi = s => {
 };
 const isBlack = m => POS[m % 12] % 1 !== 0;
 const keyPos = m => 7 * Math.floor(m / 12) + POS[m % 12];
-const letter = m => NAMES[m % 12];
+const letter = m => Names.note(NAMES[m % 12]); // as the learner calls it
 
 /* ---------- key and note names ---------- */
 const WHITES = [0, 2, 4, 5, 7, 9, 11], ORDER = [5, 0, 7, 2, 9, 4, 11], LETTERS = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' }, mod = n => ((n % 12) + 12) % 12;
@@ -86,6 +86,8 @@ function compile(raw) {
   for (const n of all) n.part = from.findLastIndex(b => b <= n.bar);
   const parts = from.map((b, i) => cut(i, b, from[i + 1] || bars + 1));
   const made = { ...song, key, guessed, right: { bars }, left: { bars }, count: bars, parts, whole: cut(parts.length, 1, bars + 1), cut: (b0, b1) => cut(-1, b0, b1) }; // cut: bars b0 up to, not including, b1
+  // The title and the words about it follow the learner's note names, but never a title they typed. named: the title as written.
+  if (!raw.own && (!raw.imported || raw.copied)) Object.defineProperties(made, { title: { enumerable: true, get: () => Names.say(song.title) }, about: { enumerable: true, get: () => Names.say(song.about) } }); made.named = song.title;
   made.level = level(made); return made;
 }
 
@@ -211,7 +213,7 @@ function anchor(notes) {
   return sum / notes.length;
 }
 
-const keyName = (m, name = letter(m)) => m === 60 ? 'middle C' : m < 36 ? `deepest ${name}` : m < 48 ? `very low ${name}` : m < 60 ? `low ${name}` : m < 72 ? name : m < 84 ? `high ${name}` : `very high ${name}`;
+const keyName = (m, name = letter(m)) => (name = Names.note(name), m === 60) ? `middle ${letter(60)}` : m < 36 ? `deepest ${name}` : m < 48 ? `very low ${name}` : m < 60 ? `low ${name}` : m < 72 ? name : m < 84 ? `high ${name}` : `very high ${name}`;
 const beats = d => d === 0.125 ? 'just a moment' : d === 0.25 ? 'a quarter of a beat' : d === 0.5 ? 'half a beat' : d === 0.75 ? 'three quarters of a beat' : d === 1 ? '1 beat' : d === 1.5 ? 'one and a half beats' : `${d} beats`;
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -238,7 +240,7 @@ function placeText(part, stage) {
   const one = hand => {
     const a = Math.round(anchor([part.notes.find(n => n.hand === hand)]));
     const lo = whiteAt(a - 2), hi = whiteAt(a + 2);
-    const nm = m => m < 60 && m > 52 && m !== 59 ? `the ${letter(m)} below middle C` : keyName(m);
+    const nm = m => m < 60 && m > 52 && m !== 59 ? `the ${letter(m)} below middle ${letter(60)}` : keyName(m);
     return hand === 'right' ? `thumb (1) on ${nm(lo)}, little finger (5) on ${nm(hi)}` : `little finger (5) on ${nm(lo)}, thumb (1) on ${nm(hi)}`;
   };
   const first = HANDS.filter(h => stage === 'both' || h === stage).map(h => steps(part, h)[0].notes);
@@ -275,7 +277,7 @@ function loadProgress(text) {
   const songs = {};
   for (const [id, v] of Object.entries(obj(p.songs))) songs[id] = obj(v);
   const at = obj(p.at), last = typeof p.last === 'string' ? p.last : p.last ? '' : Object.keys(at).pop() || '';
-  return { songs, at, last, click: p.click === true, mute: p.mute === true, words: p.words !== false, welcome: p.welcome === true, about: some(p.about, v => typeof v === 'string' || Array.isArray(v) && v.every(x => typeof x === 'string')), hand: HANDTYPES.includes(p.hand) ? p.hand : 'large', pedal: p.pedal === true, speed: [0.25, 0.5, 0.75, 1].includes(p.speed) ? p.speed : 0.5,
+  return { songs, at, last, click: p.click === true, mute: p.mute === true, words: p.words !== false, names: p.names === 'do' ? 'do' : 'abc', welcome: p.welcome === true, about: some(p.about, v => typeof v === 'string' || Array.isArray(v) && v.every(x => typeof x === 'string')), hand: HANDTYPES.includes(p.hand) ? p.hand : 'large', pedal: p.pedal === true, speed: [0.25, 0.5, 0.75, 1].includes(p.speed) ? p.speed : 0.5,
     paint: typeof p.paint === 'string' ? p.paint : 'tone-4', before: typeof p.before === 'string' ? p.before : 'tone-4',
     likes: some(p.likes, v => v === 1), backing: p.backing === true, goals: some(p.goals, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 7), wait: p.wait !== false, stars: some(p.stars, v => [1, 2, 3].includes(v)), days: some(p.days, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isFinite(v) && v > 0), goal: Number.isInteger(p.goal) && p.goal >= 1 && p.goal <= 7 ? p.goal : 3,
     remind: { days: Array.isArray(p.remind?.days) ? p.remind.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [], time: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.remind?.time) ? p.remind.time : '18:00' }, course: some(p.course, v => v === 'done' || v === 'skipped'),

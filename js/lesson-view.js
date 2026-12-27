@@ -91,7 +91,7 @@ function fill({ head, say, got, body, paper, scene, info, finish }, s, trying) {
     v.cap = el('p', { className: 'cap', ariaHidden: 'true' }); v.cap.hidden = true; scene.append(v.cap); v.marks = new Map(); v.scene = scene;
     v.range = s.range || s.keys.map(k => L.keyPos(L.midi(k))); v.stage = trying || demo.notes.every(n => n.bare) ? 'none' : ['right', 'left'].filter(h => demo.notes.some(n => n.hand === h)).join('').replace('rightleft', 'both');
     // says: a step about groups of black keys, in words for screen readers. The keys the step is about shine, when no hand is there to show them. A key's own letter goes when a label beside it says the same.
-    const named = trying ? [] : Object.entries(s.labels || {}).map(([k, text]) => [L.midi(k), text]); v.bare = v.stage === 'none'; v.shine = !v.bare ? [] : s.says ? keys.filter(m => L.isBlack(m)) : named.length < 3 ? named.map(([m]) => m) : []; v.hush = named.filter(([m, text]) => text === L.letter(m) || L.isBlack(m) && /sharp|flat/.test(text) || text === 'Middle C' && m === 60).map(([m]) => m); if (v.bare) for (const n of demo.notes) n.shine = true;
+    const named = trying ? [] : Object.entries(s.labels || {}).map(([k, text]) => [L.midi(k), text]); v.bare = v.stage === 'none'; v.shine = !v.bare ? [] : s.says ? keys.filter(m => L.isBlack(m)) : named.length < 3 ? named.map(([m]) => m) : []; v.hush = named.filter(([m, text]) => text === L.letter(m) || L.isBlack(m) && /sharp|flat/.test(text) || text === Names.say('Middle C') && m === 60).map(([m]) => m); if (v.bare) for (const n of demo.notes) n.shine = true;
     if (s.shows) for (const k of s.shows) v.ok.add(L.midi(k));
   }
   if (!trying) scene.append(el('p', { className: 'unseen', textContent: spoken(s, demo) }));
@@ -128,7 +128,7 @@ function fill({ head, say, got, body, paper, scene, info, finish }, s, trying) {
 // What the picture shows, in words, for screen readers.
 function spoken(s, demo) {
   if (s.says) return s.says;
-  const labels = s.side ? SIDES[s.side].points.map(([text]) => text).join(', ') : Object.entries(s.labels || {}).map(([k, t]) => `${t} on ${L.midi(k) === 60 ? 'middle C' : C.word(L.midi(k))}`).join(', '), hands = L.HANDS.map(hand => { const steps = L.steps({ ...demo, notes: demo.notes.filter(n => !n.bare) }, hand).slice(0, 10); return steps.length ? `The ${hand} hand plays ${steps.map(x => x.notes.map(n => `${C.word(n.midi)} with finger ${n.finger}`).join(' and ')).join(', then ')}.` : ''; }).join(' ');
+  const labels = s.side ? SIDES[s.side].points.map(([text]) => text).join(', ') : Object.entries(s.labels || {}).map(([k, t]) => `${t} on ${L.midi(k) === 60 ? Names.say('middle C') : C.word(L.midi(k))}`).join(', '), hands = L.HANDS.map(hand => { const steps = L.steps({ ...demo, notes: demo.notes.filter(n => !n.bare) }, hand).slice(0, 10); return steps.length ? `The ${hand} hand plays ${steps.map(x => x.notes.map(n => `${C.word(n.midi)} with finger ${n.finger}`).join(' and ')).join(', then ')}.` : ''; }).join(' ');
   const heard = demo.notes.some(n => n.bare) && !hands.trim() ? `You hear ${[...new Set(demo.notes.map(n => C.word(n.midi)))].join(', ')}.` : ''; return `${labels && `${labels}. `}${hands}${heard}`.trim();
 }
 
@@ -137,7 +137,7 @@ function spoken(s, demo) {
 function keyboard(all, marks, names, flat, press) {
   const white = all.filter(m => !L.isBlack(m)), w = 100 / white.length, bed = el('div', { className: flat ? 'keybed' : 'keybed clear', role: 'group', ariaLabel: 'Piano keys. Use the arrow keys to move along them.' }), btn = new Map();
   for (const m of all) {
-    const name = m === 60 ? 'Middle C' : C.word(m), b = el('button', { className: L.isBlack(m) ? 'black' : 'white', value: m, tabIndex: m === all[0] ? 0 : -1, ariaLabel: `${names && !names.includes(m) ? `${L.isBlack(m) ? 'Black' : 'White'} key: ` : ''}${name}${marks[m] ? `, ${marks[m]}` : ''}`, onclick: () => press(m) }, flat && el('b'), flat && !L.isBlack(m) && el('span', { textContent: names && !names.includes(m) || white.length > 16 && m % 12 ? '' : L.letter(m) })); // on a wide keyboard only the Cs have room for a letter
+    const name = m === 60 ? Names.say('Middle C') : C.word(m), b = el('button', { className: L.isBlack(m) ? 'black' : 'white', value: m, tabIndex: m === all[0] ? 0 : -1, ariaLabel: `${names && !names.includes(m) ? `${L.isBlack(m) ? 'Black' : 'White'} key: ` : ''}${name}${marks[m] ? `, ${marks[m]}` : ''}`, onclick: () => press(m) }, flat && el('b'), flat && !L.isBlack(m) && el('span', { className: L.letter(m).length > 1 ? 'long' : '', textContent: names && !names.includes(m) || white.length > 16 && m % 12 ? '' : L.letter(m) })); // on a wide keyboard only the Cs have room for a letter
     if (flat) { b.style.left = `${L.isBlack(m) ? white.indexOf(m - 1) * w + w * 0.69 : white.indexOf(m) * w}%`; b.style.width = `${L.isBlack(m) ? w * 0.62 : w}%`; } btn.set(m, b);
   }
   bed.append(...btn.values()); bed.onkeydown = e => { const m = +document.activeElement.value, d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = btn.get(m + d); if (b) { btn.get(m).tabIndex = -1; b.tabIndex = 0; b.focus(); } };
