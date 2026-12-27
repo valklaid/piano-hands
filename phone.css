@@ -38,7 +38,7 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
 #place{padding-top:16px;padding-bottom:22px}.group{padding-top:20px}.group :is(h2,h3){font-size:19px;margin-bottom:7px}.group small{font-size:14px}
 .disc{width:46px;height:46px}.disc svg{width:26px;height:26px}
 .finder{gap:7px}.finder button{min-height:44px}.finder #find{height:44px;font-size:16px}#find::placeholder{font-size:15px}#found .group{padding-top:20px}#found h2{font-size:19px;margin-bottom:9px}
-.stepnav button,.choices button,#upbox .act button,#fixbox .act button,#handbox .act button,#helpdone,#upread{min-height:46px}#place#place .stepnav .lead{font-size:16px}
+#upbox .act button,#fixbox .act button,#handbox .act button,#helpdone,#upread{min-height:46px}
 .practised h2{font-size:19px}.week li{height:50px}
 
 /* Narrow phones */

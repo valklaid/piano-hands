@@ -39,10 +39,10 @@ const hearNotes = () => { Sound.start(); Sound.load(Welcome.HEAR); }; // all tog
 let noted = 0; // the last note played in the welcome
 const visit = id => { if (location.hash.slice(1) === id) show(id); else location.hash = id; };
 function show(id) {
-  Course.stop(); Welcome.stop(); Sound.stop(); playing = false; finished = false; before = null; panel(null); course = /^learn-/.test(id) ? id.slice(6) : '';
+  LessonView.stop(); Welcome.stop(); Sound.stop(); playing = false; finished = false; before = null; panel(null); course = /^learn-/.test(id) ? id.slice(6) : '';
   song = songs.find(s => s.id === id) || null; if (!song) deaf(); waiting = false; range = null; demoPedal = true; outcome = '';
   if (!song) { place = course ? 'learn' : Welcome.isNew(saved) ? 'welcome' : { songs: 'songs', learn: 'learn', options: 'settings' }[id] || 'home'; home = place === 'learn' ? '#learn' : '#songs'; }
-  song ? stageBox.setAttribute('role', 'main') : stageBox.removeAttribute('role'); park(); document.body.dataset.view = song ? 'lesson' : place;
+  song ? stageBox.setAttribute('role', 'main') : stageBox.removeAttribute('role'); park(); document.body.dataset.view = song ? 'lesson' : course && Course.byId(course) ? 'course' : place;
   document.title = song ? `${song.title} · Piano hands` : ['home', 'welcome'].includes(place) ? 'Piano hands' : `${StartMenu.TITLES[place]} · Piano hands`;
   $('title').textContent = song ? song.title : StartMenu.TITLES[place] || ''; $('where').textContent = '';
   for (const a of $('places').children) a.dataset.place === place && !song ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
@@ -55,13 +55,13 @@ function show(id) {
     open(to, true); loadPiano();
     if (autoplay) toggle(true); autoplay = false; // the demo starts playing as soon as it is chosen
   } else { score(); drawPlace(); scrollTo(0, 0); demo(); }
-  const had = document.activeElement; if (screen && (!had || had === document.body || !had.offsetParent)) $('title').focus({ preventScroll: true }); // the pressed button is gone: carry on from the title
+  const had = document.activeElement; if (screen && (!had || had === document.body || !had.offsetParent)) ($('stephead') || $('title')).focus({ preventScroll: true }); // the pressed button is gone: carry on from the title
   stage3d?.snap(); glide();
 }
 // A new screen slides in a little. It can be used at once: nothing waits for the movement.
 let screen = '';
 function glide() {
-  const now = song ? 'lesson' : course ? 'course' : place, was = screen; screen = now; if (!was || was === now || still.matches) return; const d = song || was !== 'lesson' && StartMenu.ORDER.indexOf(now) > StartMenu.ORDER.indexOf(was) ? 28 : -28;
+  const now = song ? 'lesson' : course ? 'course' : place, was = screen; screen = now; if (!was || was === now || still.matches || now === 'course') return; const d = song || was !== 'lesson' && StartMenu.ORDER.indexOf(now) > StartMenu.ORDER.indexOf(was) ? 28 : -28;
   for (const e of song ? [$('sheetbox'), $('say'), document.querySelector('footer')] : [$('place'), $('name')]) e.animate([{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
 // A heart that was just tapped beats once. Everything else about pressing is in js/press.js.
@@ -113,7 +113,7 @@ const current = () => song || songs.find(s => s.id === 'ode-to-joy');
 /* ---------- drawing the controls ---------- */
 function drawPlace() {
   const last = songs.find(s => s.id === saved.last);
-  const info = { keyAt: stage3d?.keyAt,
+  const info = { keyAt: stage3d?.keyAt, flat: !stage3d, dock: () => { const slot = $('place').querySelector('.slot'); slot ? slot.append(stageBox) : park(); stage3d?.snap(); },
     songs: [...songs].sort((a, b) => L.LEVELS.indexOf(a.level) - L.LEVELS.indexOf(b.level) || !!b.mine - !!a.mine || (a.mine ? (a.id < b.id) - (a.id > b.id) : 0)), last, now: new Date(), warmups: songs.filter(s => s.warmup), handName: HandTypes.typeOf(saved.hand).name, saved,
     resume: last ? L.resumeText(saved, last) : '', started: s => !!saved.at[s.id], doneIn: s => L.partsDone(saved, s), partDone: (s, p) => L.partDone(saved, s, p),
   }, redo = () => { save(); drawPlace(); }, go = {
@@ -125,8 +125,8 @@ function drawPlace() {
     look: v => { saved.look = v; save(); dress(); drawPlace(); }, safe: v => { Colours.setSafe(saved, v); save(); dress(); drawPlace(); },
     lesson: id => { location.hash = `learn-${id}`; }, learn: () => { location.hash = 'learn'; }, done: id => { saved.course[id] = 'done'; save(); }, skip: id => { saved.course[id] = 'skipped'; course ? save() : redo(); },
     goal: n => { Rewards.setGoal(saved, n); redo(); }, remind: r => { saved.remind = r; save(); }, download };
-  park(); course ? Course.show($('place'), course, info, go) : place === 'welcome' ? Welcome.draw($('place'), info, go) : StartMenu.draw(place, $('place'), info, go);
-  $('place').querySelector('.slot')?.append(stageBox);
+  park(); course ? LessonView.show($('place'), course, info, go) : place === 'welcome' ? Welcome.draw($('place'), info, go) : StartMenu.draw(place, $('place'), info, go);
+  if (!course) $('place').querySelector('.slot')?.append(stageBox);
 }
 // Hands the learner a file: through Claude where the page runs there, otherwise as an ordinary download. Resolves to false if it wasn't saved.
 async function download(filename, data) {
@@ -442,6 +442,7 @@ const inside = (n, t) => n.t <= t + 1e-6 && n.t + n.d > t + 1e-6;
 function tick(dt) {
   practice(dt); if (playing) dt = Math.min(dt, 0.3); // after a stall the music waits instead of playing every missed note at once
   if ($('handbox').open) { preview?.frame(Math.min(dt, 0.1)); return; }
+  if (course && LessonView.busy()) return lessonTick(Math.min(dt, 0.1)); if (stage3d) stage3d.want.names = stage3d.want.eye = null;
   const p = song ? part() : current().parts[0], want = stage3d?.want || {}, loop = at.mode === 'loop'; let now = [], count = '';
   const slow = song ? 1 : 1.7, sec = b => song ? secs(b) : L.secondsAt(p, b) * slow, beat = sec(pos + 1e-3) * 1e3 - sec(pos) * 1e3, run = song ? playing : !still.matches, ns = p.notes.filter(n => L.inStage(n, at.stage));
   if (run) {
@@ -498,6 +499,8 @@ function tick(dt) {
   stage3d?.frame(Math.min(dt, 0.1));
   if (keys) keys.querySelectorAll('[data-key]').forEach(b => { const at = stage3d.spot(+b.dataset.key).map(Math.round).join('px ') + 'px'; if (b.at !== at) { b.at = at; [b.style.left, b.style.top, b.style.width, b.style.height] = at.split(' '); } });
 }
+// A lesson of the course says what the piano shows.
+function lessonTick(dt) { at = { part: 0, stage: 'both', mode: 'step' }; LessonView.frame({ stage: stage3d, want: stage3d?.want, aim }); if (stage3d && $('place').querySelector('.scene:not([hidden])')) stage3d.frame(dt); LessonView.lay(stage3d); }
 // The first note is played on the 3D piano: a key goes down when it is tapped, and keeps some colour after it is up.
 function firstKeys(want) {
   const p = Welcome.played(), n = p && { midi: p.midi, hand: 'right', finger: 1 }, down = p && performance.now() - p.at < 450; if (want.stage !== 'none') stage3d.snap();

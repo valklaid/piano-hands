@@ -82,7 +82,8 @@ globalThis.createStage = function (canvas) {
   function setSkin(paint) { const n = parseInt((paint.skin || '#4060ff').slice(1), 16), ink = (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 120 ? '#2b1d18' : '#ffffff'; if (ink !== faint) { faint = ink; if (lastColors) setColors(lastColors); } for (const h of Object.values(hands)) { h.u.tone.value.set(paint.skin || paint[h.name]); h.u.plain.value = paint.skin ? 0 : 1; } }
 
   // What to show. set by the app: notes down, notes coming next, which hands matter, where the hands sit.
-  const want = { down: [], soon: [], ready: [], wait: [], time: {}, free: true, anchors: { right: MID + 2, left: MID - 5 }, stage: 'both', range: [MID - 8, MID + 6] };
+  // eye: { to, from } looks from the side instead, in cm from middle C, with no numbers on the hand. names: the keys that show their letter, or null for all of them.
+  const want = { eye: null, names: null, down: [], soon: [], ready: [], wait: [], time: {}, free: true, anchors: { right: MID + 2, left: MID - 5 }, stage: 'both', range: [MID - 8, MID + 6] };
   const inv = new THREE.Matrix4(), inv1 = new THREE.Matrix4(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let clock = 0, size = [0, 0], view = null, goal = null, snap = true, sized = true;
   const v3 = new THREE.Vector3(), tip = new THREE.Vector3();
@@ -121,7 +122,7 @@ globalThis.createStage = function (canvas) {
     const key = want.range.join() + want.deep + want.close; if (!goal || goal.key !== key) goal = { ...fit(), key };
     view ||= { ...goal, paths: { x: still(goal.x), z: still(goal.z), d: still(goal.d) } };
     for (const p of ['x', 'z', 'd']) view[p] = glide(view.paths[p], goal[p], snap || sized ? 0 : 0.7, dt); sized = false;
-    place(view.x, view.z, view.d);
+    place(view.x, view.z, view.d); if (want.eye) { const { to, from } = want.eye, far = Math.max(1, 1 / camera.aspect); camera.position.set(...to.map((v, i) => v + from[i] * far)); camera.lookAt(...to); camera.near = 5; camera.far = 600; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }
 
     const quick = snap ? 1 : ease(26, dt);
     const small = size[1] < 330 || size[0] < 640, px = small ? Math.max(12, Math.min(18, Math.max(14, size[1] * 0.075), KEY * size[1] / (2 * HALF * view.d))) : /* never wider than a key, so the fingers stay in sight */ Math.max(20, Math.min(36, size[1] * 0.07)), world = px * 2 * HALF / size[1], past = 2.1 + world * view.d * 0.75; // cm from a fingertip to a letter that clears its number badge
@@ -135,7 +136,7 @@ globalThis.createStage = function (canvas) {
       k.paint(k.color, k.tint);
       if (k.label) { // the letter moves along the key, just past the fingertip that is on it
         const by = n || s, on = by ? hands[by.hand].tips.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * 0.6) : [], far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
-        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n; else k.label.scale.setScalar(k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
+        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names; else k.label.visible = !want.names || want.names.includes(k.m), k.label.scale.setScalar(k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
       }
       if (k.label && !!n !== k.on) { k.on = !!n; k.label.material.map = tex(n?.name || L.letter(k.m), k.m === 60, k.on); }
     }
@@ -206,23 +207,25 @@ globalThis.createStage = function (canvas) {
         return far > most ? q.map((a, i) => base[i] + (a - base[i]) * most / far) : q;
       }));
       const fingers = h.joints.map(j => j.map(q => v3.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray())); h.hides = active && toPlay.some(n => !(n.hand === h.name && h.rise > 0.5 && due > 0.5 && !breathes) && Pose.covers(fingers, n.spot)) /* in the air it may pass over its own next letters */ ? (snap ? 1 : (h.hides || 0) + dt) : 0; // seconds a letter to play has been hidden: a finger just passing over doesn't count
-      h.letter.position.set(h.shape[2].base[0] + 0.6, h.shape[2].base[1] + 1.2, h.shape[2].base[2] + (small ? 1.2 : camera.aspect > 1.9 ? 1.2 : 2.6)).applyMatrix4(h.group.matrixWorld); { const sc = world * 1.15 * h.letter.position.distanceTo(camera.position); h.letter.scale.set(sc, sc, 1); h.letter.material.opacity = active ? 1 : 0; h.letter.visible = active; }
+      h.letter.position.set(h.shape[2].base[0] + 0.6, h.shape[2].base[1] + 1.2, h.shape[2].base[2] + (small ? 1.2 : camera.aspect > 1.9 ? 1.2 : 2.6)).applyMatrix4(h.group.matrixWorld); { const sc = world * 1.15 * h.letter.position.distanceTo(camera.position); h.letter.scale.set(sc, sc, 1); h.letter.material.opacity = active ? 1 : 0; h.letter.visible = active && !want.eye; }
       h.badges.forEach((s, f) => {
         const j = h.joints[f], a = small ? j.at(-2) : j[1], b = small ? j.at(-1) : j[2], k = small ? 0.8 : f ? 0.12 : 0.85, on = !!h.on[f], look = on ? 1 : small ? 2 : 0; // on a small screen the numbers sit on the fingertips, and a finger that rests has only a faint one
         s.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 0.7, a[2] + (b[2] - a[2]) * k).applyMatrix4(h.group.matrixWorld);
         const sc = world * s.position.distanceTo(camera.position) * (small ? on ? 1 : 0.85 : 1 + 0.28 * h.press[f]); s.scale.set(sc, sc, 1);
-        s.visible = active; if (look !== s.look) { s.look = look; s.material.map = h.maps[f][look]; s.material.opacity = look === 2 ? 0.6 : 1; }
+        s.visible = active && !want.eye; if (look !== s.look) { s.look = look; s.material.map = h.maps[f][look]; s.material.opacity = look === 2 ? 0.6 : 1; }
       });
     }
     snap = false; renderer.render(scene, camera);
   }
   // Where a key is in the picture, in pixels: for the first note screen.
   const spot = m => { const x = xOf(L.keyPos(m)), black = L.isBlack(m), side = black ? 0.69 : KEY / 2, front = black ? -6.4 : 0.2, at = (x, z) => { v3.set(x, 0, z).project(camera); return [(v3.x + 1) / 2 * size[0], (1 - v3.y) / 2 * size[1]]; }, a = at(x - side, front), b = at(x + side, front), top = Math.max(0, at(x, -15)[1]); return [a[0], top, b[0] - a[0], a[1] - top]; }; // as wide as its front
+  // Where a point in the room is in the picture, in pixels.
+  const see = p => { v3.set(...p).project(camera); return [(v3.x + 1) / 2 * size[0], (1 - v3.y) / 2 * size[1]]; };
   // The key under a point on the screen: a black key first, since it lies over two white ones.
   function keyAt(left, up) {
     const r = canvas.getBoundingClientRect(), x = left - r.left, y = up - r.top, all = [...keys.keys()].sort((a, b) => L.isBlack(b) - L.isBlack(a));
     return all.find(m => { const [l, t, w, h] = spot(m); return x >= l && x < l + w && y >= t && y <= t + h; });
   }
-  return { want, frame, spot, keyAt, setColors, setSkin, setHand(id) { for (const h of Object.values(hands)) h.setType(id); }, snap() { snap = true; } };
+  return { want, frame, spot, see, keyAt, setColors, setSkin, setHand(id) { for (const h of Object.values(hands)) h.setType(id); }, snap() { snap = true; } };
 };
 }

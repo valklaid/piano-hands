@@ -1,5 +1,5 @@
 // Draws a few notes on a staff as SVG, and the "which note is this?" quiz. Always dark ink on light paper.
-// Notes are "pitch:beats=words", as in "C4:1=C D4:2 | E4:4". "|" is a bar line, "r:1" a rest, "_C4" goes on the lower (bass) staff when clef is 'both'.
+// Notes are "pitch:beats=words", as in "C4:1=C D4:2 | E4:4". "|" is a bar line, "r:1" a rest, "G4:2~" is tied to the next note, "_C4" goes on the lower (bass) staff when clef is 'both'.
 {
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 // Outlines from the music font Bravura, (c) 2015 Steinberg Media Technologies GmbH, SIL Open Font License 1.1. One staff space is 10 units.
@@ -37,22 +37,22 @@ const LONG = { 0.5: 'half a beat', 1: '1 beat', 2: '2 beats', 3: '3 beats', 4: '
 function read(text, clef) {
   return text.trim().split(/\s+/).map(tok => {
     if (tok === '|') return { bar: true };
-    const [note, says = ''] = tok.split('='), [name, d = 1] = note.split(':'), low = name[0] === '_', p = low ? name.slice(1) : name;
-    return { p, rest: p === 'r', d: +d, says, clef: clef === 'both' ? (low ? 'bass' : 'treble') : clef };
+    const [note, says = ''] = tok.split('='), [name, long = '1'] = note.split(':'), tie = long.endsWith('~'), d = long.replace('~', ''), low = name[0] === '_', p = low ? name.slice(1) : name;
+    return { p, rest: p === 'r', d: +d, tie, says, clef: clef === 'both' ? (low ? 'bass' : 'treble') : clef };
   });
 }
-// { clef: 'treble', 'bass' or 'both', notes, time: beats in a bar, names: false to keep the letters out of the description }
-function staff({ clef, notes, time, names = true }) {
+// { clef: 'treble', 'bass' or 'both', notes, time: beats in a bar, sig: a sign at the start as in 'F#5', names: false to keep the letters out of the description }
+function staff({ clef, notes, time, sig, names = true }) {
   const list = notes ? read(notes, clef) : [], clefs = clef === 'both' ? ['treble', 'bass'] : [clef], off = c => clef === 'both' && c === 'bass' ? GAP : 0, foot = clef === 'both' ? 120 : 40;
-  let x = time ? 64 : 40, edgeOf = 0, out = '', prev = null; const g = (name, x, y, cls) => `<path class="${cls}" d="${INK[name]}" transform="translate(${x} ${y})"/>`, line = (cls, x1, y1, x2, y2, w) => `<path class="${cls}" d="M${x1} ${y1}L${x2} ${y2}" stroke="#17151c" stroke-width="${w}"/>`;
+  let x = (time ? 64 : 40) + (sig ? 14 : 0), i = 0, tie = null, edgeOf = 0, out = '', prev = null; const g = (name, x, y, cls, n) => `<path class="${cls}"${n === undefined ? '' : ` data-n="${n}"`} d="${INK[name]}" transform="translate(${x} ${y})"/>`, line = (cls, x1, y1, x2, y2, w) => `<path class="${cls}" d="M${x1} ${y1}L${x2} ${y2}" stroke="#17151c" stroke-width="${w}"/>`;
   for (const n of list) {
     if (n.bar) { out += line('bar', x - 3, 0, x - 3, foot, 1.3); x += 10; prev = null; continue; }
     const o = off(n.clef), wide = n.says.length * 2.7; if (n.says) { x = Math.max(x, edgeOf + wide); edgeOf = x + 6 + wide; } // words never overlap
-    if (n.rest) { out += n.d >= 4 ? g('rest4', x, 10 + o, 'rest') : n.d >= 2 ? g('rest2', x, 20 + o, 'rest') : g('rest1', x, 20 + o, 'rest'); prev = null; }
+    if (n.rest) { out += n.d >= 4 ? g('rest4', x, 10 + o, 'rest', i++) : n.d >= 2 ? g('rest2', x, 20 + o, 'rest', i++) : g('rest1', x, 20 + o, 'rest', i++); prev = null; }
     else {
       const y = yOf(n.p, n.clef), sign = SIGN[n.p[1]]; if (sign) { x += 6; out += g(sign, x - 13, y + o, 'sign'); }
       for (let k = 50; k <= y; k += 10) out += line('short', x - 5, k + o, x + 17, k + o, 1.3); for (let k = -10; k >= y; k -= 10) out += line('short', x - 5, k + o, x + 17, k + o, 1.3);
-      out += g(n.d >= 4 ? 'whole' : n.d >= 2 ? 'half' : 'black', x, y + o, 'note'); if (n.d === 3) out += `<circle class="dot" cx="${x + 18}" cy="${y + o - (y % 10 ? 0 : 5)}" r="2"/>`;
+      out += g(n.d >= 4 ? 'whole' : n.d >= 2 ? 'half' : 'black', x, y + o, 'note', i++); if (tie) { const low = y <= 20 ? -1 : 1, a = y + o + low * 8; out += `<path class="tie" d="M${tie + 7} ${a}Q${(tie + x) / 2 + 6} ${a + low * 11} ${x + 5} ${a}Q${(tie + x) / 2 + 6} ${a + low * 7.500} ${tie + 7} ${a}Z"/>`; } tie = n.tie ? x : null; if (n.d === 3) out += `<circle class="dot" cx="${x + 18}" cy="${y + o - (y % 10 ? 0 : 5)}" r="2"/>`;
       if (n.d < 4) {
         const joins = prev && prev.d === 0.5 && n.d === 0.5 && prev.clef === n.clef, up = joins ? prev.up : y > 20, sx = up ? x + 11.2 : x + 0.6, tip = y + (up ? -35 : 35);
         out += line('stem', sx, y + o + (up ? -1.500 : 1.500), sx, tip + o, 1.2);
@@ -62,9 +62,9 @@ function staff({ clef, notes, time, names = true }) {
     if (n.says) out += `<text class="says" x="${x + 6}" y="${foot + 30}" text-anchor="middle">${n.says.replace(/_/g, ' ')}</text>`;
     x += n.d >= 4 ? 40 : n.d === 0.5 ? 25 : n.d >= 2 ? 36 : 32;
   }
-  const w = Math.max(x + 4, edgeOf + 4, 120), lines = clefs.map(c => [0, 10, 20, 30, 40].map(k => line('line', 2, k + off(c), w - 2, k + off(c), 1.1)).join('') + g(c, 6, (c === 'treble' ? 30 : 10) + off(c), 'clef') + (time ? g(`t${time}`, 38, 10 + off(c), 'time') + g('t4', 38, 30 + off(c), 'time') : '')).join('');
-  const edge = clef === 'both' ? line('edge', 2, 0, 2, foot, 2) : '', h = foot + 36 - TOP;
-  const says = `${clef === 'both' ? 'Two staves, treble above and bass below' : clef === 'treble' ? 'Treble staff' : 'Bass staff'}${time ? `, ${time} beats in a bar` : ''}${list.length ? ': ' : ''}` + list.map(n => n.bar ? 'bar line' : n.rest ? `rest for ${LONG[n.d]}` : `${names ? `${n.p[0]}${sign2(n.p)} ` : 'a note '}${clef === 'both' ? `(${n.clef}) ` : ''}${where(n.p, n.clef)}${names ? `, ${LONG[n.d]}` : ''}`).join('; ') + '.';
+  const w = Math.max(x + 4, edgeOf + 4, 120), lines = clefs.map(c => [0, 10, 20, 30, 40].map(k => line('line', 2, k + off(c), w - 2, k + off(c), 1.1)).join('') + g(c, 6, (c === 'treble' ? 30 : 10) + off(c), 'clef') + (time ? g(`t${time}`, 38 + (sig ? 14 : 0), 10 + off(c), 'time') + g('t4', 38 + (sig ? 14 : 0), 30 + off(c), 'time') : '') + (sig ? g(SIGN[sig[1]], 36, yOf(sig, c) + off(c), 'sign') : '')).join('');
+  const edge = clef === 'both' ? line('edge', 2, 0, 2, foot, 2) : '', h = foot + (list.some(n => n.says) ? 36 : 16) - TOP;
+  const says = `${clef === 'both' ? 'Two staves, treble above and bass below' : clef === 'treble' ? 'Treble staff' : 'Bass staff'}${sig ? `, with a ${SIGN[sig[1]]} on the ${sig[0]} line at the start` : ''}${time ? `, ${time} beats in a bar` : ''}${list.length ? ': ' : ''}` + list.map(n => n.bar ? 'bar line' : n.rest ? `rest for ${LONG[n.d]}` : `${names ? `${n.p[0]}${sign2(n.p)} ` : `a ${n.d >= 2 ? 'hollow' : 'black'} note ${n.d >= 4 ? 'with no stem' : n.d < 1 ? 'with a stem and a tail' : 'with a stem'}, `}${clef === 'both' ? `(${n.clef}) ` : ''}${where(n.p, n.clef)}${names ? `, ${LONG[n.d]}${n.tie ? ', tied to the next one' : ''}` : ''}`).join('; ') + '.';
   return `<svg class="staffpic" viewBox="0 ${TOP} ${Math.round(w)} ${h}" style="--w:${Math.round(w)}" role="img" aria-label="${says}">${lines}${edge}${out}</svg>`;
 }
 const sign2 = p => SIGN[p[1]] ? ' ' + SIGN[p[1]] : '';

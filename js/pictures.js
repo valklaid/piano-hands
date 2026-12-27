@@ -21,7 +21,8 @@ const PICS={
 };
 // A hand seen from above, drawn from the measured bones of each hand type, so the sizes compare truly. It is drawn twice: a wider dark copy behind makes the outline.
 const CM = 5.2, SKIN = '#ffd9b8', HAND_TINT = { small: '#fff0bf', average: '#dfe8ff', large: '#e8e2ff', 'extra large': '#d9f1f4', older: '#ffe0da', young: '#ddf3e5' };
-function hand(id) {
+// skin: its colour. left: mirrored. The tips come back too, in parts of a hundred of the picture.
+function hand(id, skin = SKIN, left) {
   const t = HandTypes.typeOf(id), joints = HandTypes.joints(HandTypes.shape(id)).map(j => j.map(p => [p[0] * CM, p[2] * CM])), at = v => v.map(n => n.toFixed(1)).join(' ');
   const [thumb, first, middle, ring, little] = joints.map(j => j[0]), top = joints[2][3][1], wrist = top + (t.length + 1.2) * CM, x = middle[0] + 0.1 * CM, half = t.breadth * 0.33 * CM, m = t.breadth * 0.09 * CM;
   const palm = `M${at([first[0] - m, first[1]])}L${at(middle)}L${at(ring)}L${at([little[0] + m * 0.7, little[1]])}C${at([little[0] + m * 1.6, little[1] + 4 * CM])} ${at([x + half * 1.15, wrist - 3 * CM])} ${at([x + half, wrist])}L${at([x - half, wrist])}C${at([x - half * 1.1, wrist - 2 * CM])} ${at([thumb[0] - m * 2, thumb[1] + 0.6 * CM])} ${at([thumb[0] - m, thumb[1] - CM])}Z`;
@@ -31,9 +32,10 @@ function hand(id) {
     return Array.from({ length: N }, (_, n) => { const p = spot(n), q = spot(n + 1); return [`M${at(p.slice(0, 2))}L${at(q.slice(0, 2))}`, (p[2] + q[2]) / 2]; });
   });
   const layer = (colour, more) => `<path d="${palm}" fill="${colour}" stroke="${colour}" stroke-width="${0.9 * CM + more}" stroke-linejoin="round"/>` + fingers.map(([d, w]) => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${(w + more).toFixed(1)}" stroke-linecap="round"/>`).join('');
-  return `<g transform="translate(0 ${(120 - top - t.length * CM).toFixed(1)})">${layer(K, 4)}${layer(SKIN, 0)}</g>`;
+  const drop = 120 - top - t.length * CM; hand.tips = joints.map(j => [0, 1].map(c => j[3][c] + (j[2][c] - j[3][c]) * 0.12)).map(([x, y]) => [((left ? -x : x) + 72) / 1.44, (y + drop) / 1.24]);
+  return `<g transform="${left ? 'scale(-1 1) ' : ''}translate(0 ${drop.toFixed(1)})">${layer(K, 4)}${layer(skin, 0)}</g>`;
 }
 // The picture for one answer: { tint, svg }.
 function of(k, v) { const p = PICS[k]?.[v]; return k === 'hand' ? { tint: HAND_TINT[HandTypes.typeOf(v).size || v], svg: `<svg viewBox="-72 0 144 124" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${hand(v)}</svg>` } : p && { tint: p[0], svg: `<svg viewBox="0 0 100 100" aria-hidden="true">${p[1]}</svg>` }; }
-globalThis.Pictures = { of };
+globalThis.Pictures = { of, hand(id, skin, left) { const svg = `<svg viewBox="-72 0 144 124" aria-hidden="true">${hand(id, skin, left)}</svg>`; return { svg, tips: hand.tips }; } };
 }
