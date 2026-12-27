@@ -5,7 +5,7 @@ const recs = new Map(), plural = (n, one, many = one + 's') => `${n} ${n === 1 ?
 let job = null, filing = false, unsaved = false; // job: the pictures being read now. filing: a MusicXML file or a PDF is being opened now
 
 /* ---------- songs on this device ---------- */
-const songOf = rec => ({ ...rec.made, copied: !!rec.from && / \(my version\)$/.test(rec.made.title), id: rec.id, mine: true, partial: rec.partial, about: '', unsure: rec.raw.notes.filter(n => n.unsure).length });
+const songOf = rec => ({ ...rec.made, copied: !!rec.from && rec.made.title === rec.first?.title, id: rec.id, mine: true, partial: rec.partial, about: '', unsure: rec.raw.notes.filter(n => n.unsure).length });
 async function keep(rec) { recs.set(rec.id, rec); App.put(songOf(rec)); try { await Library.put(rec); } catch (e) { console.error(e); unsaved = true; } }
 const refit = id => { const rec = recs.get(id); if (rec && rec.hand !== App.hand()) keep(Library.make(rec, App.hand())); };
 async function start() {
@@ -134,7 +134,7 @@ function copyOf(song) {
 // mode: 'confirm' or 'edit'. at: { bar, hand, t }, where to begin. after(id, result) says where to go when the screen closes.
 function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
-  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!songOf(rec).copied, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
+  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
     save(doc) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }

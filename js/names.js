@@ -3,15 +3,16 @@
 {
 const DO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
 let style = 'abc';
-const note = n => style === 'do' ? String(n).replace(/^[A-G](?=(?:[♯♭]*|7|-?\d)$)/, l => DO[l]) : n;
+const note = n => style === 'do' ? String(n).replace(/^[A-G](?=[♯♭]*-?\d?$)/, l => DO[l]) : n;
 // "A" is also a word. In the middle of a sentence a capital A is always the note; at the start it is the note only before one of these.
-const STARTS = /(?:^|[.?!|“(]\s*)$/, NOTE_A = /^(?:$|[.,;:!?)]| (?:to|and|or|is|major|minor|natural (?:minor|and)|harmonic|melodic|chord|sharp or B|flat or)(?!\p{L}))/u;
-const FOUND = /(?<![\p{L}\p{N}♯♭])(an? )?([A-G])(♯♯|♭♭|[♯♭]|7|s)?(?![\p{L}\p{N}♯♭])/gu;
+const STARTS = /(?:^|[.?!|:;"“(]\s*)$/, NOTE_A = /^(?:$|[.,;:!?)/–-]| (?:to|and|or|is|(?:major|minor)(?! (?:chord|scale|key|third|sixth|triad))|natural (?:minor|and)|harmonic|melodic|sharp or B|flat or G)(?!\p{L}))/u;
+const FOUND = /(?<![\p{L}\p{N}♯♭])(an? |An )?([A-G])(♯♯|♭♭|[♯♭])?(7|s)?(?![\p{L}\p{N}♯♭])/gu;
 function say(text) {
-  if (style !== 'do' || !text || /^Start [AB]$/.test(text)) return text; // Start A and Start B are places in a piece
-  return text.replace(FOUND, (all, an = '', l, more = '', at) => {
-    if (l === 'A' && (more === 's' || !an && !more && STARTS.test(text.slice(0, at)) && !NOTE_A.test(text.slice(at + 1)))) return all;
-    return `${an && 'a '}${DO[l]}${more === 's' ? ' keys' : more}`;
+  if (style !== 'do' || !text) return text;
+  return text.replace(FOUND, (all, an = '', l, sign = '', more = '', at) => {
+    const before = text.slice(0, at); if (/\bStart $/.test(before) && /^[AB]$/.test(all)) return all; // Start A and Start B are places in a piece
+    if (l === 'A' && !an && !sign && STARTS.test(before) && (more === 's' || !more && !NOTE_A.test(text.slice(at + 1)))) return all;
+    return `${an && `${an[0]} `}${DO[l]}${sign}${more === 's' ? ' keys' : more}`;
   }).replace(/\b(l)etter(s?)\b/gi, (_, l, s) => `${l === 'L' ? 'N' : 'n'}ame${s}`);
 }
 // The words that are already in the page (index.html), marked with data-names: written again from the original each time the names change.

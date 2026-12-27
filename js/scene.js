@@ -42,7 +42,7 @@ globalThis.createStage = function (canvas) {
   let lastColors = null;
   document.fonts?.load('800 84px "Be Vietnam Pro"').then(() => {
     for (const k of Object.keys(texes)) { texes[k].dispose(); delete texes[k]; }
-    for (const k of keys.values()) if (k.label) wear(k, L.letter(k.m));
+    for (const k of keys.values()) k.style = null; // the next frame writes every name again
     if (lastColors) setColors(lastColors); // the badges too, if they were drawn with the stand-in font
   }).catch(() => {});
   // Hands
@@ -139,9 +139,10 @@ globalThis.createStage = function (canvas) {
       k.paint(k.color, k.tint);
       if (k.label) { // the letter moves along the key, just past the fingertip that is on it
         const by = n || s, on = by ? hands[by.hand].tips.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * 0.6) : [], far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
-        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), labelSize(k, k.narrow < 0.8 ? 1 - (1 - k.narrow) * Math.min(1, (REST - k.at) / 1.2) : k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
+        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at;
+        const name = n?.name || L.letter(k.m), dot = k.m === 60 && !want.plain, up = !k.black && Names.note(name).length > 1 && REST - k.at > 0.4; if (!!n !== k.on || dot !== k.dot || k.style !== Names.style || up !== k.up) { k.up = up; k.on = !!n; k.dot = dot; k.style = Names.style; wear(k, name); if (k.black) labelSize(k, k.wide > 1 ? 0.58 : 0.72); }
+        if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), labelSize(k, k.narrow < 0.8 ? 1 - (1 - k.narrow) * Math.min(1, (REST - k.at) / 1.2) : k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
       }
-      const dot = k.m === 60 && !want.plain, up = !k.black && k.narrow < 0.8 && REST - k.at > 0.4; if (k.label && (!!n !== k.on || dot !== k.dot || k.style !== Names.style || up !== k.up)) { k.up = up; k.on = !!n; k.dot = dot; k.style = Names.style; wear(k, n?.name || L.letter(k.m)); if (k.black) labelSize(k, 0.72); }
     }
     piano.light(view.x, Math.max(view.d * HALF * camera.aspect, (want.range[1] - want.range[0]) * KEY * 0.5), [...keys.values()].filter(k => k.tint > 0.35 && !k.color.equals(GOLD)).map(k => ({ x: k.pivot.position.x, much: (k.tint - 0.3) / 0.7, color: k.color })));
     clock += dt; const toPlay = [...want.down, ...want.ready, ...want.soon].map(n => { const k = keys.get(n.midi); return { hand: n.hand, spot: [k.pivot.position.x, k.black ? 1.2 : 0, k.far] }; });

@@ -8,10 +8,10 @@ const sideways = matchMedia('(max-height:480px) and (min-width:560px)'); // as i
 const store = { get() { try { return localStorage.getItem(KEY); } catch { store.lost = true; return null; } }, set(v) { try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
 const saved = L.loadProgress(store.get()); Names.set(saved.names); globalThis.SightToday?.(saved);
 const save = () => store.set(JSON.stringify(saved));
-// The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other. With a song open only the progress is taken, so nothing on the screen changes under the learner's hands.
+// The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other. With a song open only the progress is taken, so nothing on the screen changes under the learner's hands; other note names wait for the next place (drawPlace).
 addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const got = L.loadProgress(e.newValue);
-  for (const k of song || course ? ['songs', 'at', 'last', 'stars', 'likes', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
-  globalThis.SightToday?.(saved); if (song || course) return; Names.set(saved.names); Names.page();
+  for (const k of song || course ? ['names', 'songs', 'at', 'last', 'stars', 'likes', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
+  globalThis.SightToday?.(saved); if (song || course) return;
   dress(); handBtn(); stage3d?.setHand(saved.hand); Sound.mute(saved.mute); if (place !== 'welcome' && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) drawPlace();
 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -121,6 +121,7 @@ const current = () => song || songs.find(s => s.id === 'ode-to-joy');
 
 /* ---------- drawing the controls ---------- */
 function drawPlace() {
+  if (Names.style !== saved.names) { Names.set(saved.names); Names.page(); }
   const last = songs.find(s => s.id === saved.last);
   const info = { keyAt: stage3d?.keyAt, flat: !stage3d, dock: () => { const slot = $('place').querySelector('.slot'); slot ? slot.append(stageBox) : park(); stage3d?.snap(); },
     songs: [...songs].sort((a, b) => L.LEVELS.indexOf(a.level) - L.LEVELS.indexOf(b.level) || !!b.mine - !!a.mine || (a.mine ? (a.id < b.id) - (a.id > b.id) : 0)), last, now: new Date(), warmups: songs.filter(s => s.warmup), handName: HandTypes.typeOf(saved.hand).name, saved,
