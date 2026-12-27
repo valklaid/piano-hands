@@ -34,14 +34,14 @@ globalThis.createStage = function (canvas) {
   const texes = {}, tex = (ch, mid, on) => texes[ch + mid + on] ||= labelTex(ch, mid, on);
   const REST = -5.1;
   for (const k of keys.values()) {
-    const { m, black, pivot } = k; Object.assign(k, { at: REST, down: 0, tint: 0, out: 0, color: new THREE.Color(), on: false });
+    const { m, black, pivot } = k; Object.assign(k, { at: REST, down: 0, tint: 0, out: 0, color: new THREE.Color(), on: false, dot: m === 60 });
     k.label = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ map: tex(L.letter(m), m === 60, false), transparent: true, depthWrite: false, toneMapped: false }));
     k.label.position.set(0, black ? 1.26 : 0.03, 15 + REST); k.label.visible = !black; if (black) k.label.scale.setScalar(0.72); k.label.renderOrder = 1; pivot.add(k.label);
   }
   let lastColors = null;
   document.fonts?.load('800 84px "Be Vietnam Pro"').then(() => {
     for (const k of Object.keys(texes)) { texes[k].dispose(); delete texes[k]; }
-    for (const k of keys.values()) if (k.label) { k.label.material.map = tex(L.letter(k.m), k.m === 60, k.on); }
+    for (const k of keys.values()) if (k.label) { k.label.material.map = tex(L.letter(k.m), k.dot, k.on); }
     if (lastColors) setColors(lastColors); // the badges too, if they were drawn with the stand-in font
   }).catch(() => {});
   // Hands
@@ -83,8 +83,8 @@ globalThis.createStage = function (canvas) {
 
   // What to show. set by the app: notes down, notes coming next, which hands matter, where the hands sit.
   // eye: { to, from } looks from the side instead, in cm from middle C, with no numbers on the hand. names: the keys that show their letter, or null for all of them.
-  // shine: keys lit in yellow because the lesson is about them. hush: keys whose letter is hidden, because a label beside them already says it. bare: no hand is shown. under: pixels at the bottom that buttons cover.
-  const want = { shine: [], hush: [], bare: false, under: 0, eye: null, names: null, down: [], soon: [], ready: [], wait: [], time: {}, free: true, anchors: { right: MID + 2, left: MID - 5 }, stage: 'both', range: [MID - 8, MID + 6] };
+  // shine: keys lit in yellow because the lesson is about them. hush: keys whose letter is hidden, because a label beside them already says it. plain: middle C looks like the other keys, with no dark dot. bare: no hand is shown. under: pixels at the bottom that buttons cover.
+  const want = { shine: [], hush: [], plain: false, bare: false, under: 0, eye: null, names: null, down: [], soon: [], ready: [], wait: [], time: {}, free: true, anchors: { right: MID + 2, left: MID - 5 }, stage: 'both', range: [MID - 8, MID + 6] };
   const inv = new THREE.Matrix4(), inv1 = new THREE.Matrix4(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let clock = 0, size = [0, 0], view = null, goal = null, snap = true, sized = true;
   const v3 = new THREE.Vector3(), tip = new THREE.Vector3();
@@ -140,7 +140,7 @@ globalThis.createStage = function (canvas) {
         const by = n || s, on = by ? hands[by.hand].tips.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * 0.6) : [], far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
         k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), k.label.scale.setScalar(k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
       }
-      if (k.label && !!n !== k.on) { k.on = !!n; k.label.material.map = tex(n?.name || L.letter(k.m), k.m === 60, k.on); }
+      const dot = k.m === 60 && !want.plain; if (k.label && (!!n !== k.on || dot !== k.dot)) { k.on = !!n; k.dot = dot; k.label.material.map = tex(n?.name || L.letter(k.m), dot, k.on); }
     }
     piano.light(view.x, Math.max(view.d * HALF * camera.aspect, (want.range[1] - want.range[0]) * KEY * 0.5), [...keys.values()].filter(k => k.tint > 0.35 && !k.color.equals(GOLD)).map(k => ({ x: k.pivot.position.x, much: (k.tint - 0.3) / 0.7, color: k.color })));
     clock += dt; const toPlay = [...want.down, ...want.ready, ...want.soon].map(n => { const k = keys.get(n.midi); return { hand: n.hand, spot: [k.pivot.position.x, k.black ? 1.2 : 0, k.far] }; });

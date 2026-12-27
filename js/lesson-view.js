@@ -188,7 +188,7 @@ function frame({ stage, want, aim }) {
   const extra = v.trying ? [...new Set([...v.ok, touched].filter(Boolean))].map(m => v.held?.get(m) || (v.held ||= new Map()).set(m, tint(m)).get(m)) : touched && !on ? [v.touch?.midi === touched ? v.touch : v.touch = tint(touched)] : [];
   const down = [...(holds ? rest : sounding), ...extra], hand = v.stage !== 'none';
   if (stage) {
-    want.range = v.range; want.stage = v.stage; want.deep = true; want.close = false; want.names = v.names; want.eye = v.side?.eye || null; want.shine = on ? v.shine.filter(() => !sounding.length) : v.shine; want.hush = v.hush; want.bare = v.bare; want.under = v.under || 0; want.down = down; want.soon = on ? demo.notes.filter(n => n.t > lead && n.t - lead < 0.7) : !v.trying && hand && !holds ? demo.notes.filter(n => n.t === demo.notes[0].t) : [];
+    want.range = v.range; want.stage = v.stage; want.deep = true; want.close = false; want.names = v.names; want.eye = v.side?.eye || null; want.shine = on ? v.shine.filter(() => !sounding.length) : v.shine; want.hush = v.hush; want.plain = !!v.s.plain; want.bare = v.bare; want.under = v.under || 0; want.down = down; want.soon = on ? demo.notes.filter(n => n.t > lead && n.t - lead < 0.7) : !v.trying && hand && !holds ? demo.notes.filter(n => n.t === demo.notes[0].t) : [];
     if (!hand) { want.ready = []; want.wait = []; } else aim(on ? lead : holds ? chord : -1, demo, !on, (b, round) => round ? 9 : (b - lead) * beat);
   } else for (const [m, b] of v.board.btn) { const n = down.find(n => n.midi === m); b.classList.toggle('on', !!n); const w = n && !n.bare ? n.finger : ''; if (b.firstChild.textContent !== String(w)) { b.firstChild.textContent = w; b.firstChild.className = n?.hand === 'left' ? 'l' : 'r'; } }
 }
