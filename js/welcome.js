@@ -5,7 +5,7 @@
 // Every question has 2, 3, 4, 6 or 8 answers, which fill whole rows of equal cards on every screen.
 const ASK = [
   { k: 'age', q: 'How old are you?', note: 'This helps suggest a hand size.', opts: () => [['7', 'Under 8'], ['12', '8 to 12'], ['17', '13 to 17'], ['59', '18 or over']] },
-  { k: 'level', q: 'How much have you played?', note: 'This sets the first lesson.', opts: () => [['none', 'Never'], ['little', 'A little'], ['some', 'A few songs'], ['sure', 'I play well']] },
+  { k: 'level', q: 'How much have you played?', note: 'This sets what you learn first.', opts: () => [['none', 'Never'], ['little', 'A little'], ['some', 'A few songs'], ['sure', 'I play well']] },
   { k: 'reads', when: a => a.level !== 'none', q: 'Can you read sheet music?', note: 'If you choose Yes, the letters inside the notes are turned off.', opts: () => [['no', 'Not yet'], ['little', 'A little'], ['yes', 'Yes']] },
   { k: 'why', many: true, two: true, q: 'What do you want to do?', note: 'Choose as many as you like.', opts: () => [['songs', 'Play songs I love'], ['zero', 'Start from zero'], ['back', 'Get back into it'], ['lessons', 'Get ready for lessons']] },
   { k: 'music', many: true, two: true, q: 'What music do you like?', note: 'Choose as many as you like.', opts: () => [['Classical', 'Classical'], ['Folk and hymns', 'Folk and hymns'], ['Nursery rhyme', 'Nursery rhymes'], ['Carol', 'Christmas carols'], ['pop', 'Pop and film'], ['all', 'A bit of everything']] },
@@ -30,23 +30,10 @@ function put(saved, k, v, now) {
   a[k] = v;
   if (k === 'hand') saved.hand = v; if (k === 'gender' && (a.hand || !used(saved))) { saved.hand = HandTypes.swap(saved.hand, v); if (a.hand) a.hand = saved.hand; } if (k === 'goal') Rewards.setGoal(saved, +v, now); if (k === 'reads') saved.letters = v !== 'yes'; if (k === 'level' && v === 'none') { delete a.reads; saved.letters = true; } // someone new isn't asked, and needs the letters
 }
-// From the easiest song to the hardest.
-const ORDER = ['hot-cross-buns', 'mary-lamb', 'ode-to-joy', 'twinkle', 'au-clair', 'frere-jacques', 'london-bridge', 'jingle-bells', 'saints', 'amazing-grace', 'silent-night', 'minuet-in-g', 'fur-elise'];
-const START = { none: 'keys', little: 'fingers', some: 'scale-right', sure: 'pedal' };
-// How many lessons of the course come before the learner's level. They are extra: offered last, and never counted as unfinished.
-const ahead = saved => Math.max(0, Course.LESSONS.filter(l => l.list === 'course').findIndex(l => l.id === START[saved.about?.level]));
-// The lesson to do next: from the learner's level on, then the other lists, then the extra ones, then whatever was skipped.
-function lesson(saved) {
-  const { LESSONS, next } = Course, done = saved.course || {}, a = saved.about, reads = a.reads === 'no' && ['some', 'sure'].includes(a.level), read = state => reads && LESSONS.find(l => l.list === 'reading' && done[l.id] === state), then = next(done, ahead(saved));
-  return read(undefined) || then && done[then.id] === 'skipped' && read('skipped') || then;
-}
-// Songs that fit, best first: only easy ones for a beginner, then the music they like, then the easiest (or for a player, the hardest). Songs already learned or open now are left out.
-function picks(songs, saved, n = 3) {
-  const a = saved.about, hard = ['some', 'sure'].includes(a.level), likes = [a.music || []].flat(), row = hard ? [...ORDER].reverse() : ORDER;
-  return songs.filter(s => row.includes(s.id) && s.id !== saved.last && (hard || s.level === 'Easy') && Lesson.partsDone(saved, s) < s.parts.length).map(s => [s, (likes.includes(s.type) ? 0 : 100) + row.indexOf(s.id)]).sort((x, y) => x[1] - y[1]).slice(0, n).map(x => x[0]);
-}
-const songFirst = a => ['some', 'sure'].includes(a.level) && [a.why || []].flat().includes('songs');
 const tips = a => [[a.music || []].flat().includes('pop') && 'For pop and film songs, add your own sheet music in Songs.'].filter(Boolean);
+
+// The name of a step of the path (js/path.js).
+const titleOf = (info, x) => (x.kind === 'song' ? info.songs.find(s => s.id === x.id) : Course.byId(x.id)).title;
 
 /* ---------- drawing ---------- */
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
@@ -82,15 +69,15 @@ const SCREENS = {
       el('div', { className: 'words' }, head(q.q), q.note && el('p', { textContent: typeof q.note === 'function' ? q.note(a) : q.note })), board, el('div', { className: 'foot' }, more, quiet('askrest', 'Skip the rest', () => to(asked(a).length + 1)))];
   },
   plan(info, go, to) {
-    const s = info.saved, l = lesson(s), list = picks(info.songs, s), row = (small, text, more) => el('li', {}, el('small', { textContent: small }), el('strong', { textContent: text }), more && el('small', { textContent: more })), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK;
+    const s = info.saved, way = Path.look(info.songs, s), titles = way.next.slice(1, 4).map(x => titleOf(info, x)), row = (small, text, more) => el('li', {}, el('small', { textContent: small }), el('strong', { textContent: text }), more && el('small', { textContent: more })), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK;
     const days = el('div', { className: 'pick', role: 'group', ariaLabel: 'Days of practice a week' }, ...[1, 2, 3, 4, 5, 6, 7].map(n => { const b = el('button', { id: `day-${n}`, textContent: n, ariaLabel: n === 1 ? '1 day a week' : `${n} days a week`, onclick: () => { put(s, 'goal', String(n), info.now); go.keep('goal'); [...days.children].forEach((e, i) => e.setAttribute('aria-pressed', i + 1 === n)); } }); b.setAttribute('aria-pressed', n === s.goal); return b; }));
-    return [el('div', { className: 'asktop' }, back), el('div', { className: 'words' }, head('Your plan')),
-      el('ul', { className: 'plan' }, l && row('First lesson', l.title, `About ${l.minutes} minutes`), list.length && row('Songs that fit', list.map(x => x.title).join(', ')), el('li', {}, el('small', { textContent: 'Days a week' }), days, el('small', { textContent: 'One minute is enough for a day to count' }))),
+    return [el('div', { className: 'asktop' }, back), el('div', { className: 'words' }, head('Your plan'), el('p', { textContent: `${way.level.name}. ${way.level.note}` })),
+      el('ul', { className: 'plan' }, way.now && row('Start with', titleOf(info, way.now), way.now.why), titles.length && row('Then', titles.join(', ')), el('li', {}, el('small', { textContent: 'Days a week' }), days, el('small', { textContent: 'One minute is enough for a day to count' }))),
       el('div', { className: 'tips' }, ...tips(s.about).map(t => el('p', { textContent: t }))), el('div', { className: 'foot' }, lead('firstnote', 'Play your first note', () => { go.ready(); to(step + 1); }), quiet('gohome', 'Go to Home', () => go.finish('home')))];
   },
   note(info, go, to) {
-    const l = lesson(info.saved), first = songFirst(info.saved.about) && picks(info.songs, info.saved, 1)[0], says = el('p', { role: 'status', textContent: 'Tap C, the white key just left of the two black keys. On a piano, your right thumb plays it.' });
-    const begins = lead('startfirst', first ? `Start ${first.title}` : l ? 'Start the first lesson' : 'Go to Home', () => go.finish(first ? first.id : l ? `learn-${l.id}` : 'home')), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK; begins.hidden = true;
+    const first = Path.now(info.songs, info.saved), says = el('p', { role: 'status', textContent: 'Tap C, the white key just left of the two black keys. On a piano, your right thumb plays it.' });
+    const begins = lead('startfirst', !first ? 'Go to Home' : first.kind === 'song' ? `Start ${titleOf(info, first)}` : 'Start the first lesson', () => go.finish(!first ? 'home' : first.kind === 'song' ? first.id : `learn-${first.id}`)), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK; begins.hidden = true;
     deep = null; const names = ['C', 'D', 'E', 'F', 'G'], WHERE = 'just before the two black keys';
     const tap = m => { // any key on the 3D piano, or one of the five buttons
       deep = { midi: m, at: performance.now() }; go.note(m); [...board.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-pressed', NOTES[k] === m)); if (m === 60) { says.textContent = 'That’s middle C, your first note.'; begins.hidden = false; return; }
@@ -107,9 +94,9 @@ const SCREENS = {
 // info: { saved, songs, now }. go: { to(place), finish(place), keep(question), ready(), note(midi) }.
 function draw(box, info, go) {
   const n = asked(info.saved.about).length, name = !step ? 'open' : step <= n ? 'ask' : step === n + 1 ? 'plan' : 'note', to = k => { clearTimeout(timer); step = Math.max(0, k); go.redraw(); };
-  const page = el('section', { className: `welcome is-${name}` }, ...SCREENS[name](info, go, to)); box.replaceChildren(page); if (seen === step) return;
+  const page = el('section', { className: `welcome is-${name}` }, ...SCREENS[name](info, go, to)); const id = box.contains(document.activeElement) && document.activeElement.id; box.replaceChildren(page); if (seen === step) { if (id) document.getElementById(id)?.focus({ preventScroll: true }); return; }
   const d = seen === null ? 0 : step > seen ? 36 : -36; seen = step; if (!d) return; page.querySelector('#asktitle').focus({ preventScroll: true }); scrollTo(0, 0);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) page.animate([{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }); else page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
 }
-globalThis.Welcome = { ahead, played: () => deep, ASK, asked, HEAR, isNew, put, answer, suggested, lesson, picks, songFirst, tips, begin, draw, stop: () => clearTimeout(timer) };
+globalThis.Welcome = { played: () => deep, ASK, asked, HEAR, isNew, put, answer, suggested, tips, begin, draw, stop: () => clearTimeout(timer) };
 }

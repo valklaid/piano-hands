@@ -62,8 +62,7 @@ function beam(corners, x0, x1) {
 /* ---------- paint ---------- */
 // Every side of a part has one flat colour, picked by the way it faces. A spotlight and shadows change that colour in clear steps, never in soft fades.
 const NIGHT = { sun: [15, 24, -15], // the purples and the yellow of the app's dark look
-  white: ['#fbfaff', '#a197cf', '#7d70b4', '#ffffff'], black: ['#3a2c63', '#5d4a94', '#150e28', '#6f5bab'], body: ['#43356e', '#2e2250', '#211738', '#6a57a6'], felt: ['#ffc92e', '#d29a12', '#d29a12', '#ffe08a'] }; // top, front, sides, edge
-const shared = { view: { value: new THREE.Vector3(0, -6, 30) } };
+  white: ['#fbfaff', '#a197cf', '#7d70b4', '#ffffff'], black: ['#3a2c63', '#5d4a94', '#150e28', '#6f5bab'], body: ['#43356e', '#2e2250', '#211738', '#6a57a6'], board: ['#34285a', '#34285a', '#211738', '#34285a'], felt: ['#ffc92e', '#d29a12', '#d29a12', '#ffe08a'] }; // top, front, sides, edge
 const VERTEX = `
   #include <common>
   #include <shadowmap_pars_vertex>
@@ -79,7 +78,7 @@ const FRAGMENT = `
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
   #include <shadowmask_pars_fragment>
-  uniform vec3 top, front, side, edge, color, view, glow; uniform float mix_, near, key; varying vec3 vN, vHere, vRoom;
+  uniform vec3 top, front, side, edge, color, glow; uniform float mix_, near, key, dim; varying vec3 vN, vHere, vRoom;
   float cut(float at, float x) { float w = fwidth(x) * .75 + 1e-5; return smoothstep(at - w, at + w, x); } // a clean edge at any size
   void main() {
     vec3 n = normalize(vN); float up = cut(.93, n.y), rim = cut(.25, n.y) * (1. - up), face = step(abs(n.x), n.z);
@@ -88,36 +87,36 @@ const FRAGMENT = `
     if (key > 1.5) { rim *= face; s = mix(s, f, .35 * step(.5, n.x)); } // a black key catches the light on its front and a little on its right
     vec3 paint = mix(mix(s, f, face), e, rim); paint = mix(paint, t, up);
     paint = mix(paint, paint * mix(glow, vec3(1.), .12), near); // light from a played key falls on whole keys beside it
-    float shade = cut(.5, getShadowMask()); if (key > .5) shade *= cut(-14.2, vRoom.z); // the board's shadow on the backs of the keys
+    float shade = cut(.5, getShadowMask()); if (key > 1.5) shade = 1.; if (key > .5) shade *= cut(-14.2, vRoom.z); // the board's shadow on the backs of the keys
     paint *= mix(vec3(1.), vec3(.70, .65, .86), (1. - shade) * max(up, rim));
-    paint *= mix(vec3(1.), vec3(.64, .60, .76), cut(1., length((vRoom.xz - view.xy) / view.z)) * (1. - mix_)); // outside the spotlight
+    paint *= mix(vec3(1.), vec3(.64, .60, .76), dim * (1. - mix_)); // out of the light: a whole key or a whole part, so no edge ever runs across a key
     gl_FragColor = vec4(paint, 1.);
     #include <colorspace_fragment>
   }`;
 function paint(tones, key = 0) {
-  const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), shared, { color: { value: new THREE.Color() }, mix_: { value: 0 }, near: { value: 0 }, glow: { value: new THREE.Color() }, key: { value: key } }); ['top', 'front', 'side', 'edge'].forEach((k, i) => { u[k] = { value: new THREE.Color(tones[i]) }; });
+  const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), { color: { value: new THREE.Color() }, mix_: { value: 0 }, near: { value: 0 }, glow: { value: new THREE.Color() }, key: { value: key }, dim: { value: key ? 0 : 1 } }); ['top', 'front', 'side', 'edge'].forEach((k, i) => { u[k] = { value: new THREE.Color(tones[i]) }; });
   return new THREE.ShaderMaterial({ uniforms: u, lights: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, extensions: { derivatives: true } });
 }
 
 // Everything but the hands. Returns the keys, and light(…) for each picture.
 function build(scene, renderer) {
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; // smooth between its dots, so that the clean edge cut from it has no steps
   const sun = new THREE.DirectionalLight('#fff6ec', 3.5); scene.add(sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 1.6; sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
   const keys = new Map(), shapes = {}, dark = blackKey();
   for (let m = LOW; m <= HIGH; m++) {
     const black = L.isBlack(m), geo = black ? dark : shapes[`${m % 12}${m === LOW || m === HIGH ? m : ''}`] ||= whiteKey(m), pivot = new THREE.Group(), mat = paint(black ? NIGHT.black : NIGHT.white, black ? 2 : 1), mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = mesh.receiveShadow = true; pivot.position.set(xOf(m), 0, -15); pivot.add(mesh); scene.add(pivot); keys.set(m, { m, black, pivot, paint(color, much) { mat.uniforms.color.value.copy(color); mat.uniforms.mix_.value = much ** (black ? 0.5 : 0.8); } /* a key that comes next has 0.3 of the colour, which is too little to see on a dark key */, glow(color, much) { if (much) mat.uniforms.glow.value.copy(color); mat.uniforms.near.value = much; } });
+    mesh.castShadow = mesh.receiveShadow = true; pivot.position.set(xOf(m), 0, -15); pivot.add(mesh); scene.add(pivot); keys.set(m, { m, black, pivot, paint(color, much) { mat.uniforms.color.value.copy(color); mat.uniforms.mix_.value = much ** (black ? 0.5 : 0.8); } /* a key that comes next has 0.3 of the colour, which is too little to see on a dark key */, dim(much) { mat.uniforms.dim.value = much; }, glow(color, much) { if (much) mat.uniforms.glow.value.copy(color); mat.uniforms.near.value = much; } });
   }
   const x0 = xOf(LOW) - KEY / 2 - 0.1, x1 = xOf(HIGH) + KEY / 2 + 0.1, end = 9, part = (geo, tones) => { const m = new THREE.Mesh(geo, paint(tones)); m.castShadow = m.receiveShadow = true; scene.add(m); };
   part(beam([[-15.7, -1.6], [-15.7, 0.62, 0.3], [-14.85, 0.62, 0.3], [-14.85, -1.6]], x0, x1), NIGHT.felt);
-  part(beam([[-15.5, 0.9, 0.5], [-16.3, 7, 2.5], [-24, 11, 1], [-24, -4]], x0 - end, x1 + end), NIGHT.body); // the board behind the keys
-  part(beam([[0.42, -4], [0.42, -0.5, 0.3], [2.6, -0.5, 0.45], [2.6, -4]], x0 - end, x1 + end), NIGHT.body); // the rail in front of them
-  part(beam([[1, -5], [1, -2.1], [5.6, -2.1, 0.5], [5.6, -5, 0.5]], x0 - end, x1 + end), NIGHT.body); // the edge of the key bed
+  part(beam([[-15.5, 0.9, 0.5], [-16.3, 7, 2.5], [-24, 11, 1], [-24, -4]], x0 - end, x1 + end), NIGHT.board); // the board behind the keys, quiet, so that the keys stand out
+  part(beam([[0.42, -3], [0.42, -0.5, 0.3], [2.2, -0.5, 0.45], [2.2, -3, 0.3]], x0 - end, x1 + end), NIGHT.body); // the rail in front of them
   part(new THREE.BoxGeometry(x1 - x0, 1, 16).translate((x0 + x1) / 2, -3.2, -7.6), Array(4).fill('#0d0d18'));
   for (const [a, b] of [[x0 - end, x0 - 0.15], [x1 + 0.15, x1 + end]]) part(beam([[-16, -4], [-16, 1.4, 0.4], [0.6, 1.0, 0.8], [0.6, -4]], a, b), NIGHT.body);
-  return { keys, simpler(on) { sun.shadow.mapSize.setScalar(on ? 1024 : 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; }, light(x, z, wide, played) {
-    sun.position.set(x + NIGHT.sun[0], NIGHT.sun[1], NIGHT.sun[2]); sun.target.position.set(x, 0, -4); shared.view.value.set(x, z, wide);
+  return { keys, simpler(on) { sun.shadow.mapSize.setScalar(on ? 1024 : 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; }, light(x, wide, played) { // x, wide: the middle and half the width of what the camera sees, in cm
+    sun.position.set(x + NIGHT.sun[0], NIGHT.sun[1], NIGHT.sun[2]); sun.target.position.set(x, 0, -4);
+    const near = Math.max(13, Math.ceil(wide / 3) * 3 + 6), cam = sun.shadow.camera; if (cam.right !== near) { Object.assign(cam, { left: -near, right: near, top: near, bottom: -near }); cam.updateProjectionMatrix(); } // all its dots go to what is seen
     for (const k of keys.values()) {
       let best = 0, by = null; for (const p of played) { const d = Math.abs(p.x - k.pivot.position.x) / KEY, much = d < 0.1 ? 0 : p.much * (d < 1.1 ? 0.42 : d < 2.1 ? 0.18 : 0); if (much > best) { best = much; by = p; } }
       k.glow(by?.color, best);

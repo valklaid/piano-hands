@@ -442,7 +442,7 @@ const inside = (n, t) => n.t <= t + 1e-6 && n.t + n.d > t + 1e-6;
 function tick(dt) {
   practice(dt); if (playing) dt = Math.min(dt, 0.3); // after a stall the music waits instead of playing every missed note at once
   if ($('handbox').open) { preview?.frame(Math.min(dt, 0.1)); return; }
-  if (course && LessonView.busy()) return lessonTick(Math.min(dt, 0.1)); if (stage3d) stage3d.want.names = stage3d.want.eye = null;
+  if (course && LessonView.busy()) return lessonTick(Math.min(dt, 0.1)); if (stage3d) Object.assign(stage3d.want, { names: null, eye: null, shine: [], hush: [], bare: false, under: 0 });
   const p = song ? part() : current().parts[0], want = stage3d?.want || {}, loop = at.mode === 'loop'; let now = [], count = '';
   const slow = song ? 1 : 1.7, sec = b => song ? secs(b) : L.secondsAt(p, b) * slow, beat = sec(pos + 1e-3) * 1e3 - sec(pos) * 1e3, run = song ? playing : !still.matches, ns = p.notes.filter(n => L.inStage(n, at.stage));
   if (run) {

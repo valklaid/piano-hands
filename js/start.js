@@ -11,20 +11,24 @@ const into = (draw, info, go) => { const box = el('div'); draw(box, info, go); r
 const GO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const bunch = (title, ...kids) => el('section', { className: 'bunch' }, el('h2', { textContent: title }), el('div', { className: 'card' }, ...kids));
 const line = (id, text, value, onclick) => { const b = el('button', { id, className: 'line', onclick }, el('span', { textContent: text }), value && el('small', { textContent: value }), el('i')); b.lastChild.innerHTML = GO; return b; };
-// The big card on Home: carry on, or the first thing of the plan.
-function main(info, go) {
-  const s = info.last, saved = info.saved, l = Welcome.lesson(saved), song = Welcome.songFirst(saved.about) && Welcome.picks(info.songs, saved, 1)[0], begun = Object.keys(saved.course).length;
-  if (s) return { title: s.title, sub: info.resume, press: 'Continue', open: () => go.open(s.id) };
-  if (song && !begun) return { title: song.title, sub: 'Your first song', press: 'Start', open: () => go.open(song.id), song };
-  if (l) return { title: l.title, sub: `${begun ? 'Next' : 'Your first'} lesson, about ${l.minutes} minutes`, press: begun ? 'Continue' : 'Start', open: () => go.lesson(l.id), lesson: l };
-  return { title: 'Choose a song', sub: 'You finished every lesson', press: 'Songs', open: () => go.to('songs') };
+// The big card on Home: carry on with the open song, or the next step of the path (js/path.js).
+function main(info, go, way) {
+  const s = info.last, x = way.now, begun = way.done || Object.keys(info.saved.course).length;
+  if (s) return { title: s.title, sub: info.resume, press: 'Continue', open: () => go.open(s.id), id: s.id };
+  if (!x) return { title: 'Choose a song', sub: 'You finished your path', press: 'Songs', open: () => go.to('songs') };
+  const { title, open, long } = step(info, go, x); return { title, sub: `${begun ? 'Next' : 'Your first'} ${x.kind}, ${long}`, press: 'Start', open, id: x.id, kind: x.kind };
+}
+// A step of the path as something to press.
+function step(info, go, x) {
+  if (x.kind === 'lesson') { const l = Course.byId(x.id); return { title: l.title, open: () => go.lesson(l.id), long: `about ${l.minutes} minutes` }; }
+  const s = info.songs.find(s => s.id === x.id); return { title: s.title, open: () => go.open(s.id), long: SongList.facts(s, info).level.toLowerCase() };
 }
 const PLACES = {
   home(info, go) {
-    const m = main(info, go), l = Welcome.lesson(info.saved), list = Welcome.picks(info.songs, info.saved, 4).filter(s => s !== m.song), week = into(Rewards.draw, info, go), redo = () => go.redraw(); week.className = 'card weekly';
+    const way = Path.look(info.songs, info.saved), m = main(info, go, way), todo = way.next.filter(x => !x.state && x.id !== m.id), after = todo.find(x => x.kind !== m.kind) || todo[0], list = Path.picks(info.songs, info.saved, 5), week = into(Rewards.draw, info, go), redo = () => go.redraw(); week.className = 'card weekly'; // after: the next step of the other kind, or simply the next one when a song is open
     const lead = el('button', { id: 'continue', onclick: m.open }, el('span', { className: 'words' }, el('strong', { textContent: m.title }), el('span', { textContent: m.sub })), el('span', { className: 'pill', textContent: m.press }));
-    const also = (m.lesson || !l) && !m.song && list[0], up = (small, title, about, open) => el('button', { id: 'nextup', className: 'card', onclick: open }, el('small', { textContent: small }), el('strong', { textContent: title }), el('span', { textContent: about }));
-    const next = also ? up('A song that fits', also.title, SongList.facts(also, info).level, () => go.open(also.id)) : l && !m.lesson && up('Next lesson', l.title, `${l.about}. ${l.minutes}\u00a0min`, () => go.lesson(l.id)), rest = list.filter(s => s !== also).slice(0, 3);
+    const to = after && step(info, go, after), next = to && el('button', { id: 'nextup', className: 'card', onclick: to.open }, el('small', { textContent: `${m.kind ? 'Coming up' : 'Next'} on your path` }), el('strong', { textContent: to.title }), el('span', { textContent: after.why }));
+    const rest = list.filter(s => ![m.id, after?.id].includes(s.id)).slice(0, 3);
     return [el('div', { className: 'dash' }, el('div', { className: 'card go' }, el('div', { className: 'slot', onclick: m.open }), lead), week, next), rest.length && el('section', { className: 'picked' }, el('h2', {}, 'Picked for you', el('button', { id: 'gosongs', className: 'quiet', textContent: 'All songs', onclick: () => go.to('songs') })), el('div', { className: 'cards' }, ...rest.map(s => SongList.card(s, info, go, redo))))].filter(Boolean);
   },
   songs: (info, go) => [into(SongList.draw, info, go)],
@@ -38,6 +42,6 @@ const PLACES = {
       bunch('Help', line('howto', 'How it works', '', go.help), el('details', { className: 'about' }, el('summary', { textContent: 'About this app and credits' }), document.getElementById('credit').content.cloneNode(true)))];
   },
 };
-const draw = (place, box, info, go) => { const id = box.contains(document.activeElement) && document.activeElement.id; box.replaceChildren(...PLACES[place](info, go)); if (id) (document.getElementById(id) || /^like-/.test(id) && document.getElementById('find'))?.focus?.({ preventScroll: true }); }; // the heart is gone when it was taken off among the favourites
+const draw = (place, box, info, go) => { const id = box.contains(document.activeElement) && document.activeElement.id; box.replaceChildren(...PLACES[place](info, go)); if (id) (document.getElementById(id) || id === 'learnskip' && document.getElementById('learnnext') || /^like-/.test(id) && document.getElementById('find'))?.focus?.({ preventScroll: true }); }; // the heart is gone when it was taken off among the favourites
 globalThis.StartMenu = { draw, TITLES, ORDER };
 }

@@ -89,3 +89,6 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
   .ptop{padding-top:11px}.ptop::before{left:-10px;top:50%;width:5px;height:38px;margin:-19px 0 0}
   @media(prefers-reduced-motion:no-preference){.panel[hidden]{translate:calc(100% + 34px) 0}@starting-style{.panel{translate:calc(100% + 34px) 0}}#tempo{transform-origin:0 70%}}
 }
+/* A stretch warning beside both hands is too long for a small sideways phone: leave out how long to hold, which the staff shows. */
+@media(orientation:landscape) and (max-height:480px) and (max-width:700px){#brief .warn~.right i{display:none}}
+@media(orientation:landscape) and (max-height:480px) and (max-width:600px){#brief:has(.warn){font-size:12px}#brief .warn~span,#brief .warn{margin-right:7px}}

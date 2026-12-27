@@ -90,6 +90,8 @@ function fill({ head, say, got, body, paper, scene, info, finish }, s, trying) {
     if (s.side && !info.flat) { v.side = SIDES[s.side]; board.bed.hidden = true; v.tags = v.side.points.map(([text, p]) => { const e = el('div', { className: 'tag', ariaHidden: 'true' }, el('b', { textContent: text }), el('i')); e.point = p; scene.append(e); return e; }); if (v.side.ball) scene.append(v.ball = el('i', { className: 'ball', ariaHidden: 'true' })); }
     v.cap = el('p', { className: 'cap', ariaHidden: 'true' }); v.cap.hidden = true; scene.append(v.cap); v.marks = new Map(); v.scene = scene;
     v.range = s.range || s.keys.map(k => L.keyPos(L.midi(k))); v.stage = trying || demo.notes.every(n => n.bare) ? 'none' : ['right', 'left'].filter(h => demo.notes.some(n => n.hand === h)).join('').replace('rightleft', 'both');
+    // says: a step about groups of black keys, in words for screen readers. The keys the step is about shine, when no hand is there to show them. A key's own letter goes when a label beside it says the same.
+    const named = trying ? [] : Object.entries(s.labels || {}).map(([k, text]) => [L.midi(k), text]); v.bare = v.stage === 'none'; v.shine = !v.bare ? [] : s.says ? keys.filter(m => L.isBlack(m)) : named.length < 3 ? named.map(([m]) => m) : []; v.hush = named.filter(([m, text]) => text === L.letter(m) || L.isBlack(m) && /sharp|flat/.test(text) || text === 'Middle C' && m === 60).map(([m]) => m); if (v.bare) for (const n of demo.notes) n.shine = true;
     if (s.shows) for (const k of s.shows) v.ok.add(L.midi(k));
   }
   if (!trying) scene.append(el('p', { className: 'unseen', textContent: spoken(s, demo) }));
@@ -125,8 +127,9 @@ function fill({ head, say, got, body, paper, scene, info, finish }, s, trying) {
 }
 // What the picture shows, in words, for screen readers.
 function spoken(s, demo) {
+  if (s.says) return s.says;
   const labels = s.side ? SIDES[s.side].points.map(([text]) => text).join(', ') : Object.entries(s.labels || {}).map(([k, t]) => `${t} on ${L.midi(k) === 60 ? 'middle C' : C.word(L.midi(k))}`).join(', '), hands = L.HANDS.map(hand => { const steps = L.steps({ ...demo, notes: demo.notes.filter(n => !n.bare) }, hand).slice(0, 10); return steps.length ? `The ${hand} hand plays ${steps.map(x => x.notes.map(n => `${C.word(n.midi)} with finger ${n.finger}`).join(' and ')).join(', then ')}.` : ''; }).join(' ');
-  return `${labels && `${labels}. `}${hands}`.trim();
+  const heard = demo.notes.some(n => n.bare) && !hands.trim() ? `You hear ${[...new Set(demo.notes.map(n => C.word(n.midi)))].join(', ')}.` : ''; return `${labels && `${labels}. `}${hands}${heard}`.trim();
 }
 
 /* ---------- keys, hands, blocks and beats ---------- */
@@ -134,7 +137,7 @@ function spoken(s, demo) {
 function keyboard(all, marks, names, flat, press) {
   const white = all.filter(m => !L.isBlack(m)), w = 100 / white.length, bed = el('div', { className: flat ? 'keybed' : 'keybed clear', role: 'group', ariaLabel: 'Piano keys. Use the arrow keys to move along them.' }), btn = new Map();
   for (const m of all) {
-    const name = m === 60 ? 'Middle C' : C.word(m), b = el('button', { className: L.isBlack(m) ? 'black' : 'white', value: m, tabIndex: m === all[0] ? 0 : -1, ariaLabel: `${names && !names.includes(m) ? 'Key: ' : ''}${name}${marks[m] ? `, ${marks[m]}` : ''}`, onclick: () => press(m) }, flat && el('b'), flat && !L.isBlack(m) && el('span', { textContent: names && !names.includes(m) ? '' : L.letter(m) }));
+    const name = m === 60 ? 'Middle C' : C.word(m), b = el('button', { className: L.isBlack(m) ? 'black' : 'white', value: m, tabIndex: m === all[0] ? 0 : -1, ariaLabel: `${names && !names.includes(m) ? `${L.isBlack(m) ? 'Black' : 'White'} key: ` : ''}${name}${marks[m] ? `, ${marks[m]}` : ''}`, onclick: () => press(m) }, flat && el('b'), flat && !L.isBlack(m) && el('span', { textContent: names && !names.includes(m) ? '' : L.letter(m) }));
     if (flat) { b.style.left = `${L.isBlack(m) ? white.indexOf(m - 1) * w + w * 0.69 : white.indexOf(m) * w}%`; b.style.width = `${L.isBlack(m) ? w * 0.62 : w}%`; } btn.set(m, b);
   }
   bed.append(...btn.values()); bed.onkeydown = e => { const m = +document.activeElement.value, d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = btn.get(m + d); if (b) { btn.get(m).tabIndex = -1; b.tabIndex = 0; b.focus(); } };
@@ -184,13 +187,14 @@ function frame({ stage, want, aim }) {
   const extra = v.trying ? [...new Set([...v.ok, touched].filter(Boolean))].map(m => v.held?.get(m) || (v.held ||= new Map()).set(m, tint(m)).get(m)) : touched && !on ? [v.touch?.midi === touched ? v.touch : v.touch = tint(touched)] : [];
   const down = [...(holds ? rest : sounding), ...extra], hand = v.stage !== 'none';
   if (stage) {
-    want.range = v.range; want.stage = v.stage; want.deep = true; want.close = false; want.names = v.names; want.eye = v.side?.eye || null; want.down = down; want.soon = on ? demo.notes.filter(n => n.t > lead && n.t - lead < 0.7) : !v.trying && hand && !holds ? demo.notes.filter(n => n.t === demo.notes[0].t) : [];
+    want.range = v.range; want.stage = v.stage; want.deep = true; want.close = false; want.names = v.names; want.eye = v.side?.eye || null; want.shine = on ? v.shine.filter(() => !sounding.length) : v.shine; want.hush = v.hush; want.bare = v.bare; want.under = v.under || 0; want.down = down; want.soon = on ? demo.notes.filter(n => n.t > lead && n.t - lead < 0.7) : !v.trying && hand && !holds ? demo.notes.filter(n => n.t === demo.notes[0].t) : [];
     if (!hand) { want.ready = []; want.wait = []; } else aim(on ? lead : holds ? chord : -1, demo, !on, (b, round) => round ? 9 : (b - lead) * beat);
   } else for (const [m, b] of v.board.btn) { const n = down.find(n => n.midi === m); b.classList.toggle('on', !!n); const w = n && !n.bare ? n.finger : ''; if (b.firstChild.textContent !== String(w)) { b.firstChild.textContent = w; b.firstChild.className = n?.hand === 'left' ? 'l' : 'r'; } }
 }
 // After the piano has been drawn: put the buttons, labels, ticks and the ring over its keys.
 function lay(stage) {
-  const v = view; if (!v?.keys) return; const box = v.scene.getBoundingClientRect(), bed = v.board.bed.getBoundingClientRect();
+  const v = view; if (!v?.keys) return; const box = v.scene.getBoundingClientRect(), low = Math.min(...[...v.scene.parentNode.querySelectorAll('.stepnav,.stepdo .choices')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.left < box.right && r.right > box.left).map(r => r.top), box.bottom); v.under = Math.max(0, Math.round(box.bottom - Math.max(low, box.top)));
+  const bed = v.board.bed.getBoundingClientRect();
   const spot = m => { if (stage) return stage.spot(m); const r = v.board.btn.get(m).getBoundingClientRect(); return [r.left - box.left, r.top - box.top, r.width, r.height]; };
   if (stage) for (const [m, b] of v.board.btn) { const s = spot(m).map(Math.round).join('px ') + 'px'; if (b.at !== s) { b.at = s; [b.style.left, b.style.top, b.style.width, b.style.height] = s.split(' '); } }
   if (v.side && stage) { // words beside the hand, one under the other at the top, each with a line to its place
@@ -198,9 +202,12 @@ function lay(stage) {
     if (v.ball) { const [x, y] = stage.see(v.side.ball), [, y1] = stage.see([v.side.ball[0], v.side.ball[1] + 2.7, v.side.ball[2]]), r = Math.abs(y - y1), key = [x, y, r].map(Math.round).join(); if (v.ball.key !== key) { v.ball.key = key; v.ball.style.cssText = `left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px`; } }
     return;
   }
-  const rows = []; for (const e of v.tags) {
-    const [x, y, w, h] = spot(e.midi), wide = e.wide ||= e.firstChild.offsetWidth, mid = x + w * (LEAN[e.midi % 12] ?? 0.5), cx = Math.max(wide / 2 + 6, Math.min(box.width - wide / 2 - 6, mid)); let row = 0; while (rows[row] !== undefined && cx - wide / 2 < rows[row] + 6) row++; rows[row] = cx + wide / 2;
-    const top = Math.max(2, y - 78) + (1 - row) * 40, key = [cx, mid, top, y, h].map(Math.round).join(); if (e.key === key) continue; e.key = key; e.style.translate = `${cx - wide / 2}px ${top}px`; e.lastChild.style.cssText = `left:${mid - cx + wide / 2 - 1.5}px;height:${Math.max(6, y + h * (L.isBlack(e.midi) ? 0.2 : 0.3) - top - 32)}px`;
+  const rows = [], set = []; for (const e of v.tags) {
+    const [x, y, w, h] = spot(e.midi), wide = e.wide ||= e.firstChild.offsetWidth, on = v.bare && v.hush.includes(e.midi) && !L.isBlack(e.midi) && (wide - 22) * 1.6 + 16 < w; e.classList.toggle('on', on); if (on) { const at = `${Math.round(x + w / 2)}px ${Math.round(y + h * 0.78)}px`; if (e.key !== at) e.style.translate = e.key = at; continue; } // it fits on its own key, in place of the letter
+    const mid = x + w * (LEAN[e.midi % 12] ?? 0.5), cx = Math.max(wide / 2 + 6, Math.min(box.width - wide / 2 - 6, mid)); let row = 0; while (rows[row] !== undefined && cx - wide / 2 < rows[row] + 6) row++; rows[row] = cx + wide / 2; set.push([e, y, h, wide, mid, cx, row]);
+  }
+  for (const [e, y, h, wide, mid, cx, row] of set) { // just above the keys, or as high as the picture goes
+    const top = Math.max(2 + (rows.length - 1) * 40, y - 38) - row * 40, land = L.isBlack(e.midi) || v.s.says ? 0.3 : v.hush.includes(e.midi) && v.bare ? 0.72 : v.bare ? 0.52 : 0.34, key = [cx, mid, top, y, h].map(Math.round).join(); if (e.key === key) continue; e.key = key; e.style.translate = `${cx - wide / 2}px ${top}px`; e.lastChild.style.cssText = `left:${mid - cx + wide / 2 - 1.5}px;height:${Math.max(6, y + h * land - top - 32)}px`;
   }
   const want = new Map(); if (v.trying && !v.s.shows) for (const m of v.ok) want.set(m, 'tick'); if (v.next) want.set(v.next, 'ring');
   for (const [m, e] of v.marks) if (want.get(m) !== e.kind) { e.remove(); v.marks.delete(m); }

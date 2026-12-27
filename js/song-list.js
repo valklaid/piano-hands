@@ -75,5 +75,5 @@ function draw(box, info, go) {
   fill(); const back = id && document.getElementById(id); if (back) { back.focus({ preventScroll: true }); if (caret) { back.value = caret[2]; back.setSelectionRange(caret[0], caret[1]); } }
   else if (/^like-/.test(id || '')) field.focus({ preventScroll: true }); // the heart was taken off while only favourites show
 }
-globalThis.SongList = { draw, card, facts, find, sections, TYPES };
+globalThis.SongList = { draw, card, cover, facts, find, sections, TYPES };
 }

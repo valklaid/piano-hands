@@ -120,7 +120,7 @@ function createSheet(box) {
   // The box may grow a little for tall music (--want in app.css sets how much).
   function fit(page, b, [above, below]) {
     const w = b.x + b.width + 24, h = b.height + 8 + above + below, rim = innerHeight <= 480 ? 3 + 3 + 14 : 2 * PAD + FOOT, want = Math.ceil(h * 1.08 + rim); // the edges of the box and the pedal line; phone.css makes them slim on a sideways phone
-    box.parentElement.style.setProperty('--want', `${want}px`); const tall = Math.max(80, box.clientHeight - rim), k = Math.max(innerHeight <= 480 || innerWidth <= 640 ? 0.42 : 0.75, Math.min(1.8, tall / h)), side = 30 / k; page.setAttribute('viewBox', `${-side} ${b.y - 4 - above} ${w + side} ${h}`); page.setAttribute('width', (w + side) * k); page.setAttribute('height', h * k); page.style.width = `${(w + side) * k}px`; page.style.height = `${h * k}px`; return want;
+    box.parentElement.style.setProperty('--want', `${want}px`); const tall = Math.max(80, box.clientHeight - rim), k = Math.max(innerHeight <= 480 || innerWidth <= 640 ? 0.41 : 0.75, Math.min(1.8, tall / h)), side = 30 / k; page.setAttribute('viewBox', `${-side} ${b.y - 4 - above} ${w + side} ${h}`); page.setAttribute('width', (w + side) * k); page.setAttribute('height', h * k); page.style.width = `${(w + side) * k}px`; page.style.height = `${h * k}px`; return want;
   }
 
   // Where every note sits on the paper, in pixels, and which of our notes it is.

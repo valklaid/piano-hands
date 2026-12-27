@@ -4,7 +4,7 @@ const { KEY, restTip, place: placeHand, glide, still, follow, air, landing, trai
 const LOW = 21, HIGH = 108, MID = L.keyPos(60);
 const xOf = pos => (pos - MID) * KEY;
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
-const PRESS = 0.8, arc = (speed, most) => most * Math.tanh(Math.abs(speed) / 60); // cm a key goes down; cm to rise while moving sideways, more when faster
+const GOLD = new THREE.Color('#ffc92e'), PRESS = 0.8, arc = (speed, most) => most * Math.tanh(Math.abs(speed) / 60); // cm a key goes down; cm to rise while moving sideways, more when faster
 
 // A slow phone gets a simpler picture: 1 is fewer dots, 2 also has shadows that move at half speed. A step that doesn't make it faster is taken back, as in Low Power Mode, where every phone draws 30 pictures a second.
 globalThis.createPace = function (change) {
@@ -34,7 +34,7 @@ globalThis.createStage = function (canvas) {
   const texes = {}, tex = (ch, mid, on) => texes[ch + mid + on] ||= labelTex(ch, mid, on);
   const REST = -5.1;
   for (const k of keys.values()) {
-    const { m, black, pivot } = k; Object.assign(k, { at: REST, down: 0, tint: 0, color: new THREE.Color(), on: false });
+    const { m, black, pivot } = k; Object.assign(k, { at: REST, down: 0, tint: 0, out: 0, color: new THREE.Color(), on: false });
     k.label = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ map: tex(L.letter(m), m === 60, false), transparent: true, depthWrite: false, toneMapped: false }));
     k.label.position.set(0, black ? 1.26 : 0.03, 15 + REST); k.label.visible = !black; if (black) k.label.scale.setScalar(0.72); k.label.renderOrder = 1; pivot.add(k.label);
   }
@@ -83,7 +83,8 @@ globalThis.createStage = function (canvas) {
 
   // What to show. set by the app: notes down, notes coming next, which hands matter, where the hands sit.
   // eye: { to, from } looks from the side instead, in cm from middle C, with no numbers on the hand. names: the keys that show their letter, or null for all of them.
-  const want = { eye: null, names: null, down: [], soon: [], ready: [], wait: [], time: {}, free: true, anchors: { right: MID + 2, left: MID - 5 }, stage: 'both', range: [MID - 8, MID + 6] };
+  // shine: keys lit in yellow because the lesson is about them. hush: keys whose letter is hidden, because a label beside them already says it. bare: no hand is shown. under: pixels at the bottom that buttons cover.
+  const want = { shine: [], hush: [], bare: false, under: 0, eye: null, names: null, down: [], soon: [], ready: [], wait: [], time: {}, free: true, anchors: { right: MID + 2, left: MID - 5 }, stage: 'both', range: [MID - 8, MID + 6] };
   const inv = new THREE.Matrix4(), inv1 = new THREE.Matrix4(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let clock = 0, size = [0, 0], view = null, goal = null, snap = true, sized = true;
   const v3 = new THREE.Vector3(), tip = new THREE.Vector3();
@@ -100,15 +101,15 @@ globalThis.createStage = function (canvas) {
   const HALF = Math.tan(camera.fov * Math.PI / 360);
   function place(x, z, d) { camera.near = Math.max(5, d - 60); camera.far = d + 80; camera.updateProjectionMatrix(); camera.position.set(x, Math.sin(TILT) * d, z + Math.cos(TILT) * d); camera.lookAt(x, 0, z); camera.updateMatrixWorld(); }
   function fit(back = -15.9) { // back: how far in the first note screen shows the keys
-    const wide = camera.aspect > 1.9, z0 = want.close ? back : wide ? (want.deep ? -13.5 : -9) : -15.5, z1 = want.close ? (wide ? 1.6 : 5) : wide ? 6.5 : 11;
+    const wide = camera.aspect > 1.9, z0 = want.close ? back : wide && want.bare ? -14 : wide ? (want.deep ? -13.5 : -9) : -15.5, z1 = want.close ? (wide ? 1.6 : 5) : want.bare ? 1.6 : wide ? 6.5 : 11, lift = want.under / size[1]; // lift: the middle of what the buttons leave free
     const x0 = xOf(want.range[0] - 0.7), x1 = xOf(want.range[1] + 0.7), x = (x0 + x1) / 2; let z = -2, lo = 60, hi = 700;
     for (let i = 0; i < 24; i++) {
       const d = (lo + hi) / 2; let a, b, wx;
       for (let k = 0; k < 4; k++) {
         place(x, z, d); a = v3.set(x, 0, z0).project(camera).y; b = v3.set(x, 1, z1).project(camera).y; wx = Math.abs(v3.set(x1, 0, 0).project(camera).x);
-        z -= (a + b) / 2 * d * HALF * 1.17;
+        z -= ((a + b) / 2 - lift) * d * HALF * 1.17;
       }
-      (Math.max(a, -b) < 0.97 && wx < 0.98) ? hi = d : lo = d;
+      (a < 0.97 && b > -0.97 + 2 * lift && wx < 0.98) ? hi = d : lo = d;
     }
     if (want.close && back < -9.5 && hi * HALF * camera.aspect > KEY * 4.1) return fit(back + 0.8); // closer, so that every key is wide enough for a finger
     return { x, z, d: hi };
@@ -119,7 +120,7 @@ globalThis.createStage = function (canvas) {
   let odd = false;
   function frame(dt) {
     if (!resize()) return; pace(dt);
-    const key = want.range.join() + want.deep + want.close; if (!goal || goal.key !== key) goal = { ...fit(), key };
+    const key = [want.range, want.deep, want.close, want.bare, want.under].join(); if (!goal || goal.key !== key) goal = { ...fit(), key };
     view ||= { ...goal, paths: { x: still(goal.x), z: still(goal.z), d: still(goal.d) } };
     for (const p of ['x', 'z', 'd']) view[p] = glide(view.paths[p], goal[p], snap || sized ? 0 : 0.7, dt); sized = false;
     place(view.x, view.z, view.d); if (want.eye) { const { to, from } = want.eye, far = Math.max(1, 1 / camera.aspect); camera.position.set(...to.map((v, i) => v + from[i] * far)); camera.lookAt(...to); camera.near = 5; camera.far = 600; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }
@@ -130,17 +131,18 @@ globalThis.createStage = function (canvas) {
     for (const k of keys.values()) {
       const n = want.down.find(n => n.midi === k.m), s = !n && want.soon.find(n => n.midi === k.m);
       if (k.m in under && !snap) k.played = n; // once its finger has left, a key stays up, though the pedal holds the sound
-      k.down = under[k.m] ?? k.down + ((n && k.played !== n ? 1 : 0) - k.down) * quick; k.tint += ((n ? 1 : s ? 0.3 : 0) - k.tint) * quick;
-      if (n || s) k.color.copy(colors[(n || s).hand]);
+      k.down = under[k.m] ?? k.down + ((n && k.played !== n ? 1 : 0) - k.down) * quick; const shine = !n && !s && want.shine.includes(k.m); k.tint += ((n || shine ? 1 : s ? 0.3 : 0) - k.tint) * quick;
+      if (n || s) k.color.copy((n || s).shine ? GOLD : colors[(n || s).hand]); else if (shine) k.color.copy(GOLD);
+      const pos = L.keyPos(k.m), out = pos < want.range[0] - 0.4 || pos > want.range[1] + 0.4 ? 1 : 0; k.out += (out - k.out) * quick; k.dim(k.out);
       k.pivot.rotation.x = k.down * (k.black ? 0.075 : 0.062);
       k.paint(k.color, k.tint);
       if (k.label) { // the letter moves along the key, just past the fingertip that is on it
         const by = n || s, on = by ? hands[by.hand].tips.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * 0.6) : [], far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
-        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names; else k.label.visible = !want.names || want.names.includes(k.m), k.label.scale.setScalar(k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
+        k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at; if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), k.label.scale.setScalar(k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow
       }
       if (k.label && !!n !== k.on) { k.on = !!n; k.label.material.map = tex(n?.name || L.letter(k.m), k.m === 60, k.on); }
     }
-    piano.light(want.close ? xOf(MID) : view.x, view.z, Math.max(view.d * HALF * Math.min(1.1, camera.aspect * 0.86), (want.range[1] - want.range[0]) * KEY * 0.5) * (want.close ? 0.6 : 1), [...keys.values()].filter(k => k.tint > 0.35).map(k => ({ x: k.pivot.position.x, much: (k.tint - 0.3) / 0.7, color: k.color })));
+    piano.light(view.x, Math.max(view.d * HALF * camera.aspect, (want.range[1] - want.range[0]) * KEY * 0.5), [...keys.values()].filter(k => k.tint > 0.35 && !k.color.equals(GOLD)).map(k => ({ x: k.pivot.position.x, much: (k.tint - 0.3) / 0.7, color: k.color })));
     clock += dt; const toPlay = [...want.down, ...want.ready, ...want.soon].map(n => { const k = keys.get(n.midi); return { hand: n.hand, spot: [k.pivot.position.x, k.black ? 1.2 : 0, k.far] }; });
     for (const h of Object.values(hands)) {
       const active = L.inStage({ hand: h.name }, want.stage);
