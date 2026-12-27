@@ -2,7 +2,7 @@
 {
 const $ = id => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const recs = new Map(), plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-let job = null, unsaved = false; // job: the upload being read now
+let job = null, filing = false, unsaved = false; // job: the pictures being read now. filing: a MusicXML file is being read now
 
 /* ---------- songs on this device ---------- */
 const songOf = rec => ({ ...rec.made, id: rec.id, mine: true, partial: rec.partial, about: '', unsure: rec.raw.notes.filter(n => n.unsure).length });
@@ -17,7 +17,7 @@ async function remove(id) { if (job?.rec.id === id) { stop(); $('upbox').close()
 const rename = (id, title) => { const rec = recs.get(id), name = title.replace(/\s+/g, ' ').trim().slice(0, 80); if (!rec || !name) return; rec.raw.title = rec.made.title = name; if (job?.rec === rec) $('upname').value = name; keep(rec); };
 // What 100% speed means, for songs that didn't say: pictures, and files without a speed. set: the learner has chosen it.
 const speedOf = id => { const rec = recs.get(id); return rec?.raw.tempo && (rec.pages.length || rec.raw.paced || rec.raw.warnings?.some(w => /gives no speed/.test(w))) ? { bpm: rec.raw.tempo[0][1], set: !!rec.raw.paced } : null; };
-function setSpeed(id, bpm) { const rec = recs.get(id); if (!rec) return; rec.raw.tempo = [[1, bpm]]; rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); if (job?.rec === rec) { $('upbpm').value = bpm; typed = true; } keep(Library.make(rec, App.hand())); }
+function setSpeed(id, bpm) { const rec = recs.get(id); if (!rec || !Number.isFinite(bpm)) return; bpm = Math.max(20, Math.min(300, bpm)); rec.raw.tempo = [[1, bpm]]; rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); if (job?.rec === rec) { $('upbpm').value = bpm; typed = true; } keep(Library.make(rec, App.hand())); }
 let typed = false; // the speed in the upload window was typed by the learner
 $('upbpm').oninput = () => { typed = true; };
 
@@ -26,7 +26,7 @@ const nameOf = f => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
 const isXml = f => /\.(musicxml|mxl|xml)$/i.test(f.name) || /musicxml/.test(f.type), isPicture = f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name);
 const paint = () => new Promise(r => setTimeout(r, 30));
 function take(files) {
-  files = [...files]; if (!files.length) return;
+  files = [...files]; if (!files.length || job || filing) return; // one at a time
   const xml = files.filter(isXml), pics = files.filter(isPicture).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   if (xml.length) return readXml(xml[0], files.length - 1);
   if (!pics.length) return fail(files.some(f => /pdf$/i.test(f.name)) ? 'PDF files can\'t be read yet. Take a screenshot of each page and add those pictures, or use a MusicXML file.' : files.some(f => /\.(mscz|mid|midi|sib|musx?)$/i.test(f.name)) ? 'That kind of file can\'t be read here. In your music program, choose Export, then MusicXML, and add that file.' : 'That file isn\'t sheet music this app can read. Use a MusicXML file, or a picture (PNG or JPG).');
@@ -34,12 +34,12 @@ function take(files) {
 }
 const fresh = title => ({ id: 'my-' + Date.now().toString(36), added: Date.now(), pages: [], raw: { title } });
 async function readXml(file, others) {
-  const t0 = performance.now(); view('busy'); say('Reading the file…', 0.3); await paint();
+  filing = true; const t0 = performance.now(); view('busy'); say('Reading the file…', 0.3); await paint();
   try {
     const raw = await MusicXML.read(await file.arrayBuffer()); if (!raw.title || /^untitled/i.test(raw.title)) raw.title = nameOf(file); say('Choosing fingers…', 0.6); await paint();
     const rec = Library.make({ ...fresh(raw.title), raw }, App.hand()); await keep(rec); if (others) rec.made.warnings.push('Only the first MusicXML file was read. Add the others one at a time.');
     done(rec, (performance.now() - t0) / 1000);
-  } catch (e) { console.error(e); fail(e.message || 'That file could not be read.'); }
+  } catch (e) { console.error(e); fail(e.message || 'That file could not be read.'); } finally { filing = false; }
 }
 async function picture(file) { // as grey pixels, at a size that is quick to work with
   let im; try { im = await createImageBitmap(file); } catch { throw new Error(`${file.name} can't be opened as a picture. Save it as PNG or JPG and try again.`); }
@@ -50,38 +50,41 @@ function photo({ w, h, d }) { // the straightened page, kept so unsure notes can
   const c = el('canvas', { width: w, height: h }), g = c.getContext('2d'), p = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { p.data[i * 4] = p.data[i * 4 + 1] = p.data[i * 4 + 2] = d[i]; p.data[i * 4 + 3] = 255; }
   g.putImageData(p, 0, 0); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
 }
+const stopped = why => Object.assign(new Error('The note reader stopped: ' + why), { reader: true });
 async function readPictures(files) {
-  const me = job = { workers: [], stop: false, rec: fresh(files.length === 1 && !/^(image|img|screenshot|photo|scan|pasted|dsc|pxl)/i.test(files[0].name) ? nameOf(files[0]) : 'My sheet music'), read: 0, total: 0 }, t0 = performance.now(), rec = me.rec;
-  $('upname').value = rec.raw.title; $('upbpm').value = 100; typed = false; view('busy'); say('Looking for the lines of music…', 0.02); await paint();
+  const me = job = { workers: [], stop: false, rec: fresh(files.length === 1 && !/^(image|img|screenshot|photo|scan|pasted|dsc|pxl)(?![a-z])/i.test(files[0].name) ? nameOf(files[0]) : 'My sheet music'), read: 0, total: 0 }, t0 = performance.now(), rec = me.rec;
+  $('upname').value = rec.raw.title; $('upbpm').value = 100; typed = false; view('busy'); say('Looking for the lines of music…', 0.02); await paint(); if (me.stop) return;
   try {
     const lines = []; let blank = 0;
     for (const [n, f] of files.entries()) {
-      const p = Staves.find(await picture(f)), sys = Staves.systems(p); if (!sys.length) { blank++; continue; } const at = rec.pages.length; rec.pages.push(await photo(p.img));
+      const page = await picture(f); if (me.stop) return;
+      const p = Staves.find(page), sys = Staves.systems(p); if (!sys.length) { blank++; continue; } const at = rec.pages.length, shot = await photo(p.img); if (me.stop) return; rec.pages.push(shot);
       for (const s of sys) lines.push({ jobs: ['right', 'left'].filter(h => s[h]).map(h => { const c = Staves.cut(p.img, p.staves, s[h]); return { hand: h, data: c.data, page: (x, y) => [...c.toPage(x, y), at] }; }), alone: !s.left });
-      say(`Looking for the lines of music on page ${n + 1}…`, 0.02); await paint();
+      say(`Looking for the lines of music on page ${n + 1}…`, 0.02); await paint(); if (me.stop) return;
     }
     if (!lines.length) throw new Error('No lines of music were found in that picture. Use a sharp picture of the whole page, taken straight from above in good light.');
     me.blank = blank; me.total = lines.length; const todo = lines.flatMap((l, i) => l.jobs.map(j => ({ ...j, line: i }))), all = todo.length; let ready = 0;
-    const share = new Map(), loading = (w, part) => { share.set(w, part); if (!ready) say(`Getting the note reader ready (only slow the first time)…`, 0.03 + 0.12 * share.get(me.workers[0])); };
+    const share = new Map(), loading = (w, part) => { if (me.stop) return; share.set(w, part); if (!ready) say(`Getting the note reader ready (only slow the first time)…`, 0.03 + 0.12 * share.get(me.workers[0])); };
     const work = async first => { // two at once where the device can take it
       const w = new Worker('js/reader-worker.js'); me.workers.push(w); let id = 0;
-      const ask = image => new Promise((ok, no) => { const mine = ++id; w.onerror = () => no(new Error('reader')); w.onmessage = ({ data: m }) => { if (m.type === 'loading') loading(w, m.part); else if (m.id === mine) m.type === 'failed' ? no(new Error('reader: ' + m.message)) : ok(m.tokens); }; w.postMessage({ id: mine, image }); });
-      try { await ask(null); ready ||= performance.now(); first?.(); while (todo.length && !me.stop) { const t = todo.shift(); report(); try { lines[t.line][t.hand] = await ask({ data: t.data }); } catch (e) { todo.unshift(t); throw e; } lines[t.line].page = { ...lines[t.line].page, [t.hand]: t.page }; if (!me.stop) await grow(); } } finally { w.terminate(); }
+      const ask = image => new Promise((ok, no) => { const mine = ++id; w.onerror = () => no(stopped('error')); w.onmessage = ({ data: m }) => { if (m.type === 'loading') loading(w, m.part); else if (m.id === mine) m.type === 'failed' ? no(stopped(m.message)) : ok(m.tokens); }; w.postMessage({ id: mine, image }); });
+      try { await ask(null); if (me.stop) return; ready ||= performance.now(); first?.(); while (todo.length && !me.stop) { const t = todo.shift(); report(); try { lines[t.line][t.hand] = await ask({ data: t.data }); } catch (e) { todo.unshift(t); throw e; } lines[t.line].page = { ...lines[t.line].page, [t.hand]: t.page }; if (!me.stop) await grow(); } } finally { w.terminate(); }
     };
     const report = () => { const left = all - todo.length - 1, sofar = performance.now() - ready, each = left > 1 ? sofar / left : 0, s = Math.round(each * (all - left) / 1000); say(`Reading line ${Math.min(me.read + 1, me.total)} of ${me.total}${each ? `, about ${s > 75 ? Math.ceil(s / 60) + ' minutes' : Math.max(5, Math.ceil(s / 5) * 5) + ' seconds'} left` : '…'}`, 0.15 + 0.83 * left / all); };
     const grow = async () => {
       let n = 0; while (n < lines.length && lines[n].right && (lines[n].alone || lines[n].left)) n++; if (n <= me.read) return report(); me.read = n;
       const song = PictureSong.song(lines.slice(0, n), { title: $('upname').value.trim() || rec.raw.title, bpm: speed() }); if (!song.notes.length) return report();
-      rec.raw = { ...MusicXML.build(song), doubt: song.doubt, paced: typed }; rec.partial = n < lines.length ? [n, lines.length] : null; Library.make(rec, App.hand()); await keep(rec); report();
+      rec.raw = { ...MusicXML.build(song), doubt: song.doubt, paced: typed }; rec.partial = n < lines.length ? [n, lines.length] : null; Library.make(rec, App.hand()); await keep(rec); if (me.stop) return; report();
       $('upfirst').hidden = !(rec.raw.bars >= 4 || !rec.partial);
     };
     const many = (navigator.hardwareConcurrency || 2) >= 6 && !(navigator.deviceMemory < 8) && all > 2; let second = null;
-    await work(() => { if (many) second = work().catch(e => { if (!me.stop) console.error(e); }); }); await second; if (todo.length && !me.stop) await work(); if (me.stop) return; if (todo.length || me.read < lines.length) throw new Error('reader: stopped early');
+    await work(() => { if (many) second = work().catch(e => { if (!me.stop) console.error(e); }); }).catch(e => { if (!second) throw e; if (!me.stop) console.error(e); }); await second; // if one of the two fails, the other goes on
+     if (todo.length && !me.stop) await work(); if (me.stop) return; if (todo.length || me.read < lines.length) throw stopped('stopped early');
     if (!rec.raw.notes?.length) throw new Error('No notes were found in that picture.');
     done(rec, (performance.now() - t0) / 1000);
   } catch (e) {
-    if (me.stop) return; console.error(e); for (const w of me.workers) w.terminate();
-    fail(/^reader/.test(e.message) ? `The note reader stopped. ${rec.raw.notes ? `The first ${plural(me.read, 'line')} ${me.read === 1 ? 'is' : 'are'} saved.` : 'Check your connection, close other tabs, then try again.'}` : e.message);
+    if (me.stop) return; me.stop = true; console.error(e); for (const w of me.workers) w.terminate();
+    fail(e.reader ? `The note reader stopped. ${rec.raw.notes ? `The first ${plural(me.read, 'line')} ${me.read === 1 ? 'is' : 'are'} saved.` : 'Check your connection, close other tabs, then try again.'}` : e.message);
   }
 }
 const speed = () => Math.max(20, Math.min(300, parseInt($('upbpm').value, 10) || 100));
@@ -116,7 +119,7 @@ const LONG = [0.125, 0.25, 0.375, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8], quarters = 
 let fix = null; // { rec, list, i, undo }
 const sizeOf = (raw, bar) => raw.meter.filter(([b]) => b <= bar).at(-1)[1];
 function check(id, noteId) {
-  const rec = recs.get(id); if (!rec) return; const ns = rec.raw.notes, by = (a, b) => ns[a].bar - ns[b].bar || ns[a].t - ns[b].t || ns[a].midi - ns[b].midi;
+  const rec = recs.get(id); if (!rec) return; if (job?.rec === rec) return show(); const ns = rec.raw.notes, by = (a, b) => ns[a].bar - ns[b].bar || ns[a].t - ns[b].t || ns[a].midi - ns[b].midi;
   const list = ns.map((n, i) => i).filter(i => ns[i].unsure || i === noteId).sort(by); if (!list.length) list.push(0);
   fix = { rec, list, i: Math.max(0, list.indexOf(noteId)), changed: false }; $('fixbox').showModal(); drawFix(true);
 }
@@ -136,9 +139,9 @@ async function showPage(n) {
   const ox = Math.min(0, Math.max(c.width - im.width * k, c.width / 2 - x * k)), oy = Math.min(0, Math.max(c.height - im.height * k, c.height / 2 - y * k)); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, ox, oy, im.width * k, im.height * k);
   g.strokeStyle = n.hand === 'right' ? '#2f6bff' : '#d93a26'; g.lineWidth = 3 * dpr; g.beginPath(); g.ellipse(x * k + ox, y * k + oy, im.width * 0.022 * k, im.width * 0.03 * k, 0, 0, 7); g.stroke();
 }
-const change = fn => { fn(now()); fix.changed = true; now().unsure = false; drawFix(true); };
+const change = fn => { const n = now(), { midi, t } = n; fn(n); if (n.midi !== midi || n.t !== t) { delete n.marked; delete n.finger; } fix.changed = true; now().unsure = false; drawFix(true); };
 const step = d => { const n = Math.max(0, Math.min(fix.list.length - 1, fix.i + d)); fix.i = n; drawFix(true); };
-const longer = d => change(n => { const k = LONG.findIndex(v => v >= n.d - 1e-6); n.d = LONG[Math.max(0, Math.min(LONG.length - 1, (k < 0 ? LONG.length : k) + d))]; });
+const longer = d => change(n => { const k = LONG.findIndex(v => v >= n.d - 1e-6); if (d > 0 && LONG[k] > n.d + 1e-6) d = 0; n.d = LONG[Math.max(0, Math.min(LONG.length - 1, (k < 0 ? LONG.length : k) + d))]; });
 function onward() { const ns = fix.rec.raw.notes, l = fix.list, k = [...l.keys()].map(j => (fix.i + 1 + j) % l.length).find(j => ns[l[j]].unsure); if (k === undefined) return $('fixbox').close(); fix.i = k; drawFix(true); }
 Object.assign($('fixdown'), { onclick: () => change(n => n.midi--) }); $('fixup').onclick = () => change(n => n.midi++);
 $('fixearly').onclick = () => change(n => { n.t = Math.max(0, Math.ceil(n.t * 4 - 1 - 1e-6) / 4); }); $('fixlate').onclick = () => change(n => { n.t = Math.floor(n.t * 4 + 1 + 1e-6) / 4; });
@@ -147,7 +150,7 @@ $('fixok').onclick = () => { if (now().unsure) { now().unsure = false; fix.chang
 $('fixdrop').onclick = () => { // take the note out; the others keep their order
   const ns = fix.rec.raw.notes, gone = fix.list[fix.i]; if (ns.length === 1) return; ns.splice(gone, 1); fix.changed = true; fix.list = fix.list.filter(j => j !== gone).map(j => j > gone ? j - 1 : j); if (!fix.list.length) return $('fixbox').close(); fix.i = Math.min(fix.i, fix.list.length - 1); drawFix(true);
 };
-$('fixadd').onclick = () => { const n = now(), ns = fix.rec.raw.notes, taken = ns.filter(m => m.bar === n.bar && Math.abs(m.t - n.t) < 1e-6).map(m => m.midi); let midi = n.midi + 1; while (taken.includes(midi) && midi < 108) midi++; ns.push({ ...n, midi, unsure: true, finger: undefined, marked: undefined }); fix.changed = true; fix.list.splice(++fix.i, 0, ns.length - 1); drawFix(true); };
+$('fixadd').onclick = () => { const n = now(), ns = fix.rec.raw.notes, taken = ns.filter(m => m.bar === n.bar && Math.abs(m.t - n.t) < 1e-6).map(m => m.midi); let midi = n.midi + 1; while (taken.includes(midi)) midi++; if (midi > 108) { midi = n.midi - 1; while (taken.includes(midi)) midi--; } if (midi < 21) return; ns.push({ ...n, midi, unsure: true, finger: undefined, marked: undefined }); fix.changed = true; fix.list.splice(++fix.i, 0, ns.length - 1); drawFix(true); };
 $('fixclose').onclick = () => $('fixbox').close();
 $('fixbox').onclose = () => { const f = fix; fix = null; pages.clear(); if (f?.changed) { keep(Library.make(f.rec, App.hand())); } };
 

@@ -125,18 +125,26 @@ function clicks(part) {
 
 const inStage = (n, stage) => stage === 'both' || n.hand === stage;
 function steps(part, stage) {
-  const ns = part.notes.filter(n => inStage(n, stage));
-  const last = {};
-  return [...new Set(ns.map(n => n.t))].map(t => {
-    const notes = ns.filter(n => n.t === t), moves = [];
+  const ns = stage === 'both' ? part.notes : part.notes.filter(n => n.hand === stage);
+  const out = [], last = {}, active = [];
+  for (let i = 0; i < ns.length; ) {
+    const t = ns[i].t, notes = [];
+    while (i < ns.length && ns[i].t === t) notes.push(ns[i++]);
+    let w = 0;
+    for (let j = 0; j < active.length; j++) if (active[j].t + active[j].d > t + 1e-6) active[w++] = active[j];
+    active.length = w;
+    const held = active.slice(), moves = [];
     let cross = false;
     for (const hand of HANDS) {
-      const mine = notes.filter(n => n.hand === hand); if (!mine.length) continue;
+      if (stage !== 'both' && stage !== hand) continue;
+      const mine = stage === 'both' ? notes.filter(n => n.hand === hand) : notes; if (!mine.length) continue;
       const m = last[hand] ? moveBetween(last[hand], mine) : null; last[hand] = mine;
       if (m) { moves.push(m.text); cross ||= m.cross; }
     }
-    return { t, notes, held: ns.filter(n => n.t < t && n.t + n.d > t + 1e-6), move: moves.length === 2 && moves.every(m => m.startsWith('Open')) ? 'Open both hands a little wider.' : moves.join(' '), cross };
-  });
+    out.push({ t, notes, held, move: moves.length === 2 && moves.every(m => m.startsWith('Open')) ? 'Open both hands a little wider.' : moves.join(' '), cross });
+    for (const n of notes) if (n.d > 1e-6) active.push(n);
+  }
+  return out;
 }
 // The step sounding at a moment: the last one that has started, or -1 before the first.
 const stepAt = (steps, t) => steps.findLastIndex(s => s.t <= t + 1e-6);
@@ -167,7 +175,7 @@ function moveBetween(prev, notes) {
     if (t === 'under' && near) return { cross: true, text: `Tuck your ${hand} thumb under.` };
     if (t === 'cross' && near) return { cross: true, text: `Cross ${hand} finger ${b.finger} over your thumb.` };
     const keys = Math.round(keyPos(b.midi) - keyPos(a.midi)), gap = Math.abs(keys), f = Math.abs(b.finger - a.finger);
-    if (gap && t || gap - f > 3) return { text: `Move your ${hand} hand ${far === 1 ? 'one key' : far + ' keys'} to the ${go > 0 ? 'right' : 'left'}.` };
+    if (gap && t && far || gap - f > 3) return { text: `Move your ${hand} hand ${far === 1 ? 'one key' : far + ' keys'} to the ${go > 0 ? 'right' : 'left'}.` };
     if (!f && gap) return { text: `Slide your ${hand} hand ${gap === 1 ? 'one key' : gap + ' keys'} to the ${keys > 0 ? 'right' : 'left'}.` };
     if (gap > f) return { text: `Open your ${hand} hand a little wider.` };
     return null;
@@ -276,8 +284,8 @@ function loadProgress(text) {
 }
 // Where the learner stopped in a song, or its beginning if that place no longer exists.
 function placeIn(p, song) {
-  const a = obj(p.at[song.id]), n = song.parts.length; if (!(Number.isInteger(a.part) && a.part >= 0 && a.part <= n && STAGES.includes(a.stage) && MODES.includes(a.mode))) return song.demo ? { part: n, stage: 'both', mode: 'step' } : { part: 0, stage: stagesIn(song.parts[0])[0], mode: 'step' };
-  const at = { part: a.part, stage: a.stage, mode: a.mode }, [b0, b1] = Array.isArray(a.bars) ? a.bars : []; return Number.isInteger(b0) && Number.isInteger(b1) && b0 >= 1 && b1 >= b0 && b1 <= song.count ? { ...at, bars: [b0, b1] } : at;
+  const a = obj(p.at[song.id]), n = song.parts.length; if (!(Number.isInteger(a.part) && a.part >= 0 && a.part <= n && STAGES.includes(a.stage) && MODES.includes(a.mode))) return song.demo ? { part: n > 1 ? n : 0, stage: 'both', mode: 'step' } : { part: 0, stage: stagesIn(song.parts[0])[0], mode: 'step' };
+  const at = { part: n > 1 ? a.part : 0, stage: a.stage, mode: a.mode }, [b0, b1] = Array.isArray(a.bars) ? a.bars : []; return Number.isInteger(b0) && Number.isInteger(b1) && b0 >= 1 && b1 >= b0 && b1 <= song.count ? { ...at, bars: [b0, b1] } : at;
 }
 const speedOf = (p, song) => p.speeds[song.id] ?? (song.demo ? 1 : p.speed);
 function resumeText(p, song) {

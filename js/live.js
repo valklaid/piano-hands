@@ -8,13 +8,14 @@ async function look() {
   if (document.hidden) return;
   try { const r = await fetch('version.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) { const n = await r.json(); next = n.version !== mine.version && !tried(n.version) ? n : null; } } catch {} // offline: look again later
 }
+const busy = () => App.busy() || !document.hidden && Date.now() - touched < 15000;
 async function step() {
-  if (!next || App.busy() || !document.hidden && Date.now() - touched < 15000) return;
+  if (!next || busy()) return;
   const n = next; next = null;
   try { // the host lets browsers keep files for 10 minutes, so ask for fresh ones
     const got = await Promise.all(['./', ...Object.keys(n.files).filter(f => n.files[f] !== mine.files[f])].map(f => fetch(f, { cache: 'reload' }))); if (!got.every(r => r.ok)) return;
     await Promise.all(got.map(r => r.arrayBuffer()));
-    if (App.busy()) { next = n; return; }
+    if (busy()) { next = n; return; }
     sessionStorage.setItem('piano-hands-update', n.version); location.reload(); // remembered, so a slow host can't make the page reload for ever
   } catch {}
 }

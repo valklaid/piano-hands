@@ -52,33 +52,70 @@ function move(a, fa, b, fb, pause) {
 function assign(list, type) {
   const dropped = [];
   for (const hand of L.HANDS) {
-    const side = hand === 'right' ? 1 : -1, mine = list.filter(e => e.n.hand === hand).sort((a, b) => a.t - b.t), times = [...new Set(mine.map(e => e.t))];
+    const side = hand === 'right' ? 1 : -1, mine = list.filter(e => e.n.hand === hand).sort((a, b) => a.t - b.t);
     const key = e => ({ e, midi: e.n.midi, x: side * L.keyPos(e.n.midi), fixed: e.n.finger });
-    let slices = times.map(t => ({ t, keys: mine.filter(e => e.t === t).map(key).sort((a, b) => a.x - b.x) }));
-    for (const s of slices) if (s.keys.length > 5) { const outer = [...s.keys.slice(0, 1), ...s.keys.slice(-4)]; dropped.push(...s.keys.filter(k => !outer.includes(k)).map(k => k.e.n)); s.keys = outer; }
+    const slices = [];
+    for (const e of mine) { const k = key(e), last = slices.at(-1); if (last && last.t === e.t) last.keys.push(k); else slices.push({ t: e.t, keys: [k] }); }
+    for (const s of slices) {
+      s.keys.sort((a, b) => a.x - b.x);
+      if (s.keys.length > 5) { const outer = [...s.keys.slice(0, 1), ...s.keys.slice(-4)]; dropped.push(...s.keys.filter(k => !outer.includes(k)).map(k => k.e.n)); s.keys = outer; }
+    }
+    const reaches = new Map(), wide = new Map();
+    const reachOf = (midi, f) => { const k = midi * 8 + f; let v = reaches.get(k); if (!v) reaches.set(k, v = HandPath.reach({ hand, midi, finger: f }, type)); return v; };
+    const isWide = (m1, f1, m2, f2) => { const k = ((m1 * 8 + f1) * 128 + m2) * 8 + f2; let v = wide.get(k); if (v === undefined) wide.set(k, v = HandTypes.fit([{ hand, midi: m1, finger: f1 }, { hand, midi: m2, finger: f2 }], type) === 'wide'); return v; };
     // Phrases end at a pause. A phrase that comes back gets the fingers it had the first time.
     const phrases = []; slices.forEach((s, i) => { const p = slices[i - 1]; s.pause = !!p && (s.t - p.t >= 2 || Math.max(...p.keys.map(k => k.e.t + k.e.n.d)) <= s.t - 0.9); if (!p || s.pause && phrases.at(-1).length > 3 || s.t % 4 === 0 && phrases.at(-1).length > 7) phrases.push([]); phrases.at(-1).push(s); });
     const seen = new Map(); let beam = [{ cost: 0, keys: null, f: null, held: [], back: null, zone: null }];
     for (const ph of phrases) {
       const name = ph.map(s => `${s.t - ph[0].t}:${s.keys.map(k => k.midi).join('+')}`).join(' '), old = seen.get(name); let k = 0;
       for (const s of ph) {
-        const again = old?.[k++], next = [], fits = f => s.keys.every((q, i) => !q.fixed || q.fixed === f[i]), printed = combos[s.keys.length].some(fits); // printed fingers no hand can use are left out
+        const again = old?.[k++], againKey = again && again.join(), next = [], allCombos = combos[s.keys.length];
+        const fits = f => s.keys.every((q, i) => !q.fixed || q.fixed === f[i]), printed = allCombos.some(fits); // printed fingers no hand can use are left out
+        const opts = [];
+        for (const f of allCombos) {
+          if (printed && !fits(f)) continue;
+          const fKey = f.join(), held = []; let lo = -Infinity, hi = Infinity;
+          for (let i = 0; i < s.keys.length; i++) {
+            const q = s.keys[i], r = reachOf(q.midi, f[i]);
+            if (r[0] > lo) lo = r[0]; if (r[1] < hi) hi = r[1];
+            held.push({ ...q, f: f[i], lo: r[0], hi: r[1], end: q.e.t + q.e.n.d });
+          }
+          opts.push({ f, fKey, lo, hi, held, base: shape(s.keys, f, hand, type) + (again ? (againKey === fKey ? -1.5 : 1.5) : 0) });
+        }
+        const pauseK = s.pause ? 0.5 : 1;
         for (const st of beam) {
-          const held = st.held.filter(h => h.e.t + h.e.n.d > s.t + 1e-6);
-          for (const f of combos[s.keys.length]) {
-            if (printed && !fits(f)) continue;
-            // Keys still held keep their finger. If the hand can't do both, the held key is let go early (the pedal carries it).
-            let let_go = [], c = st.cost;
-            for (const h of held) if (s.keys.some((q, i) => f[i] === h.f || (q.x - h.x) * (f[i] - h.f) < 0 || HandTypes.fit([{ hand, midi: q.midi, finger: f[i] }, { hand, midi: h.midi, finger: h.f }], type) === 'wide')) { let_go.push(h); c += 5; }
-            const on = held.filter(h => !let_go.includes(h));
-            c += shape(s.keys, f, hand, type) + (st.keys ? move(st.keys, st.f, s.keys, f, s.pause) : f[0] === 1 && s.keys.length === 1 ? 0 : 0.1);
-            const all = [...on.map(h => ({ hand, midi: h.midi, finger: h.f })), ...s.keys.map((q, i) => ({ hand, midi: q.midi, finger: f[i] }))], go = travel(st.zone, all, type, s.pause); c += go.cost;
-            if (again) c += again.join() === f.join() ? -1.5 : 1.5;
-            next.push({ cost: c, zone: go.zone, keys: s.keys, f, let_go, t: s.t, held: [...on, ...s.keys.map((q, i) => ({ ...q, f: f[i] }))], back: st });
+          const held = st.held.length ? st.held.filter(h => h.end > s.t + 1e-6) : st.held, was = st.zone;
+          for (const opt of opts) {
+            const { f } = opt; let c = st.cost + opt.base + (st.keys ? move(st.keys, st.f, s.keys, f, s.pause) : f[0] === 1 && s.keys.length === 1 ? 0 : 0.1);
+            let let_go = null, on = held, lo = opt.lo, hi = opt.hi;
+            if (held.length) {
+              for (const h of held) {
+                let drop = false;
+                for (let i = 0; i < s.keys.length; i++) { const q = s.keys[i]; if (f[i] === h.f || (q.x - h.x) * (f[i] - h.f) < 0 || isWide(q.midi, f[i], h.midi, h.f)) { drop = true; break; } }
+                if (drop) { (let_go ||= []).push(h); c += 5; }
+                else { if (h.lo > lo) lo = h.lo; if (h.hi < hi) hi = h.hi; }
+              }
+              if (let_go) on = held.filter(h => !let_go.includes(h));
+            }
+            const nowLo = lo > hi ? (lo + hi) / 2 : lo, nowHi = lo > hi ? nowLo : hi;
+            let z0 = nowLo, z1 = nowHi;
+            if (was) {
+              const ilo = Math.max(was[0], nowLo), ihi = Math.min(was[1], nowHi);
+              if (ilo <= ihi) { z0 = ilo; z1 = ihi; }
+              else {
+                const right = nowLo > was[1], d = right ? nowLo - was[1] : was[0] - nowHi;
+                c += (MOVE + FAR * d) * pauseK;
+                if (right) { z0 = nowLo; z1 = Math.min(nowHi, nowLo + SLACK); } else { z0 = Math.max(nowLo, nowHi - SLACK); z1 = nowHi; }
+              }
+            }
+            next.push({ cost: c, z0, z1, opt, on, let_go, st });
           }
         }
         next.sort((a, b) => a.cost - b.cost); beam = []; const had = new Map(); // keep the best few, but not many copies of one shape
-        for (const n of next) { const id = n.f.join() + '/' + n.held.map(h => h.f).join() + '/' + n.zone.map(Math.round), c = had.get(id) || 0; if (c < 4) { had.set(id, c + 1); beam.push(n); if (beam.length === WIDTH) break; } }
+        for (const n of next) {
+          const onF = n.on.length ? n.on.map(h => h.f).join() + ',' : '', id = `${n.opt.fKey}/${onF}${n.opt.fKey}/${Math.round(n.z0)},${Math.round(n.z1)}`, c = had.get(id) || 0;
+          if (c < 4) { had.set(id, c + 1); beam.push({ cost: n.cost, zone: [n.z0, n.z1], keys: s.keys, f: n.opt.f, let_go: n.let_go || [], t: s.t, held: n.on.length ? [...n.on, ...n.opt.held] : n.opt.held, back: n.st }); if (beam.length === WIDTH) break; }
+        }
       }
       const f = []; let b = beam[0]; for (let j = 0; j < ph.length; j++) { f.unshift(b.f); b = b.back; } if (!old) seen.set(name, f);
     }

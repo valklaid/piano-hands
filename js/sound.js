@@ -30,9 +30,10 @@ function start() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 
+let decoder = null; // one for every recording
 async function fetchOne(name) {
   const r = await fetch(`sound/${name}.mp3`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  const bytes = await r.arrayBuffer(), b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(bytes);
+  const bytes = await r.arrayBuffer(), b = await (decoder ||= new OfflineAudioContext(2, 1, 44100)).decodeAudioData(bytes);
   const n = b.length, tail = Math.min(n, Math.floor(b.sampleRate * 0.8)); // ease out the shortened end
   if (/^(full|soft)/.test(name)) for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < tail; i++) d[n - 1 - i] *= i / tail; }
   buffers.set(name, { b, from: onset(b.getChannelData(0), b.sampleRate) });

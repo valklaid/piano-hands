@@ -42,9 +42,10 @@ async function start({ expected, onnote, onlevel, onstate, headphones = false })
     const from = ctx.createMediaStreamSource(stream); let node; me.from = from; await ctx.resume();
     try { await ctx.audioWorklet.addModule('js/listen-worker.js'); node = new AudioWorkletNode(ctx, 'piano-ear', { numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' }); node.port.onmessage = e => sound(e.data); }
     catch { node = ctx.createScriptProcessor(1024, 1, 1); node.onaudioprocess = e => sound(e.inputBuffer.getChannelData(0).slice()); } // older browsers
-    if (mine !== turn) return; me.node = node; from.connect(node); node.connect(ctx.destination); // its output is silent; without a destination it wouldn't run
-  } catch { if (mine === turn) { end(me); say('failed'); } return; }
-  ctx.onstatechange = () => { if (live === me && ctx.state !== 'running') { end(me); say('paused'); } }; // a call or Siri on an iPad
+    if (live !== me) return; me.node = node; from.connect(node); node.connect(ctx.destination); // its output is silent; without a destination it wouldn't run
+  } catch { if (live === me) { end(me); say('failed'); } return; }
+  const awake = () => { if (live === me && ctx.state && ctx.state !== 'running') { end(me); say('paused'); } }; // a call or Siri on an iPad
+  ctx.onstatechange = awake; awake(); if (live !== me) return;
   globalThis.Sound?.hush(!headphones); b.onchange = tell; tell();
 }
 function end(me) { if (live === me) live = null; for (const t of me.tracks) { t.onended = null; t.stop(); } me.from?.disconnect(); me.node?.disconnect(); if (me.node?.port) me.node.port.onmessage = null; me.ctx.close().catch(() => {}); globalThis.Sound?.hush(false); }

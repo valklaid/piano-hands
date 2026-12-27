@@ -89,9 +89,10 @@ const chords = song => song.whole.bars.map((_, i) => of(song).parts.filter(s => 
 /* ---------- sound ---------- */
 const buffers = new Map(); let loading = null;
 const sampleFor = (voice, midi) => { const from = (voice === 'bass' ? PLUCKS : Object.keys(STRINGS).map(Number)).reduce((a, b) => Math.abs(b - midi) < Math.abs(a - midi) ? b : a); return { from, name: `${voice}-${from}`, rate: 2 ** ((midi - from) / 12) }; };
+let decoder = null;
 async function fetchOne(name) {
   const r = await fetch(`music/${name}.mp3`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
-  const b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await r.arrayBuffer()); buffers.set(name, { b, from: Sound.onset(b.getChannelData(0), b.sampleRate) });
+  const b = await (decoder ||= new OfflineAudioContext(2, 1, 44100)).decodeAudioData(await r.arrayBuffer()); buffers.set(name, { b, from: Sound.onset(b.getChannelData(0), b.sampleRate) });
 }
 // Call it when backing music is switched on. Resolves to the number of recordings that failed; calling again tries those again.
 const load = () => loading ||= Promise.allSettled([...Object.keys(STRINGS).map(m => `strings-${m}`), ...PLUCKS.map(m => `bass-${m}`)].filter(n => !buffers.has(n)).map(fetchOne)).then(l => { loading = null; return l.filter(x => x.status === 'rejected').length; });

@@ -55,7 +55,7 @@ function show(box, id, info, go) {
   if (shown?.id === id && shown.box === box && box.querySelector('.lesson')) return info.dock?.(); // something else on the page changed: the lesson stays as it is
   shown = { id, box }; quiet(); paint(box.contains(document.activeElement));
 }
-const stop = () => { quiet(); view = null; };
+const stop = () => { quiet(); view = halt = null; };
 const ask = (s, k) => s.tap ? s.tap[k].say : s.fingers ? `Tap finger ${s.fingers.ask[k]} of your ${s.fingers.hand} hand` : s.pick.ask;
 // The last screen shows the start of the song or exercise that comes next.
 function ending(l, song, info) {
@@ -162,7 +162,7 @@ function beatStep(paper, body, tell, finish, { bar, on, bpm }, sounds) {
     for (let i = -bar; i < total; i++) { const k = (i + bar) % bar, t = lead + (i + bar) * ms; if (a !== null) Sound.click(!k, a + t / 1000); later(() => { dots.forEach((d, j) => d.classList.toggle('on', j === k)); if (i === -bar) count.textContent = 'Listen…'; if (i === 0) count.textContent = on.join() === dots.map((_, j) => j + 1).join() ? 'Now tap every beat.' : `Now tap on ${on.map(x => Number.isInteger(x) ? x : `the “and” after ${Math.floor(x)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`; }, t); }
     later(() => { running = false; dots.forEach(d => d.classList.remove('on')); const r = C.timing(taps, want); count.textContent = 'Finished.'; tell(r.good, r.text); if (r.good) finish(); start.textContent = 'Start again'; }, lead + (bar + total) * ms);
   } });
-  halt = () => { if (!running) return; running = false; dots.forEach(d => d.classList.remove('on')); count.textContent = 'Press Start, then tap the big button.'; };
+  halt = () => { if (!running && count.textContent !== 'Get ready…') return; running = false; dots.forEach(d => d.classList.remove('on')); count.textContent = 'Press Start, then tap the big button.'; };
   body.append(start, pad);
 }
 

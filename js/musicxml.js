@@ -9,7 +9,7 @@ const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const text = s => s.replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => { if (e[0] !== '#') return ENT[e] ?? m; const c = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1); return c <= 0x10ffff ? String.fromCodePoint(c) : m; });
 function xml(src) {
   const root = { name: '', at: {}, kids: [], text: '' }, stack = [root];
-  src = src.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?[^>]*>/i, '');
+  src = src.replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>/g, (m, s) => s === undefined ? '' : s.replace(/&/g, '&amp;').replace(/</g, '&lt;')).replace(/<!DOCTYPE[^>[]*(\[[\s\S]*?\])?[^>]*>/i, '');
   for (const m of src.matchAll(/<(\/?)([\w:.-]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g)) {
     const top = stack[stack.length - 1];
     if (m[5]) { top.text += text(m[5]); continue; }
@@ -17,7 +17,7 @@ function xml(src) {
     const e = { name: m[2], at: {}, kids: [], text: '' }; for (const a of m[3].matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) e.at[a[1]] = text(a[2] ?? a[3]);
     top.kids.push(e); if (!m[4]) stack.push(e);
   }
-  return root;
+  root.cut = stack.length > 1; return root; // cut: the end of the file is missing
 }
 const one = (e, name) => e?.kids.find(k => k.name === name), all = (e, name) => e ? e.kids.filter(k => k.name === name) : [];
 const val = (e, ...names) => { for (const n of names) e = one(e, n); return e?.text.trim() || ''; };
@@ -40,6 +40,7 @@ function pick(score, warnings) {
 function parse(src) {
   const doc = xml(String(src)), score = one(doc, 'score-partwise'), warnings = [];
   if (!score) throw new Error(one(doc, 'score-timewise') ? 'This is a less common kind of MusicXML (timewise). Export it again as "partwise" MusicXML.' : say.not);
+  if (doc.cut) throw new Error('This file is damaged or was not saved fully: its end is missing. Export it again, then add it once more.');
   const title = val(score, 'work', 'work-title') || val(score, 'movement-title') || all(score, 'credit').map(c => val(c, 'credit-words')).find(Boolean) || 'Untitled song';
   const by = all(one(score, 'identification'), 'creator').sort((a, b) => (b.at.type === 'composer') - (a.at.type === 'composer'))[0]?.text.trim() || '';
   const staves = pick(score, warnings), notes = [], pedalMarks = [], tempos = [], keys = new Set(); let first = 4, pickup = false, full = false; let graces = 0, repeats = 0, skipped = new Set(), bars = [], pulse = [];

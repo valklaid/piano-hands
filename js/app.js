@@ -5,11 +5,15 @@ let tall = 0; const roomy = () => { tall = 0; $('say').style.minHeight = ''; };
 const songs = [...SONGS, ...Course.SONGS].map(s => L.compile(s));
 const still = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:640px),(max-height:480px)'); // the same sizes as phone.css
 const sideways = matchMedia('(max-height:480px) and (min-width:560px)'); // as in phone.css: buttons at the two sides, and Listen, Practice and Sound behind the three dots
-const store = { get() { try { return localStorage.getItem(KEY); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
+const store = { get() { try { return localStorage.getItem(KEY); } catch { store.lost = true; return null; } }, set(v) { try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
 const saved = L.loadProgress(store.get()); globalThis.SightToday?.(saved);
 const save = () => store.set(JSON.stringify(saved));
-// The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other.
-addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; Object.assign(saved, L.loadProgress(e.newValue)); if (!song && !course && place !== 'welcome' && document.hidden) drawPlace(); });
+// The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other. With a song open only the progress is taken, so nothing on the screen changes under the learner's hands.
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const got = L.loadProgress(e.newValue);
+  for (const k of song || course ? ['songs', 'at', 'last', 'stars', 'likes', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
+  globalThis.SightToday?.(saved); if (song || course) return;
+  dress(); handBtn(); stage3d?.setHand(saved.hand); Sound.mute(saved.mute); if (place !== 'welcome' && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) drawPlace();
+});
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const TICK = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg>';
 const PLAY = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>', PAUSE = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>';
@@ -42,7 +46,7 @@ const hearNotes = () => { Sound.start(); Sound.load(Welcome.HEAR); }; // all tog
 let noted = 0; // the last note played in the welcome
 const visit = id => { if (location.hash.slice(1) === id) show(id); else location.hash = id; };
 function show(id) {
-  if (song) settle(); for (const d of ['handbox', 'helpbox']) if ($(d).open) $(d).close();
+  if (song) settle(); for (const d of ['handbox', 'helpbox']) if ($(d).open) $(d).close(); $('whybox')?.close();
   LessonView.stop(); Welcome.stop(); Sound.stop(); playing = false; finished = false; before = null; panel(null); course = /^learn-/.test(id) ? id.slice(6) : '';
   song = songs.find(s => s.id === id) || null; if (!song) deaf(); waiting = false; range = null; demoPedal = true; outcome = '';
   if (!song) { place = course ? 'learn' : Welcome.isNew(saved) ? 'welcome' : { songs: 'songs', learn: 'learn', options: 'settings' }[id] || 'home'; home = place === 'learn' ? '#learn' : '#songs'; }
@@ -78,7 +82,7 @@ function loadPiano() {
     loaded = 1; missing = failed; if (waiting) { waiting = false; toggle(true); } else draw();
   });
 }
-function open(to, keep) { settle(); roomy();
+function open(to, keep) { settle(); verdicts.clear(); tell('', ''); outcome = ''; roomy();
   ended = false; if (!keep) range = null; const can = L.stagesIn(range?.part || song.parts[to.part] || song.whole); Sound.stop(); waiting = false; at = can.includes(to.stage) ? to : { ...to, stage: can.at(-1) }; list = L.steps(part(), at.stage); i = -1; pos = -L.countIn(part()); sent = -1e9; passes = 0; playing = false; finished = false; judged = ''; before = null; cue = 0;
   globalThis.SightToday?.(saved, song.id);
   saved.at[song.id] = range ? { ...at, bars: [range.from, range.to] } : at; saved.last = song.id; save(); strip(); draw(); frameKeys();
@@ -143,7 +147,7 @@ async function download(filename, data) {
 const sheet = createSheet($('sheet')), VIEWS = [['with', 'Hands and sheet'], ['only', 'Sheet only']];
 // On its own the sheet shows the whole song, so a beat on the paper is this much later than a beat of the part.
 const offset = () => saved.sheet === 'only' ? song.whole.bars[part().from - 1] || 0 : 0;
-sheet.onpick = t => { const b = t - offset(); if (b >= part().beats - 1e-6 || b < -1e-6) { open({ part: song.parts.length, stage: at.stage, mode: at.mode }); jump(t); } else jump(b); }; new ResizeObserver(() => { if (song) sheet.size().catch(() => {}); }).observe($('sheet'));
+sheet.onpick = t => { const b = t - offset(); if (b >= part().beats - 1e-6 || b < -1e-6) { open({ part: song.parts.length > 1 ? song.parts.length : 0, stage: at.stage, mode: at.mode }); jump(t); } else jump(b); }; new ResizeObserver(() => { if (song) sheet.size().catch(() => {}); }).observe($('sheet'));
 function score() {
   const v = song ? saved.sheet : ''; document.body.dataset.sheet = v; $('sheetbox').hidden = !v; $('sheetbox').setAttribute('role', v === 'only' ? 'main' : 'region'); $('sheetbtn').textContent = v === 'only' ? 'Show hands' : 'Full screen';
   (v === 'only' ? $('sheetbox') : $('stage')).append($('count')); (v === 'only' ? $('sheetbox') : $('say')).append($('heard'), $('sheetbtn')); if (!phone.matches) $('sheetbtn').after($('listen')); else if ($('listen').parentNode !== $('tools')) $('tools').prepend($('listen')); if (!v) return sheet.clear(); signs();
@@ -299,7 +303,7 @@ function result(j) {
 // A round of playing along has ended. The microphone answers late, so its last notes still count for this round.
 let outcome = '', used = false; // why the last run earned no star; whether the app was listening when the song was finished
 function settle() { const j = before; if (!j) return; before = null; j.at(1e6); result(j); }
-function over(p) { const j = judge; judged = ''; judge = null; cue = 0; if (!j) return; ended = at.mode === 'step'; before = j; j.end = performance.now() / 1000 + 0.45; if (at.mode === 'loop') j.onchange = null; setTimeout(() => { if (before === j && ears) settle(); }, ears === 'microphone' ? 1300 : 460); } // the new round shows its own signs
+function over(p) { const j = judge; judged = ''; judge = null; cue = 0; if (!j) return; ended = at.mode === 'step'; before = j; const last = list.at(-1), end = performance.now() / 1000; j.end = Math.min(end + 0.45, Math.max(end, last ? j.t0 + secs(last.t) + 0.45 : 0)); if (at.mode === 'loop') j.onchange = null; setTimeout(() => { if (before === j && ears) settle(); }, ears === 'microphone' ? 1360 : 460); } // the new round shows its own signs
 const painted = () => { if (song) sheet.mark([...verdicts].map(([id, state]) => ({ id, state }))); }; // signs on the sheet music
 const beatOf = (j, t) => toBeat(t - j.t0);
 const judgeAt = t => before && t < before.end ? before : judge;
@@ -324,7 +328,7 @@ $('mic').onclick = () => {
 };
 $('cable').onclick = () => {
   if (ears === 'cable') { deaf(); return said(Midi.WORDS.closed); } deaf();
-  Midi.connect({ onnote: (midi, v, t) => heard(midi, t), onrelease: midi => judge?.release(midi), onstate: ({ state, name, words }) => { said(state === 'ready' && name ? `${name}: ${words}` : words); if (state === 'ready' && ears !== 'cable') { listening('cable'); panel(null); } else if (state !== 'ready' && ears === 'cable') listening(''); } });
+  Midi.connect({ onnote: (midi, v, t) => heard(midi, t), onrelease: midi => { before?.release(midi); judge?.release(midi); }, onstate: ({ state, name, words }) => { said(state === 'ready' && name ? `${name}: ${words}` : words); if (state === 'ready' && ears !== 'cable') { listening('cable'); panel(null); } else if (state !== 'ready' && ears === 'cable') listening(''); } });
 };
 $('waitfor').onclick = () => { saved.wait = !saved.wait; ended = false; save(); earSwitches(); if (song) { if (playing) toggle(false); draw(); } };
 $('phones').onclick = () => { saved.phones = !saved.phones; save(); earSwitches(); if (song) draw(); };
@@ -394,18 +398,53 @@ function toggle(v = !playing) {
 
 /* ---------- what the hands show ---------- */
 // Show the keys this part uses. When they are spread too far to see well, follow the music bar by bar instead.
+const keyFrames = new WeakMap(); // worked out once for each part and hand
 function frameKeys(t = -1) {
   if (!stage3d) return;
-  const p = song ? part() : current().parts[0], mid = L.keyPos(60), mine = p.notes.filter(n => L.inStage(n, at.stage)), used = mine.length ? mine : current().whole.notes;
-  const span = notes => { const a = notes.flatMap(n => [L.keyPos(n.midi), L.anchor([n]) - 2, L.anchor([n]) + 2]); return [Math.floor(Math.min(...a)), Math.ceil(Math.max(...a))]; };
-  let [lo, hi] = span(used);
-  if (hi - lo > 17) {
-    const b0 = p.bars.findLast(b => b <= Math.max(0, t) + 1e-6), b1 = p.bars.find(b => b > Math.max(0, t) + 1e-6) ?? p.beats;
-    const near = used.filter(n => n.t + n.d > b0 + 1e-6 && n.t < b1); if (near.length) [lo, hi] = span(near);
-    if (hi - lo < 13) { const c = (lo + hi) / 2; lo = Math.floor(c - 6.5); hi = Math.ceil(c + 6.5); }
-  } else { if (at.stage === 'left') hi = Math.max(hi, mid); if (at.stage === 'right') lo = Math.min(lo, mid - 1); }
-  stage3d.want.range = [lo, hi]; stage3d.want.deep = used.some(n => L.isBlack(n.midi)); // black keys reach further back
-  stage3d.want.stage = at.stage;
+  const p = song ? part() : current().parts[0], stage = at.stage;
+  let byStage = keyFrames.get(p); if (!byStage) keyFrames.set(p, byStage = {});
+  let c = byStage[stage];
+  if (!c) {
+    const mid = L.keyPos(60), mine = stage === 'both' ? p.notes : p.notes.filter(n => n.hand === stage), used = mine.length ? mine : current().whole.notes;
+    let lo = Infinity, hi = -Infinity, deep = false;
+    for (const n of used) {
+      const k = L.keyPos(n.midi), a = k - (n.finger - 3) * (n.hand === 'right' ? 1 : -1);
+      if (k < lo) lo = k; if (a - 2 < lo) lo = a - 2;
+      if (k > hi) hi = k; if (a + 2 > hi) hi = a + 2;
+      if (!deep && L.isBlack(n.midi)) deep = true;
+    }
+    lo = Math.floor(lo); hi = Math.ceil(hi);
+    const wide = hi - lo > 17;
+    if (!wide) { if (stage === 'left') hi = Math.max(hi, mid); if (stage === 'right') lo = Math.min(lo, mid - 1); }
+    let byBar = null;
+    if (wide) {
+      const bars = p.bars, nBars = bars.length, blo = new Float64Array(nBars).fill(Infinity), bhi = new Float64Array(nBars).fill(-Infinity);
+      let b = 0;
+      for (const n of used) {
+        while (b + 1 < nBars && bars[b + 1] <= n.t + 1e-6) b++;
+        const k = L.keyPos(n.midi), a = k - (n.finger - 3) * (n.hand === 'right' ? 1 : -1), nlo = Math.min(k, a - 2), nhi = Math.max(k, a + 2), end = n.t + n.d;
+        for (let j = b; j < nBars && bars[j] < end - 1e-6; j++) {
+          const b1 = j + 1 < nBars ? bars[j + 1] : p.beats;
+          if (n.t < b1) { if (nlo < blo[j]) blo[j] = nlo; if (nhi > bhi[j]) bhi[j] = nhi; }
+        }
+      }
+      byBar = Array.from({ length: nBars }, (_, j) => {
+        let r0 = blo[j] < Infinity ? Math.floor(blo[j]) : lo, r1 = bhi[j] > -Infinity ? Math.ceil(bhi[j]) : hi;
+        if (r1 - r0 < 13) { const midB = (r0 + r1) / 2; r0 = Math.floor(midB - 6.5); r1 = Math.ceil(midB + 6.5); }
+        return [r0, r1];
+      });
+    }
+    c = byStage[stage] = { range: [lo, hi], byBar, deep };
+  }
+  let range = c.range;
+  if (c.byBar) {
+    const beat = Math.max(0, t), bars = p.bars;
+    let l = 0, r = bars.length - 1;
+    while (l < r) { const m = (l + r + 1) >> 1; if (bars[m] <= beat + 1e-6) l = m; else r = m - 1; }
+    range = c.byBar[l];
+  }
+  stage3d.want.range = range; stage3d.want.deep = c.deep; // black keys reach further back
+  stage3d.want.stage = stage;
 }
 // The hand's places through a part, for the chosen hand type.
 function placesOf(p, hand, steps) { const all = p.places ||= {}; return all[hand + saved.hand] ||= HandPath.plan(steps, saved.hand); }
@@ -547,7 +586,7 @@ $('click').onclick = () => { saved.click = !saved.click; again(); };
 const loadBacking = () => saved.backing && Backing.load().then(n => { $('backnote').textContent = n ? 'Some of the backing music didn\'t load. Switch it off and on to try again.' : BACK; }), BACK = $('backnote').textContent;
 $('backing').onclick = () => { saved.backing = !saved.backing; Sound.fadeMusic(); join = saved.backing; again(); loadBacking(); };
 /* ---------- looping any bars ---------- */
-function setBars(a, b) {
+function setBars(a, b) { settle();
   const max = song.count, from = Math.max(1, Math.min(max, a)), to = Math.max(from, Math.min(max, b)), same = song.parts.findIndex(p => p.from === from && p.from + p.bars.length - 1 === to), whole = same < 0 && from === 1 && to === max ? song.parts.length : same, run = playing;
   if (whole >= 0) open({ ...at, part: whole, mode: 'loop' }); else { range = { from, to, part: song.cut(from, to + 1) }; open({ ...at, mode: 'loop' }, true); }
   if (run) toggle(true);
@@ -604,7 +643,7 @@ const sameNotes = (a, b) => a.beats === b.beats && JSON.stringify([a.notes, a.te
 function put(raw) { // add a song, or swap in a newer version of it, without disturbing a part being practised
   const s = L.compile(raw), k = songs.findIndex(o => o.id === s.id), old = songs[k]; if (k < 0) songs.push(s); else songs[k] = s;
   if (song?.id !== s.id) { if (!song && place !== 'welcome') drawPlace(); return; }
-  if (range?.to > s.count) range = null; const whole = at.part >= old.parts.length, cut = !!range, n = whole ? s.parts.length : Math.min(at.part, s.parts.length), now = cut ? s.cut(range.from, range.to + 1) : s.parts[n] || s.whole, was = part(), same = sameNotes(was, now); if (!same) range = null;
+  settle(); const was = part(); if (range?.to > s.count) range = null; const whole = at.part >= old.parts.length, cut = !!range, n = s.parts.length === 1 ? 0 : whole ? s.parts.length : Math.min(at.part, s.parts.length), now = cut ? s.cut(range.from, range.to + 1) : s.parts[n] || s.whole, same = sameNotes(was, now); if (!same) range = null;
   if (same) { if (cut) {} else if (whole) s.whole = was; else s.parts[n] = was; }
   song = s; at = { ...at, part: n }; saved.at[s.id] = range ? { ...at, bars: [range.from, range.to] } : at; save(); $('title').textContent = s.title; loadPiano(); judged = ''; if (same) { score(); draw(); } else { const keep = i; open(at); if (at.mode === 'step') i = Math.min(keep, list.length - 1); draw(); }
 }

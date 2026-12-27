@@ -168,35 +168,105 @@ function createSheet(box) {
   // (above for the right hand, below for the left). They keep clear of notes, stems and other numbers. Returns the highest and lowest point used.
   function fingers(page, heads, z, frame, systems) {
     const all = svg('g', { class: 'nums', transform: `translate(${page.viewBox.baseVal?.x || 0} ${page.viewBox.baseVal?.y || 0})` }), chords = new Map(), reach = [0, 0];
-    const box = r => ({ l: r.left - frame.left, r: r.right - frame.left, t: r.top - frame.top, b: r.bottom - frame.top }), hits = (a, b, m = 1) => a.l < b.r + m && b.l < a.r + m && a.t < b.b + m && b.t < a.b + m;
     for (const h of heads) { if (Math.abs(h.t - h.n.t) > 0.02 || !h.n.finger) continue; const k = struck(h.n); if (!chords.has(k)) chords.set(k, []); chords.get(k).push(h); }
-    const digits = [...page.querySelectorAll('text')].filter(e => /^[1-5]$/.test(e.textContent)).map(e => { const b = box(e.getBoundingClientRect()), m = (b.b - b.t) * 0.2; return { ...b, t: b.t + m, b: b.b - m }; }); // the numbers of single notes; the box of a text has empty space above and below
-    const notes = heads.map(h => ({ l: h.x - h.w / 2, r: h.x + h.w / 2, t: h.y - h.h / 2, b: h.y + h.h / 2 })), marks = [...page.querySelectorAll('.vf-modifiers path')].map(e => box(e.getBoundingClientRect())), taken = [...digits, ...notes, ...marks, ...[...page.querySelectorAll('.vf-stem,.vf-flag,.vf-beam,.vf-stavebarline,:is(.vf-timesignature,.vf-keysignature,.vf-clef) path')].map(e => box(e.getBoundingClientRect()))], ledgers = [...page.querySelectorAll('.vf-ledgers path')].map(e => box(e.getBoundingClientRect())); // marks: sharps, flats and dots. ledgers: the short lines through notes above or below the staff
+    const groups = [...chords.values()].filter(g => g.length > 1).sort((a, b) => a[0].x - b[0].x);
+    if (!groups.length) { page.append(all); return reach; }
+    const CELL = 64, key = (x, y) => (x + 32768) * 65536 + (y + 32768);
+    const put = (grid, b) => {
+      const x0 = Math.floor(b.l / CELL), x1 = Math.floor(b.r / CELL), y0 = Math.floor(b.t / CELL), y1 = Math.floor(b.b / CELL);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = key(x, y); let list = grid.get(k); if (!list) grid.set(k, list = []); list.push(b); }
+    };
+    const hits = (a, b, m = 1) => a.l < b.r + m && b.l < a.r + m && a.t < b.b + m && b.t < a.b + m;
+    const blocked = (grid, a, m = 1) => {
+      const x0 = Math.floor((a.l - m) / CELL), x1 = Math.floor((a.r + m) / CELL), y0 = Math.floor((a.t - m) / CELL), y1 = Math.floor((a.b + m) / CELL);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const list = grid.get(key(x, y)); if (list) for (let i = 0; i < list.length; i++) if (hits(a, list[i], m)) return true; }
+      return false;
+    };
+    const nearBox = (grid, l, r, t, b) => {
+      const out = [], seen = new Set(), x0 = Math.floor(l / CELL), x1 = Math.floor(r / CELL), y0 = Math.floor(t / CELL), y1 = Math.floor(b / CELL);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const list = grid.get(key(x, y)); if (list) for (const q of list) if (!seen.has(q)) { seen.add(q); out.push(q); } }
+      return out;
+    };
+    const box = r => ({ l: r.left - frame.left, r: r.right - frame.left, t: r.top - frame.top, b: r.bottom - frame.top });
+    const taken = new Map(), marks = new Map(), ledgers = new Map();
+    for (const e of page.querySelectorAll('text')) { if (!/^[1-5]$/.test(e.textContent)) continue; const b = box(e.getBoundingClientRect()), m = (b.b - b.t) * 0.2; put(taken, { l: b.l, r: b.r, t: b.t + m, b: b.b - m }); }
+    for (const h of heads) put(taken, { l: h.x - h.w / 2, r: h.x + h.w / 2, t: h.y - h.h / 2, b: h.y + h.h / 2 });
+    for (const e of page.querySelectorAll('.vf-modifiers path')) { const b = box(e.getBoundingClientRect()); put(marks, b); put(taken, b); }
+    for (const e of page.querySelectorAll('.vf-stem,.vf-flag,.vf-beam,.vf-stavebarline,:is(.vf-timesignature,.vf-keysignature,.vf-clef) path')) put(taken, box(e.getBoundingClientRect()));
+    for (const e of page.querySelectorAll('.vf-ledgers path')) put(ledgers, box(e.getBoundingClientRect()));
     const write = (h, x, y, size) => { const e = svg('text', { class: `num bit ${h.n.hand}`, x: x / z, y: (y + size * 0.36) / z, 'font-size': size / z }, String(h.n.finger)); all.append(e); h.bits.push(e); };
-    for (const g of [...chords.values()].sort((a, b) => a[0].x - b[0].x)) {
-      if (g.length < 2) continue; g.sort((a, b) => a.n.midi - b.n.midi); const size = Math.max(9, 12.5 * z), cap = size * 0.72, wide = size * 0.62;
-      const left = Math.min(...g.map(h => h.x - h.w / 2)), signs = marks.filter(m => m.r < left + 3 && m.r > left - 26 * z && m.b > g.at(-1).y - 12 * z && m.t < g[0].y + 12 * z), short = ledgers.filter(m => m.l < left && m.r > left && g.some(h => Math.abs(h.y - (m.t + m.b) / 2) < cap / 2 + 1)), x = Math.min(left, ...signs.map(m => m.l), ...short.map(m => m.l)) - wide / 2 - 1.5, beside = g.map(h => ({ l: x - wide / 2, r: x + wide / 2, t: h.y - cap / 2, b: h.y + cap / 2 }));
-      if (g.every((h, i) => !i || g[i - 1].y - h.y > cap + 0.5) && !beside.some(b => taken.some(q => hits(b, q, 0.5)))) { g.forEach((h, i) => { write(h, x, h.y, size); taken.push(beside[i]); reach[0] = Math.min(reach[0], beside[i].t); reach[1] = Math.max(reach[1], beside[i].b); }); continue; }
+    const OFFSETS = [0, 0.4, 0.8, 1.2, -0.4];
+    for (const g of groups) {
+      g.sort((a, b) => a.n.midi - b.n.midi); const size = Math.max(9, 12.5 * z), cap = size * 0.72, wide = size * 0.62;
+      const left = Math.min(...g.map(h => h.x - h.w / 2)), yLo = Math.min(g[0].y, g.at(-1).y), yHi = Math.max(g[0].y, g.at(-1).y);
+      const signs = nearBox(marks, left - 26 * z, left + 3, yLo - 12 * z, yHi + 12 * z).filter(m => m.r < left + 3 && m.r > left - 26 * z && m.b > g.at(-1).y - 12 * z && m.t < g[0].y + 12 * z);
+      const short = nearBox(ledgers, left, left, yLo - cap / 2 - 1, yHi + cap / 2 + 1).filter(m => m.l < left && m.r > left && g.some(h => Math.abs(h.y - (m.t + m.b) / 2) < cap / 2 + 1));
+      const x = Math.min(left, ...signs.map(m => m.l), ...short.map(m => m.l)) - wide / 2 - 1.5, beside = g.map(h => ({ l: x - wide / 2, r: x + wide / 2, t: h.y - cap / 2, b: h.y + cap / 2 }));
+      if (g.every((h, i) => !i || g[i - 1].y - h.y > cap + 0.5) && !beside.some(b => blocked(taken, b, 0.5))) { g.forEach((h, i) => { write(h, x, h.y, size); put(taken, beside[i]); reach[0] = Math.min(reach[0], beside[i].t); reach[1] = Math.max(reach[1], beside[i].b); }); continue; }
       const up = g[0].n.hand === 'right', big = Math.max(9, 14.5 * z), high = big * 0.72, step = big * 0.84, half = (g.length * step) / 2, mid = (Math.min(...g.map(h => h.x)) + Math.max(...g.map(h => h.x))) / 2, row = (y, dx) => ({ l: mid + dx - half, r: mid + dx + half, t: y - high / 2, b: y + high / 2 });
-      let y = up ? Math.min(...g.map(h => h.y - h.h / 2)) - high * 0.8 : Math.max(...g.map(h => h.y + h.h / 2)) + high * 0.8, dx = 0; for (let k = 0; k < 60 && (dx = [0, 0.4, 0.8, 1.2, -0.4].map(s => s * step).find(dx => !taken.some(q => hits(row(y, dx), q)))) === undefined; k++) y += up ? -2 : 2; dx ??= 0; // a small step aside comes before going further out
-      g.forEach((h, i) => write(h, mid + dx + (i - (g.length - 1) / 2) * step, y, big)); const b = row(y, dx); taken.push(b); const s = systems[g[0].sys]; s.top = Math.min(s.top, b.t - 2); s.bottom = Math.max(s.bottom, b.b + 2); reach[0] = Math.min(reach[0], b.t - 1); reach[1] = Math.max(reach[1], b.b + 1);
+      let y = up ? Math.min(...g.map(h => h.y - h.h / 2)) - high * 0.8 : Math.max(...g.map(h => h.y + h.h / 2)) + high * 0.8, dx = 0;
+      for (let k = 0; k < 60; k++) {
+        let hit = false;
+        for (let j = 0; j < OFFSETS.length; j++) { const tryDx = OFFSETS[j] * step; if (!blocked(taken, row(y, tryDx))) { dx = tryDx; hit = true; break; } }
+        if (hit) break; y += up ? -2 : 2;
+      }
+      g.forEach((h, i) => write(h, mid + dx + (i - (g.length - 1) / 2) * step, y, big)); const b = row(y, dx); put(taken, b); const s = systems[g[0].sys]; s.top = Math.min(s.top, b.t - 2); s.bottom = Math.max(s.bottom, b.b + 2); reach[0] = Math.min(reach[0], b.t - 1); reach[1] = Math.max(reach[1], b.b + 1);
     }
     page.append(all); return reach;
   }
 
   const inStage = (page, h) => page.stage === 'both' || h.n.hand === page.stage;
-  function light(page, on) { const next = new Set(on.flatMap(h => [h.el, ...h.bits])); for (const e of page.lit) if (!next.has(e)) e.classList.remove('now'); for (const e of next) e.classList.add('now'); page.lit = next; }
+  function light(page, on) {
+    const prev = page.litHeads;
+    if (prev && prev.length === on.length && on.every((h, i) => h === prev[i])) return;
+    page.litHeads = on; if (!on.length) page.lastBeat = null;
+    const next = new Set(); for (const h of on) { next.add(h.el); for (const e of h.bits) next.add(e); }
+    for (const e of page.lit) if (!next.has(e)) e.classList.remove('now');
+    for (const e of next) if (!page.lit.has(e)) e.classList.add('now');
+    page.lit = next;
+  }
   // Lights the notes sounding at this beat (all held notes too) and keeps them in view.
   function at(t) {
-    beat = t; if (!now) return; const p = now, b = Math.max(0, t) + EPS; light(p, t < -EPS ? [] : p.heads.filter(h => inStage(p, h) && h.t <= b && h.t + h.d > b));
-    const mine = p.stage === 'both' ? p.spots : p.only?.stage === p.stage ? p.only.spots : (p.only = { stage: p.stage, spots: p.spots.filter(s => p.heads.some(h => h.t === s.t && inStage(p, h))) }).spots;
-    const s = mine[Math.max(0, mine.findLastIndex(q => q.t <= b))]; if (!s) { p.bar.hidden = true; return; } if (p.spot === s && !p.bar.hidden) return; p.spot = s;
-    const y = p.systems[s.sys]; const w = Math.max(30, s.w + 14); Object.assign(p.bar.style, { transform: `translate(${s.x - w / 2}px,${y.top}px)`, width: `${w}px`, height: `${y.bottom - y.top}px` }); p.bar.hidden = false; follow(p, s, y);
+    beat = t; if (!now) return; const p = now;
+    if (p.lastBeat === t && p.lastStage === p.stage && (!p.bar.hidden || !p.spot)) return;
+    p.lastBeat = t; p.lastStage = p.stage;
+    if (!p.byTime) { p.byTime = [...p.heads].sort((a, b) => a.t - b.t); let m = 0; for (const h of p.byTime) if (h.d > m) m = h.d; p.maxDur = m; }
+    const b = Math.max(0, t) + EPS, on = [];
+    if (t >= -EPS && p.byTime.length) {
+      const list = p.byTime, cut = b - p.maxDur;
+      let l = 0, r = list.length;
+      while (l < r) { const m = (l + r) >> 1; if (list[m].t < cut) l = m + 1; else r = m; }
+      for (let i = l; i < list.length && list[i].t <= b; i++) { const h = list[i]; if (inStage(p, h) && h.t + h.d > b) on.push(h); }
+    }
+    light(p, on);
+    let mine = p.spots;
+    if (p.stage !== 'both') {
+      if (p.only?.stage !== p.stage) { const has = new Set(); for (const h of p.heads) if (inStage(p, h)) has.add(h.t); p.only = { stage: p.stage, spots: p.spots.filter(s => has.has(s.t)) }; }
+      mine = p.only.spots;
+    }
+    if (!mine.length) { p.spot = null; p.bar.hidden = true; return; }
+    let l = 0, r = mine.length - 1;
+    while (l < r) { const m = (l + r + 1) >> 1; if (mine[m].t <= b) l = m; else r = m - 1; }
+    const s = mine[mine[l].t <= b ? l : 0];
+    if (p.spot === s && !p.bar.hidden) return; p.spot = s;
+    const y = p.systems[s.sys], w = Math.max(30, s.w + 14);
+    follow(p, s, y);
+    Object.assign(p.bar.style, { transform: `translate(${s.x - w / 2}px,${y.top}px)`, width: `${w}px`, height: `${y.bottom - y.top}px` }); p.bar.hidden = false;
   }
   function follow(p, s, y) {
     const go = { behavior: calm.matches ? 'instant' : 'smooth' }, w = box.clientWidth, h = box.clientHeight;
-    if (p.line) { if (p.paper.offsetHeight + FOOT > h) { const on = [...p.heads].filter(o => o.t === s.t && inStage(p, o)), mid = on.reduce((a, o) => a + o.y, 0) / on.length; if (mid < box.scrollTop + 20 || mid > box.scrollTop + h - 40) box.scrollTop = mid - h / 2; } const x = s.x - box.scrollLeft; if (x < w * 0.12 || x > w * 0.7) box.scrollTo({ left: Math.max(0, s.x - w * 0.25), ...go }); }
-    else { const next = p.systems[s.sys + 1], end = PAD + (next && next.bottom - y.top + PAD < h ? next.bottom : y.bottom); if (y.top < box.scrollTop || end > box.scrollTop + h) box.scrollTo({ top: Math.max(0, y.top - 8), ...go }); }
+    if (p.line) {
+      if (p.paper.offsetHeight + FOOT > h) {
+        const list = p.byTime || p.heads; let l = 0, r = list.length, sum = 0, n = 0;
+        while (l < r) { const m = (l + r) >> 1; if (list[m].t < s.t) l = m + 1; else r = m; }
+        for (let i = l; i < list.length && list[i].t === s.t; i++) if (inStage(p, list[i])) { sum += list[i].y; n++; }
+        if (n) { const mid = sum / n; if (mid < box.scrollTop + 20 || mid > box.scrollTop + h - 40) box.scrollTop = mid - h / 2; }
+      }
+      const x = s.x - box.scrollLeft; if (x < w * 0.12 || x > w * 0.7) box.scrollTo({ left: Math.max(0, s.x - w * 0.25), ...go });
+    } else {
+      const next = p.systems[s.sys + 1], end = PAD + (next && next.bottom - y.top + PAD < h ? next.bottom : y.bottom);
+      if (y.top < box.scrollTop || end > box.scrollTop + h) box.scrollTo({ top: Math.max(0, y.top - 8), ...go });
+    }
   }
 
   // list: [{ note, state }] or [{ id, state }], where state is right, wrong, missed or unsure. What was heard takes the place of a flag.

@@ -5,7 +5,7 @@ const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, LIFT = { '#': 1, '##
 const grid = t => Math.round(t * 960) / 960;
 // "note_8." and friends: 4 is one beat, dots add half again, 12 is an eighth triplet. Grace notes last no time.
 function beats(r) {
-  const m = /_(\d+)(G?)(\.*)$/.exec(r); if (!m || m[2]) return 0; const n = +m[1] || 1;
+  if (/^rest_\d+m$/.test(r)) return 4; const m = /_(\d+)(G?)(\.*)$/.exec(r); if (!m || m[2]) return 0; const n = +m[1] || 1;
   return 4 / n * (2 - 0.5 ** m[3].length);
 }
 // Symbols of one staff, split at bar lines: [{ groups: [{ d, notes, slur }], time, beats }]
@@ -22,6 +22,7 @@ function bars(tokens, page) {
     if (!/^(note|rest)_/.test(t.r)) { join = false; continue; }
     const d = beats(t.r), whole = /^rest_(0|\d+m)/.test(t.r); if (!d) { bar.grace++; join = false; continue; }
     const g = join && bar.groups.length ? bar.groups.at(-1) : (bar.groups.push({ notes: [], ds: [], slur: '' }), bar.groups.at(-1)); join = false; g.ds.push(d); if (whole) g.whole = true;
+    bar.silent = Math.max(bar.silent || 1, +/^rest_(\d+)m/.exec(t.r)?.[1] || 1); // one sign for several silent bars
     if (/^rest/.test(t.r)) continue;
     const named = t.p.length === 2 && STEP[t.p[0]] !== undefined, shift = LIFT[t.l] || 0; if (!named) { bar.lost = true; continue; }
     // A sign that differs from the key is where this reader slips most: it misses double sharps, for one.
@@ -54,6 +55,14 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
   lines = lines.map(l => ({ right: bars(l.right, l.page?.right), left: l.left ? bars(l.left, l.page?.left) : null }));
   // Without joining bar lines, a treble and a bass staff underneath each other are still one pair of hands.
   const joined = []; for (let i = 0; i < lines.length; i++) { const a = lines[i], b = lines[i + 1]; if (!a.left && b && !b.left && /G/.test(a.right.clef) && /F/.test(b.right.clef)) { joined.push({ right: a.right, left: b.right }); i++; } else joined.push(a); }
+  // One sign for several silent bars stands under both hands, but its number may be read on one staff only: spread it out on both, or not at all.
+  const hush = b => b?.groups.every(g => g.whole), spread = (b, n) => [b, ...Array.from({ length: n - 1 }, () => ({ ...b, groups: b.groups.map(g => ({ ...g, notes: [] })), time: 0, grace: 0 }))];
+  for (const l of joined) {
+    const right = [], left = []; for (let i = 0; i < Math.max(l.right.length, l.left?.length || 0); i++) {
+      const r = l.right[i], f = l.left?.[i], n = [r, f].every(b => !b || hush(b)) ? Math.max(r?.silent || 1, f?.silent || 1) : 1; if (r) right.push(...spread(r, n)); if (f) left.push(...spread(f, n));
+    }
+    l.right = right; if (l.left) l.left = left;
+  }
   let flat = joined.flatMap(l => Array.from({ length: Math.max(l.right.length, l.left?.length || 0) }, (_, i) => ({ right: l.right[i], left: l.left?.[i], uneven: !!l.left && l.left.length !== l.right.length })));
   const again = flat.some(b => b.right?.repeat); flat = flat.filter((b, i) => !(b.right?.drop || b.left?.drop) || i === flat.length - 1); // only the last ending is played
   flat.forEach((b, i) => { // the bar length comes from what most bars add up to, starting at each time signature
