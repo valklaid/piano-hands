@@ -3,7 +3,7 @@
 {
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 const TYPES = ['Nursery rhyme', 'Folk and hymns', 'Classical', 'Carol', 'Your music'], typeOf = s => s.type || 'Your music';
-const SHOW = [['all', 'All'], ['new', 'New'], ['going', 'In progress'], ['done', 'Finished'], ['liked', 'Favourites']];
+const SHOW = [['all', 'All'], ['new', 'New'], ['going', 'Started'], ['done', 'Learned'], ['liked', 'Favourites']];
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.300A4.300 4.300 0 0112 7a4.300 4.300 0 018 2.300C20 15 12 20 12 20z"/></svg>';
 
 /* ---------- finding ---------- */

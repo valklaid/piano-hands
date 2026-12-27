@@ -17,11 +17,11 @@ function create({ steps, waitFor = false, source = 'cable', others = [], time = 
   J.play = (midi, when, sure = true) => {
     if (!mic) { if (down.has(midi)) return; down.add(midi); }
     if (J.done && waitFor) return; const at = waitFor ? 0 : when == null ? now : time(when), near = mine(at), dist = x => Math.abs(x.t - at);
-    const x = near.filter(x => x.note.midi === midi && open(x)).sort((a, b) => dist(a) - dist(b))[0];
+    const x = near.filter(x => x.note.midi === midi && open(x)).sort((a, b) => a.t - b.t)[0]; // the oldest one still open, so a late first press can't use up the second of two quick notes
     if (x) { for (const y of near) if (y.step === x.step && y.note.midi === midi) set(y, sure ? 'right' : 'unsure'); // one key can belong to both hands
  if (sure && full(x.step)) { if (waitFor) next(); else J.onstep?.(x.step); } return; }
     if (!sure || near.some(x => x.note.midi === midi) || otherHand(midi, at)) return; // already in, or not ours to judge
-    if (mic) { const o = near.filter(x => (x.note.midi - midi) % 12 === 0); if (o.length) { for (const x of o) if (!x.state) set(x, 'unsure'); return; } } // it can't tell octaves apart
+    if (mic) { const o = near.filter(x => (x.note.midi - midi) % 12 === 0); if (o.length) { const c = o.sort((a, b) => dist(a) - dist(b))[0]; for (const x of o) if (x.step === c.step && !x.state) set(x, 'unsure'); return; } } // it can't tell octaves apart
     wrong++; J.onchange?.({ note: { midi }, state: 'wrong', step: waitFor ? index : near.sort((a, b) => dist(a) - dist(b))[0]?.step ?? -1 });
   };
   J.release = midi => { down.delete(midi); };

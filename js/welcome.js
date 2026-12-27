@@ -77,8 +77,8 @@ const SCREENS = {
   },
   note(info, go, to) {
     const first = Path.now(info.songs, info.saved), says = el('p', { role: 'status', textContent: 'Tap C, the white key just left of the two black keys. On a piano, your right thumb plays it.' });
-    const begins = lead('startfirst', !first ? 'Go to Home' : first.kind === 'song' ? `Start ${titleOf(info, first)}` : 'Start the first lesson', () => go.finish(!first ? 'home' : first.kind === 'song' ? first.id : `learn-${first.id}`)), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK; begins.hidden = true;
-    deep = null; const names = ['C', 'D', 'E', 'F', 'G'], WHERE = 'just before the two black keys';
+    const begins = lead('startfirst', !first ? 'Go to Home' : first.kind === 'song' ? `Start ${titleOf(info, first)}` : 'Start this lesson', () => go.finish(!first ? 'home' : first.kind === 'song' ? first.id : `learn-${first.id}`)), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK; begins.hidden = true;
+    deep = null; const names = ['C', 'D', 'E', 'F', 'G'], WHERE = 'just left of the two black keys';
     const tap = m => { // any key on the 3D piano, or one of the five buttons
       deep = { midi: m, at: performance.now() }; go.note(m); [...board.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-pressed', NOTES[k] === m)); if (m === 60) { says.textContent = 'That’s middle C, your first note.'; begins.hidden = false; return; }
       const n = Lesson.letter(m); says.textContent = Lesson.isBlack(m) ? 'That was a black key. C is the white key just left of the two black keys.' : n === 'C' ? `That was ${m > 60 ? 'a higher' : 'a lower'} C. Middle C is further ${m > 60 ? 'left' : 'right'}.` : `That was ${n}. C is further ${m > 60 ? 'left' : 'right'}, ${WHERE}.`;

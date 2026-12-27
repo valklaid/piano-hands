@@ -8,7 +8,7 @@ const at = {}; // the screen each lesson is on, while the page is open
 let shown = null, view = null; // view: what the piano shows now, { keys, demo, zero, beat, ... }
 
 /* ---------- sound ---------- */
-let set = [], timers = [];
+let set = [], timers = [], halt = null; // halt: gives up a round of tapping
 const quiet = () => { timers.forEach(clearTimeout); timers = []; if (view) view.zero = null; globalThis.Sound?.stop(); };
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 // Resolves when the recordings are in and the sound clock runs. On a slow line the picture doesn't wait for ever.
@@ -21,7 +21,7 @@ function play(v) {
     if (mine !== timers || v !== view) return; const now = Sound.now(), start = 0.3; v.zero = performance.now() + start * 1000; v.t = -start / beat;
     const when = t => now === null ? null : now + start + t * beat, loud = t => (v.loud || []).findLast(([b]) => b <= t + 1e-6)?.[1] ?? 1;
     if (now !== null) {
-      for (const n of d.notes) { const held = d.pedal.find(([a, b]) => n.t + n.d >= a && n.t + n.d < b), key = n.d * beat * (n.short ? 1 : 0.96), g = loud(n.t), mates = d.notes.filter(m => m.t === n.t).length; Sound.play(n.midi, when(n.t), { key, ring: held ? (held[1] - n.t) * beat : key, soft: g < 0.7, gain: g / mates ** 0.2 }); }
+      for (const n of d.notes) { const held = d.pedal.find(([a, b]) => n.t + n.d >= a && n.t + n.d < b), key = n.d * beat * (n.short ? 1 : 0.96), g = loud(n.t) * (n.loud ?? 1), mates = d.notes.filter(m => m.t === n.t).length; Sound.play(n.midi, when(n.t), { key, ring: held ? (held[1] - n.t) * beat : key, soft: g < 0.7, gain: g / mates ** 0.2 }); }
       for (const [a, b] of d.pedal) { Sound.pedal(true, when(a)); Sound.pedal(false, when(b)); }
       for (let i = 0; i < (v.clicks || 0); i++) Sound.click(i % 4 === 0, when(i));
     }
@@ -52,7 +52,7 @@ function show(box, id, info, go) {
     if (moved && !still.matches) for (const e of [head, paper]) e.animate([{ opacity: 0, transform: 'translateX(26px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)' });
     if (!trying && view.demo.beats && !still.matches && navigator.userActivation?.hasBeenActive !== false) { const v = view; later(() => { if (v === view) play(v); }, 550); } // it plays by itself once; the speaker plays it again
   }
-  if (shown?.id === id && shown.box === box && box.querySelector('.lesson')) return; // something else on the page changed: the lesson stays as it is
+  if (shown?.id === id && shown.box === box && box.querySelector('.lesson')) return info.dock?.(); // something else on the page changed: the lesson stays as it is
   shown = { id, box }; quiet(); paint(box.contains(document.activeElement));
 }
 const stop = () => { quiet(); view = null; };
@@ -60,7 +60,7 @@ const ask = (s, k) => s.tap ? s.tap[k].say : s.fingers ? `Tap finger ${s.fingers
 // The last screen shows the start of the song or exercise that comes next.
 function ending(l, song, info) {
   const loop = l.play.mode === 'loop', part = song.parts[l.play.part] || song.whole, most = part.bars.findLast(b => b <= 8) || part.beats, beats = part.bars.length > 1 && most ? most : part.beats, notes = part.notes.filter(n => L.inStage(n, l.play.stage) && n.t < beats).map(n => ({ midi: n.midi, name: n.name, hand: n.hand, finger: n.finger || 1, t: n.t, d: Math.min(n.d, beats - n.t) })), spots = notes.flatMap(n => [L.keyPos(n.midi), L.anchor([n]) - 2, L.anchor([n]) + 2]);
-  return { line: `Now play ${song.title}`, sub: `${loop ? `It counts first, then plays at ${info.saved?.speeds ? L.percent(L.speedOf(info.saved, song)) : 'half'} speed. Join in.` : 'One note at a time, on your own piano.'}${l.play.pedal ? ' Switch on Pedal to see when to press it.' : ''}`, why: l.note && `What are the numbers?|${l.note}`, bpm: Math.min(96, song.bpm), made: { notes, beats, bars: [0], pulses: [1], tempo: [[0, 60 / Math.min(96, song.bpm)]], pedal: [] }, range: [Math.floor(Math.min(...spots)), Math.ceil(Math.max(...spots))] };
+  return { line: `Now play ${song.title}`, sub: `${loop ? `It counts first, then plays at ${info.saved?.speeds ? L.percent(L.speedOf(info.saved, song)) : 'half'} speed. Join in.` : 'One note at a time, on your own piano.'}${l.play.pedal ? ' Switch on Pedal to see when to press it.' : ''}`, why: l.note && (l.note.includes('|') ? l.note : `What are the numbers?|${l.note}`), bpm: Math.min(96, song.bpm), made: { notes, beats, bars: [0], pulses: [1], tempo: [[0, 60 / Math.min(96, song.bpm)]], pedal: [] }, range: [Math.floor(Math.min(...spots)), Math.ceil(Math.max(...spots))] };
 }
 // The reason, on a sheet that comes up from below.
 function reason(text) {
@@ -81,7 +81,7 @@ function fill({ head, say, got, body, paper, scene, info, finish }, s, trying) {
   if (s.pic) { paper.innerHTML = LessonPictures.of(s.pic, info.saved); paper.classList.add('drawn'); }
   if (s.pedal && !trying) paper.append(v.foot = el('div', { className: 'footpic', innerHTML: LessonPictures.of('foot', null, true) }));
   let onkey = () => {};
-  if (s.hands) { paper.classList.add('drawn'); paper.append(el('div', { className: `handpics n${s.hands.length}` }, ...s.hands.map(h => handPic(h, info.saved, !trying, trying && ((f, b) => onkey(f, b)))))); }
+  if (s.hands) { paper.classList.add('drawn'); paper.append(el('div', { className: `handpics n${s.hands.length}` }, ...s.hands.map(h => handPic(h, info.saved, !trying || !s.fingers, trying && s.fingers && ((f, b) => onkey(f, b)))))); }
   if (keys) {
     keys.forEach(m => sounds.add(m)); const lit = (s.shows || []).map(L.midi), marks = trying ? Object.fromEntries(lit.map(m => [m, 'lit'])) : Object.fromEntries(demo.notes.filter(n => !n.bare).map(n => [n.midi, `${n.hand} hand finger ${n.finger}`]));
     const board = v.board = keyboard(keys, marks, v.names, info.flat, m => { if (v.zero === null) note(m); v.tapped = { m, at: performance.now() }; onkey(m); }); scene.append(board.bed);
@@ -137,7 +137,7 @@ function spoken(s, demo) {
 function keyboard(all, marks, names, flat, press) {
   const white = all.filter(m => !L.isBlack(m)), w = 100 / white.length, bed = el('div', { className: flat ? 'keybed' : 'keybed clear', role: 'group', ariaLabel: 'Piano keys. Use the arrow keys to move along them.' }), btn = new Map();
   for (const m of all) {
-    const name = m === 60 ? 'Middle C' : C.word(m), b = el('button', { className: L.isBlack(m) ? 'black' : 'white', value: m, tabIndex: m === all[0] ? 0 : -1, ariaLabel: `${names && !names.includes(m) ? `${L.isBlack(m) ? 'Black' : 'White'} key: ` : ''}${name}${marks[m] ? `, ${marks[m]}` : ''}`, onclick: () => press(m) }, flat && el('b'), flat && !L.isBlack(m) && el('span', { textContent: names && !names.includes(m) ? '' : L.letter(m) }));
+    const name = m === 60 ? 'Middle C' : C.word(m), b = el('button', { className: L.isBlack(m) ? 'black' : 'white', value: m, tabIndex: m === all[0] ? 0 : -1, ariaLabel: `${names && !names.includes(m) ? `${L.isBlack(m) ? 'Black' : 'White'} key: ` : ''}${name}${marks[m] ? `, ${marks[m]}` : ''}`, onclick: () => press(m) }, flat && el('b'), flat && !L.isBlack(m) && el('span', { textContent: names && !names.includes(m) || white.length > 16 && m % 12 ? '' : L.letter(m) })); // on a wide keyboard only the Cs have room for a letter
     if (flat) { b.style.left = `${L.isBlack(m) ? white.indexOf(m - 1) * w + w * 0.69 : white.indexOf(m) * w}%`; b.style.width = `${L.isBlack(m) ? w * 0.62 : w}%`; } btn.set(m, b);
   }
   bed.append(...btn.values()); bed.onkeydown = e => { const m = +document.activeElement.value, d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const b = btn.get(m + d); if (b) { btn.get(m).tabIndex = -1; b.tabIndex = 0; b.focus(); } };
@@ -149,19 +149,20 @@ function handPic(hand, saved, nums, press) {
   if (!press) { box.role = 'img'; box.ariaLabel = `${hand === 'right' ? 'Right' : 'Left'} hand from above, with 1 on the thumb to 5 on the little finger`; }
   box.append(pic, el('figcaption', { textContent: `${hand === 'right' ? 'Right' : 'Left'} hand` })); return box;
 }
-const blocks = list => el('div', { className: 'blocks', role: 'img', ariaLabel: list.map(([w]) => w).join(', ') }, ...list.map(([w, d]) => { const i = el('i', { textContent: w }); i.style.flexGrow = d; return i; }));
+const blocks = list => el('div', { className: 'blocks', style: `--wide:${Math.max(...list.map(([w, d]) => Math.max(...w.split(' ').map(x => x.length)) / d)) * list.reduce((n, [, d]) => n + d, 0)}`, role: 'img', ariaLabel: list.map(([w]) => w).join(', ') }, ...list.map(([w, d]) => { const i = el('i', { textContent: w }); i.style.flexGrow = d; return i; }));
 // Clicks and lights count one bar, then two or more bars to tap along with. Works without sound too, from the lights.
 function beatStep(paper, body, tell, finish, { bar, on, bpm }, sounds) {
-  sounds.add(60); const dots = Array.from({ length: bar }, (_, i) => el('i', { textContent: i + 1, className: on.includes(i + 1) ? 'tap' : '' })), count = el('p', { className: 'ask', role: 'status', textContent: 'Press Start, then tap the big button.' }); paper.append(el('div', { className: 'beats', ariaHidden: 'true' }, ...dots), count);
-  const ms = 60000 / bpm, total = Math.max(8, bar * 4), want = Array.from({ length: total }, (_, i) => i).filter(i => on.includes(i % bar + 1)); let zero = 0, taps = [], running = false;
+  sounds.add(60); const halves = on.some(x => !Number.isInteger(x)), dots = Array.from({ length: bar }, (_, i) => el('i', { textContent: i + 1, className: on.includes(i + 1) ? 'tap' : '' }, ...halves ? [el('b', { textContent: 'and', className: on.includes(i + 1.5) ? 'tap' : '' })] : [])), count = el('p', { className: 'ask', role: 'status', textContent: 'Press Start, then tap the big button.' }); paper.append(el('div', { className: 'beats', ariaHidden: 'true' }, ...dots), count);
+  const ms = 60000 / bpm, total = Math.max(8, bar * 4), want = Array.from({ length: total / bar }, (_, k) => on.map(x => k * bar + x - 1)).flat(); let zero = 0, taps = [], running = false;
   const tap = e => { if (e.type === 'keydown') { if (e.repeat || e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); } else if (e.type === 'click' && e.detail) return; // the click that ends a press is not a second tap
     const now = performance.now(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90); const b = (now - zero) / ms; if (running && b > -0.5 && b < total) taps.push(b); };
   const pad = el('button', { id: 'beatpad', textContent: 'Tap here', onpointerdown: tap, onkeydown: tap, onclick: tap }), start = el('button', { id: 'beatstart', textContent: 'Start', onclick: async () => {
     quiet(); const mine = timers; running = false; taps = []; tell(true, ''); count.textContent = 'Get ready…'; pad.focus({ preventScroll: true }); await ready(); if (mine !== timers) return;
     const a = Sound.now(), lead = 150; zero = performance.now() + lead + bar * ms; running = true;
-    for (let i = -bar; i < total; i++) { const k = (i + bar) % bar, t = lead + (i + bar) * ms; if (a !== null) Sound.click(!k, a + t / 1000); later(() => { dots.forEach((d, j) => d.classList.toggle('on', j === k)); if (i === -bar) count.textContent = 'Listen…'; if (i === 0) count.textContent = on.length === bar ? 'Now tap every beat.' : 'Now tap on 1.'; }, t); }
+    for (let i = -bar; i < total; i++) { const k = (i + bar) % bar, t = lead + (i + bar) * ms; if (a !== null) Sound.click(!k, a + t / 1000); later(() => { dots.forEach((d, j) => d.classList.toggle('on', j === k)); if (i === -bar) count.textContent = 'Listen…'; if (i === 0) count.textContent = on.join() === dots.map((_, j) => j + 1).join() ? 'Now tap every beat.' : `Now tap on ${on.map(x => Number.isInteger(x) ? x : `the “and” after ${Math.floor(x)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`; }, t); }
     later(() => { running = false; dots.forEach(d => d.classList.remove('on')); const r = C.timing(taps, want); count.textContent = 'Finished.'; tell(r.good, r.text); if (r.good) finish(); start.textContent = 'Start again'; }, lead + (bar + total) * ms);
   } });
+  halt = () => { if (!running) return; running = false; dots.forEach(d => d.classList.remove('on')); count.textContent = 'Press Start, then tap the big button.'; };
   body.append(start, pad);
 }
 
@@ -213,5 +214,5 @@ function lay(stage) {
   for (const [m, e] of v.marks) if (want.get(m) !== e.kind) { e.remove(); v.marks.delete(m); }
   for (const [m, kind] of want) { let e = v.marks.get(m); if (!e) { e = el('i', { className: `mark ${kind}`, ariaHidden: 'true' }); e.kind = kind; v.marks.set(m, e); v.scene.append(e); } const [x, y, w, h] = spot(m), s = `${Math.round(x + w / 2)}px ${Math.round(y + h * (L.isBlack(m) ? 0.78 : 0.84))}px`; if (e.at !== s) { e.at = s; e.style.translate = s; } }
 }
-globalThis.LessonView = { show, stop: () => { stop(); shown = null; }, frame, lay, busy: () => !!view, screens };
+globalThis.LessonView = { show, quiet: () => { if (view) { quiet(); halt?.(); } }, stop: () => { stop(); shown = null; }, frame, lay, busy: () => !!view, screens };
 }

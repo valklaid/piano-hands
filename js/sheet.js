@@ -43,7 +43,7 @@ function xml(song, part = song.whole, drawn = false) {
   const alone = drawn ? new Set([...count(part.notes)].filter(([, n]) => n === 1).map(([k]) => k)) : null;
   const key = song.key ?? L.keyOf(song.whole.notes), bars = barsOf(part), size = i => bars[i][1] - bars[i][0]; let last = '', full = 0;
   const measures = bars.map(([from, to], i) => {
-    const n = size(i), next = i + 1 < bars.length ? size(i + 1) : !i && part.pickup ? song.whole.bars[2] - song.whole.bars[1] || 0 : 0, short = i ? n < full - EPS && (!next || near(next, full) || near(n + next, full) || near(n + size(i - 1), full)) : part.pickup; // a pick-up, or a bar cut in two by a repeat
+    const n = size(i), next = i + 1 < bars.length ? size(i + 1) : !i && part.pickup ? (song.whole.bars[2] ?? song.whole.beats) - song.whole.bars[1] : 0, short = i ? n < full - EPS && (!next || near(next, full) || near(n + next, full) || near(n + size(i - 1), full)) : part.pickup; // a pick-up, or a bar cut in two by a repeat
     full = short ? i ? full : next : n; const [beats, unit] = timeOf(full, part.pulses[short && !i ? 1 : i] ?? part.pulses[i]), time = `${beats}/${unit}`; let out = '';
     if (!i || time !== last) out += `<attributes>${i ? '' : `<divisions>${DIV}</divisions><key><fifths>${key}</fifths></key>`}<time><beats>${beats}</beats><beat-type>${unit}</beat-type></time>${i ? '' : '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>'}</attributes>`;
     last = time; for (const [b, spb] of part.tempo) if (b >= from - EPS && b < to - EPS && near(b, from)) out += `<sound tempo="${Math.round(60 / spb)}"/>`;

@@ -21,8 +21,8 @@ function onset(data, rate) {
 const loud = () => { if (out) out.gain.setTargetAtTime(muted || hushed ? 0 : 1, ctx.currentTime, 0.01); };
 function start() {
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return;
-  if (!ctx) {
-    ctx = new AC(); out = ctx.createGain(); out.gain.value = muted || hushed ? 0 : 1;
+  if (!ctx || ctx.state === 'closed') {
+    live.clear(); ctx = new AC(); out = ctx.createGain(); out.gain.value = muted || hushed ? 0 : 1;
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -6; limit.knee.value = 6; limit.ratio.value = 10; limit.attack.value = 0.002; limit.release.value = 0.2;
     out.connect(limit); limit.connect(ctx.destination);
     for (const k in volume) { bus[k] = ctx.createGain(); bus[k].gain.value = gainFor(k); bus[k].connect(out); }
@@ -71,7 +71,7 @@ globalThis.Sound = {
   start, load, play, music, sampleFor, filesFor, hasDamper, onset,
   // Metronome: one woodblock recording, higher and louder on the first beat of a bar.
   click: (strong, when) => { if (ctx) voice('click', Math.max(ctx.currentTime, when ?? 0), strong ? 0.5 : 0.3, strong ? 1.15 : 0.85, 'click'); },
-  volume(kind, v) { volume[kind] = v; if (ctx) bus[kind].gain.setTargetAtTime(gainFor(kind), ctx.currentTime, 0.02); }, gainFor,
+  volume(kind, v) { volume[kind] = Math.max(0, Math.min(1, v)); if (ctx) bus[kind].gain.setTargetAtTime(gainFor(kind), ctx.currentTime, 0.02); }, gainFor,
   pedal: (down, when) => { if (ctx) voice(down ? 'pedal-down' : 'pedal-up', Math.max(ctx.currentTime, when ?? 0), PEDAL); },
   stop() { if (!ctx) return; const t = ctx.currentTime; for (const v of live) { v.g.gain.cancelScheduledValues(t); if (v.t > t) v.g.gain.value = 0; else v.g.gain.setTargetAtTime(0, t, 0.04); try { v.src.stop(v.t > t ? t : t + 0.25); } catch {} } live.clear(); },
   // Drop notes that are queued but have not sounded yet.

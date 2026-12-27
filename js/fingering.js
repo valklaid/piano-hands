@@ -62,11 +62,11 @@ function assign(list, type) {
     for (const ph of phrases) {
       const name = ph.map(s => `${s.t - ph[0].t}:${s.keys.map(k => k.midi).join('+')}`).join(' '), old = seen.get(name); let k = 0;
       for (const s of ph) {
-        const again = old?.[k++], next = [];
+        const again = old?.[k++], next = [], fits = f => s.keys.every((q, i) => !q.fixed || q.fixed === f[i]), printed = combos[s.keys.length].some(fits); // printed fingers no hand can use are left out
         for (const st of beam) {
           const held = st.held.filter(h => h.e.t + h.e.n.d > s.t + 1e-6);
           for (const f of combos[s.keys.length]) {
-            if (s.keys.some((q, i) => q.fixed && q.fixed !== f[i]) && s.keys.every((q, i, a) => !i || !(q.fixed && a[i - 1].fixed) || q.fixed > a[i - 1].fixed)) continue;
+            if (printed && !fits(f)) continue;
             // Keys still held keep their finger. If the hand can't do both, the held key is let go early (the pedal carries it).
             let let_go = [], c = st.cost;
             for (const h of held) if (s.keys.some((q, i) => f[i] === h.f || (q.x - h.x) * (f[i] - h.f) < 0 || HandTypes.fit([{ hand, midi: q.midi, finger: f[i] }, { hand, midi: h.midi, finger: h.f }], type) === 'wide')) { let_go.push(h); c += 5; }

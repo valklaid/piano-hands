@@ -32,9 +32,20 @@ const PICS = {
   },
   // Rest: an open hand and the sign for pause.
   rest(saved) { const h = Pictures.hand(HandTypes.typeOf(saved?.hand).id, skinOf(saved)).svg.replace('<svg ', '<svg x="30" y="40" width="300" height="258" '); return svg(360, 420, 'An open, resting hand and the sign for pause.', h + c(180, 358, 42, Y) + r(163, 338, 12, 40, K, 3) + r(185, 338, 12, 40, K, 3)); },
+  // The four marks of touch, each on its own small staff: a slur, a dot under the note, an accent and a tenuto line.
+  marks() {
+    const card = (x, y, name, says, notes, mark) => r(x, y, 168, 118, W, 14) + [0, 1, 2, 3, 4].map(i => s(`M${x + 14} ${y + 18 + i * 10}H${x + 154}`, '#8d84a0', 1.3)).join('') + notes.map(n => `<ellipse cx="${x + n}" cy="${y + 58}" rx="6.500" ry="4.700" transform="rotate(-20 ${x + n} ${y + 58})" fill="${K}"/>` + s(`M${x + n + 5.500} ${y + 56}V${y + 24}`, K, 2)).join('') + mark(x, y) + `<text x="${x + 84}" y="${y + 105}" text-anchor="middle" font-weight="800" font-size="17" fill="${K}">${name}<tspan font-weight="600" font-size="14"> ${says}</tspan></text>`;
+    return svg(360, 252, 'Four marks. Legato: a curved line under two notes. Staccato: a dot under the note. Accent: a sideways V under the note. Tenuto: a short line under the note.', card(6, 4, 'Legato', 'smooth', [58, 110], (x, y) => s(`M${x + 58} ${y + 70}Q${x + 84} ${y + 86} ${x + 110} ${y + 70}`, B, 3.500)) + card(186, 4, 'Staccato', 'short', [84], (x, y) => c(x + 84, y + 75, 3.600, B)) +
+      card(6, 130, 'Accent', 'stressed', [84], (x, y) => s(`M${x + 76} ${y + 69}L${x + 93} ${y + 75}L${x + 76} ${y + 81}`, B, 3)) + card(186, 130, 'Tenuto', 'full length', [84], (x, y) => s(`M${x + 76} ${y + 75}H${x + 92}`, B, 3.500)));
+  },
   pedals() {
     const one = (x, on) => p(`M${x - 11} 150h22v92q20 12 20 56t-31 44q-31 0-31-44t20-56z`, on ? Y : V2) + p(`M${x - 11} 150h22v14h-22z`, '#0004');
     return svg(360, 420, 'Three pedals under a piano. The one on the right is marked.', r(20, 70, 320, 82, V, 10) + r(20, 70, 320, 16, V2, 8) + one(82) + one(180) + one(278, true) + tag('This one', 278, 386, 278, 330));
+  },
+  // One pedal from the side in three places, with how much of the sound stays.
+  half() {
+    const one = (x, down, name, says) => r(x, 8, 112, 150, W, 14) + r(x + 88, 30, 14, 100, V, 3) + s(`M${x + 12} 118H${x + 88}`, '#8d84a0', 2, 'stroke-dasharray="4 5"') + s(`M${x + 90} 62L${x + 18} ${62 + down}`, Y, 12) + `<text x="${x + 56}" y="178" text-anchor="middle" font-weight="800" font-size="17" fill="${W}">${name}</text><text x="${x + 56}" y="198" text-anchor="middle" font-weight="600" font-size="14" fill="${W}">${says}</text>`;
+    return svg(360, 208, 'One pedal in three places. Up: the sound stops. Half way: part of the sound stays. Down: all of it rings.', one(2, 4, 'Up', 'sound stops') + one(124, 26, 'Half', 'part stays') + one(246, 50, 'Down', 'all of it rings'));
   },
   // From the side. The foot turns on its heel when .down is set (app.css).
   foot(saved, small) { // small: beside the keys, with no words

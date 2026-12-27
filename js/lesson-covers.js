@@ -70,7 +70,10 @@ const ART = {
   'chord-both': ['mint', () => keys(2, 26, 13, 62, 14, 'C', { 0: R, 2: R, 4: R, 7: B, 9: B, 11: B }) + r(3, 97, 63, 7, R, 3.5) + r(94, 97, 63, 7, B, 3.5)],
   'chord-song': ['mint', () => p('M80 6L93 34 124 37 101 57 108 87 80 71 52 87 59 57 36 37 67 34Z', Y, `stroke="${K}" stroke-width="3.500" stroke-linejoin="round"`) + c(72, 46, 3, K) + c(88, 46, 3, K) + s('M73 55Q80 61 87 55', K, 3) + ['C', 'F', 'C', 'G'].map((k, i) => r(17 + i * 33, 91, 27, 23, '#1a7a49', 6) + r(17 + i * 33, 89, 27, 22, W, 6) + t(k, 30.5 + i * 33, 105.500, 15)).join('')],
 };
+// The drawings for skilled players are in js/skilled-covers.js. They get the same helpers; the hand colours are read while drawing.
+const more = () => globalThis.MoreCovers?.({ r, c, p, s, t, g, badge, keys, mid, hand, five, glyph, lines, note, big, pair, arrow, sheet, dark, K, Y, W, V, V2, PAPER, get B() { return B; }, get R() { return R; }, get RED() { return RED; } });
 const chord = (k, on, f = B) => keys(0, 54, 20, 74, 8, 'B', Object.fromEntries(on.map(i => [i, f]))) + t(k, 80, 42, 46) + on.map(i => c(mid(0, 20, i), 112, 4.5, W)).join('');
+Object.assign(ART, more());
 // whole: never cut anything off; the ground fills what is left at the sides.
 globalThis.LessonCovers = { ids: Object.keys(ART), of(id, saved, whole) { [B, R, RED] = HANDS[Colours.pairFor(saved || {})]; const [ground, draw] = ART[id]; return `<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid ${whole ? 'meet' : 'slice'}" aria-hidden="true" font-family="'Be Vietnam Pro',system-ui,sans-serif">${r(-200, -200, 560, 520, GROUND[ground], 0)}${draw(saved)}</svg>`; } };
 }

@@ -4,7 +4,7 @@ const WORDS = {
   asking: 'Your browser may ask to use the microphone. Choose Allow.',
   loading: 'Listening. Hearing chords gets better in a moment…',
   listening: 'Listening. Play the notes on your piano.',
-  simple: "Listening. The part that helps with chords didn't load, so it may say not sure more often.",
+  simple: "Listening. The help for chords didn't load, so the app may say not sure more often.",
   blocked: "The microphone isn't allowed here. Allow it for this page in your browser, then press Listen again.",
   none: 'No microphone found. Connect one, then press Listen again.',
   unsupported: "This browser can't use a microphone here. Try an up-to-date Chrome, Edge, Safari or Firefox.",

@@ -65,7 +65,8 @@ function compile(raw) {
   const song = { meter: [[1, BAR]], tempo: [[1, raw.bpm]], ...raw };
   const bars = raw.notes ? raw.bars : Math.max(song.right.split('|').length, song.left.split('|').length); // imported songs bring a list of notes instead of text
   const starts = [0]; for (let b = 1; b <= bars; b++) starts.push(starts[b - 1] + valueAt(song.meter, b)); // beat where each bar begins
-  const mine = hand => raw.notes ? raw.notes.map((n, id) => ({ ...n, id: n.id ?? id, t: Math.round((starts[n.bar - 1] + n.t) * 960) / 960 })).filter(n => n.hand === hand).sort((a, b) => a.t - b.t) : parseHand(song[hand], hand, song, starts);
+  // both ends on one grid, so a note never seems held when its key is played again
+  const mine = hand => raw.notes ? raw.notes.map((n, id) => { const t = Math.round((starts[n.bar - 1] + n.t) * 960) / 960; return { ...n, id: n.id ?? id, t, d: n.d > 1 / 480 ? Math.round((starts[n.bar - 1] + n.t + n.d) * 960) / 960 - t : n.d }; }).filter(n => n.hand === hand).sort((a, b) => a.t - b.t) : parseHand(song[hand], hand, song, starts);
   const right = mine('right'), left = mine('left'), all = [...right, ...left].sort((a, b) => a.t - b.t);
   all.forEach((n, i) => { n.id ??= i; }); // so the sheet music and the note checker mean the same note
   const key = raw.key ?? keyOf(all); nameNotes(all, key, raw.key !== undefined);
@@ -79,7 +80,7 @@ function compile(raw) {
   const cut = (index, b0, b1) => { // bars b0 up to, not including, b1
     const t0 = starts[b0 - 1], tempo = song.tempo.filter(([b], i, l) => b < b1 && (l[i + 1]?.[0] ?? Infinity) > b0).map(([b, bpm]) => [Math.max(0, starts[b - 1] - t0), 60 / bpm]);
     const end = starts[b1 - 1] - t0;
-    return { index, from: b0, tempo, beats: end, pulses: starts.slice(b0 - 1, b1 - 1).map((_, i) => song.pulse ? valueAt(song.pulse, b0 + i) : 1), pickup: b0 === 1 && bars > 1 && starts[1] < starts[2] - starts[1], pedal: pedal.map(([a, b]) => [Math.max(0, a - t0), Math.min(end, b - t0)]).filter(([a, b]) => a < b), bars: starts.slice(b0 - 1, b1 - 1).map(t => t - t0), notes: all.filter(n => n.bar >= b0 && n.bar < b1).map(n => ({ ...n, t: n.t - t0 })) };
+    return { index, from: b0, tempo, beats: end, pulses: starts.slice(b0 - 1, b1 - 1).map((_, i) => song.pulse ? valueAt(song.pulse, b0 + i) : 1), pickup: b0 === 1 && bars > 1 && raw.pickup !== false && starts[1] < starts[2] - starts[1], pedal: pedal.map(([a, b]) => [Math.max(0, a - t0), Math.min(end, b - t0)]).filter(([a, b]) => a < b), bars: starts.slice(b0 - 1, b1 - 1).map(t => t - t0), notes: all.filter(n => n.bar >= b0 && n.bar < b1).map(n => ({ ...n, t: n.t - t0 })) };
   };
   const from = song.starts || Array.from({ length: Math.ceil(bars / PART_BARS) }, (_, i) => 1 + i * PART_BARS);
   for (const n of all) n.part = from.findLastIndex(b => b <= n.bar);
@@ -162,11 +163,11 @@ function turn(a, b) {
 function moveBetween(prev, notes) {
   const hand = notes[0].hand;
   if (prev.length === 1 && notes.length === 1) {
-    const [a] = prev, [b] = notes, t = turn(a, b);
-    if (t === 'under') return { cross: true, text: `Tuck your ${hand} thumb under.` };
-    if (t === 'cross') return { cross: true, text: `Cross ${hand} finger ${b.finger} over your thumb.` };
+    const [a] = prev, [b] = notes, near = Math.abs(keyPos(b.midi) - keyPos(a.midi)) <= 4 && a.finger !== 5 && b.finger !== 5, t = turn(a, b), go = Math.round(anchor([b]) - anchor([a])), far = Math.abs(go); // go: how many keys the hand itself moves; a turn further than that is a move of the hand
+    if (t === 'under' && near) return { cross: true, text: `Tuck your ${hand} thumb under.` };
+    if (t === 'cross' && near) return { cross: true, text: `Cross ${hand} finger ${b.finger} over your thumb.` };
     const keys = Math.round(keyPos(b.midi) - keyPos(a.midi)), gap = Math.abs(keys), f = Math.abs(b.finger - a.finger);
-    if (gap - f > 3) return { text: `Move your ${hand} hand ${gap} keys to the ${keys > 0 ? 'right' : 'left'}.` };
+    if (gap && t || gap - f > 3) return { text: `Move your ${hand} hand ${far === 1 ? 'one key' : far + ' keys'} to the ${go > 0 ? 'right' : 'left'}.` };
     if (!f && gap) return { text: `Slide your ${hand} hand ${gap === 1 ? 'one key' : gap + ' keys'} to the ${keys > 0 ? 'right' : 'left'}.` };
     if (gap > f) return { text: `Open your ${hand} hand a little wider.` };
     return null;
@@ -211,7 +212,7 @@ function describe(step) {
   const say = g => g.length > 2 ? `${g[0].hand} fingers ${g.map(n => n.finger).join(', ')} on ${g.map(n => keyName(n.midi, n.name)).join(', ')}` : `${g[0].hand} ` + g.map(n => `${FINGERS[n.finger]} (${n.finger}) on ${keyName(n.midi, n.name)}`).join(' with ');
   let s = (step.move ? step.move + ' ' : '') + cap(groups.map(say).join(' and ')) + '. ';
   s += groups.length > 1 && groups[0][0].d !== groups[1][0].d
-    ? `Hold right for ${beats(groups[0][0].d)}, left for ${beats(groups[1][0].d).replace(/ beats?$/, '')}.`
+    ? `Hold right for ${beats(groups[0][0].d)}, left for ${beats(groups[1][0].d).replace(/^(\d+) beats?$/, '$1')}.`
     : `Hold for ${beats(groups[0][0].d)}.`;
   if (step.held.length) s += ` Keep the ${step.held[0].hand} hand down.`;
   return s;
@@ -247,7 +248,7 @@ function next({ part, stage, mode }, song) {
   const later = now[now.indexOf(stage) + 1];
   if (part < count && later) return { part, stage: later, mode: 'step' };
   if (part + 1 < count) return { part: part + 1, stage: stagesIn(song.parts[part + 1])[0], mode: 'step' };
-  return part < count ? { part: count, stage: stagesIn(song.whole).at(-1), mode: 'loop' } : null; // finish with the whole song
+  return part < count && count > 1 ? { part: count, stage: stagesIn(song.whole).at(-1), mode: 'loop' } : null; // finish with the whole song, unless its one part was already all of it
 }
 
 // Progress: { songs: { id: { "0:right:step": 1, … } }, at: { id: {part, stage, mode} }, mute, hand, pedal, speeds: { id: times the written tempo }, speed (the default) }
@@ -268,15 +269,15 @@ function loadProgress(text) {
   const at = obj(p.at), last = typeof p.last === 'string' ? p.last : p.last ? '' : Object.keys(at).pop() || '';
   return { songs, at, last, click: p.click === true, mute: p.mute === true, words: p.words !== false, welcome: p.welcome === true, about: some(p.about, v => typeof v === 'string' || Array.isArray(v) && v.every(x => typeof x === 'string')), hand: HANDTYPES.includes(p.hand) ? p.hand : 'large', pedal: p.pedal === true, speed: [0.25, 0.5, 0.75, 1].includes(p.speed) ? p.speed : 0.5,
     paint: typeof p.paint === 'string' ? p.paint : 'tone-4', before: typeof p.before === 'string' ? p.before : 'tone-4',
-    likes: some(p.likes, v => v === 1), backing: p.backing === true, goals: some(p.goals, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 7), wait: p.wait !== false, stars: some(p.stars, v => [1, 2, 3].includes(v)), days: some(p.days, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && v > 0), goal: Number.isInteger(p.goal) && p.goal >= 1 && p.goal <= 7 ? p.goal : 3,
+    likes: some(p.likes, v => v === 1), backing: p.backing === true, goals: some(p.goals, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 7), wait: p.wait !== false, stars: some(p.stars, v => [1, 2, 3].includes(v)), days: some(p.days, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isFinite(v) && v > 0), goal: Number.isInteger(p.goal) && p.goal >= 1 && p.goal <= 7 ? p.goal : 3,
     remind: { days: Array.isArray(p.remind?.days) ? p.remind.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [], time: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.remind?.time) ? p.remind.time : '18:00' }, course: some(p.course, v => v === 'done' || v === 'skipped'),
-    phones: p.phones === true, sheet: p.sheet === 'only' ? 'only' : 'with', letters: p.letters !== false, look: ['light', 'dark'].includes(p.look) ? p.look : 'device', safe: p.safe === true, vol: Object.fromEntries(Object.entries(VOLUMES).map(([k, v]) => { const x = obj(p.vol)[k]; return [k, x >= 0 && x <= 1 ? x : v]; })),
+    phones: p.phones === true, sheet: p.sheet === 'only' ? 'only' : 'with', letters: p.letters !== false, look: ['light', 'dark'].includes(p.look) ? p.look : 'device', safe: p.safe === true, vol: Object.fromEntries(Object.entries(VOLUMES).map(([k, v]) => { const x = obj(p.vol)[k]; return [k, Number.isFinite(x) && x >= 0 && x <= 1 ? x : v]; })),
     speeds: Object.fromEntries(Object.entries(obj(p.speeds)).filter(([, v]) => Number.isFinite(v) && v > 0 && v < 20)) };
 }
 // Where the learner stopped in a song, or its beginning if that place no longer exists.
 function placeIn(p, song) {
-  const a = obj(p.at[song.id]), n = song.parts.length; if (!(a.part >= 0 && a.part <= n && STAGES.includes(a.stage) && MODES.includes(a.mode))) return song.demo ? { part: n, stage: 'both', mode: 'step' } : { part: 0, stage: stagesIn(song.parts[0])[0], mode: 'step' };
-  const at = { part: a.part, stage: a.stage, mode: a.mode }, [b0, b1] = Array.isArray(a.bars) ? a.bars : []; return b0 >= 1 && b1 >= b0 && b1 <= song.count ? { ...at, bars: [b0, b1] } : at;
+  const a = obj(p.at[song.id]), n = song.parts.length; if (!(Number.isInteger(a.part) && a.part >= 0 && a.part <= n && STAGES.includes(a.stage) && MODES.includes(a.mode))) return song.demo ? { part: n, stage: 'both', mode: 'step' } : { part: 0, stage: stagesIn(song.parts[0])[0], mode: 'step' };
+  const at = { part: a.part, stage: a.stage, mode: a.mode }, [b0, b1] = Array.isArray(a.bars) ? a.bars : []; return Number.isInteger(b0) && Number.isInteger(b1) && b0 >= 1 && b1 >= b0 && b1 <= song.count ? { ...at, bars: [b0, b1] } : at;
 }
 const speedOf = (p, song) => p.speeds[song.id] ?? (song.demo ? 1 : p.speed);
 function resumeText(p, song) {
@@ -288,8 +289,9 @@ const code = at => `${at.part}:${at.stage}:${at.mode}`;
 const mark = (p, id, at) => { (p.songs[id] ||= {})[code(at)] = 1; };
 const isDone = (p, id, at) => !!p.songs[id]?.[code(at)];
 // A part is learned once its last stage has been looped: both hands, or the only hand that plays. A silent part has nothing to learn.
-const partDone = (p, song, part) => { const q = song.parts[part] || song.whole; return !handsIn(q).length || isDone(p, song.id, { part, stage: stagesIn(q).at(-1), mode: 'loop' }); };
-const partsDone = (p, song) => song.parts.filter((_, i) => partDone(p, song, i)).length;
+// Stars also prove it: they are only for the whole song, checked while the app listened. Just letting the whole song play proves nothing.
+const partDone = (p, song, part) => { const q = song.parts[part] || song.whole; return !handsIn(q).length || !!p.stars?.[song.id] || isDone(p, song.id, { part, stage: stagesIn(q).at(-1), mode: 'loop' }) || song.parts.length === 1 && isDone(p, song.id, { part: 1, stage: stagesIn(q).at(-1), mode: 'loop' }); };
+const partsDone = (p, song) => { const done = song.parts.filter((_, i) => partDone(p, song, i)); return done.some(q => handsIn(q).length) ? done.length : 0; }; // silent parts alone are not a start
 
 globalThis.Lesson = { clicks, countIn, counts, keyOf, spell, scale, LEVELS, level, midi, isBlack, keyPos, letter, compile, secondsAt, beatAt, bpmAt, speedFor, percent, lengthText, pedalSpan, pedalText, steps, stepAt, handsIn, stagesIn, check, inStage, anchor, whiteAt, describe, brief, placeText, next, loadProgress, placeIn, speedOf, resumeText, mark, isDone, partDone, partsDone, STAGES, MODES, HANDS, FINGERS };
 }

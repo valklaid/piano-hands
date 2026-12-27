@@ -2,7 +2,7 @@
 // Course.draw(box, info, go) draws the list. info: { saved, songs, warmups }. go: { open(songId, { part, stage, mode, pedal, sheet }), to(place), help(), lesson(id), learn(), done(id), skip(id) }.
 // Every fact in here is in lessons/SOURCES.md with its source. Change that list when you change a lesson.
 // A step is one idea. `line` is the big line while the learner watches; `why` is "Question?|Answer", behind the Why? button. Then the learner tries: tap, fingers, pick, beat or quiz. A step with no line goes straight to the trying.
-//   keys: [first, last] on the piano. right, left: what the hands play, as "C4.1:2 E4.3+G4.5 r D4.2*" (key.finger:beats, * is staccato). sound: the same with no hands. bpm, clicks (how many), loud: [[beat, how loud]], pedal: [[down, up]] in beats.
+//   keys: [first, last] on the piano. right, left: what the hands play, as "C4.1:2 E4.3+G4.5 r D4.2*" (key.finger:beats, * is staccato, ! a louder note). sound: the same with no hands. bpm, clicks (how many), loud: [[beat, how loud]], pedal: [[down, up]] in beats.
 //   labels: { C4: 'Thumb' } on the keys. caps: [[beat, words]] while it plays. names: the keys that show their letter (all when left out). hide: no letters when the learner tries.
 //   blocks: [[word, beats]], again: how many times round. staff: [clef, notes, beats in a bar, sign at the start], see js/reading.js. lit: which notes of the staff light up, in turn. hands: both or one, with numbers. side: the hand on the keys seen from the side, one of SIDES in js/lesson-view.js. pic: a drawing from js/lesson-pictures.js.
 //   tap [{ say, keys, all }], fingers { hand, ask }, pick { ask, options, answer, hint, staff }, beat { bar, on, bpm }, quiz { clef, notes, rounds, from }. shows: keys that stay lit during a question.
@@ -42,7 +42,7 @@ const LESSONS = [
     { line: 'Three keys, three fingers', why: 'Where do I start?|Right thumb on middle C. The whole tune uses only C, D and E, with fingers 1, 2 and 3.', keys: ['B3', 'A4'], labels: { C4: 'Thumb', E4: 'Middle' }, right: 'E4.3 D4.2 C4.1:2 E4.3 D4.2 C4.1:2 C4.1:.5 C4.1:.5 C4.1:.5 C4.1:.5 D4.2:.5 D4.2:.5 D4.2:.5 D4.2:.5 E4.3 D4.2 C4.1:2' },
     { line: 'Start on E and walk down', why: 'Which fingers?|Middle finger on E, then finger 2 on D, then your thumb on C.', keys: ['B3', 'A4'], right: 'E4.3 D4.2 C4.1:2', tap: [{ say: 'Where does the tune start?', keys: ['E4'] }, { say: 'What comes next?', keys: ['D4'] }, { say: 'And where does it land?', keys: ['C4'] }] },
     { line: 'Two quick notes fit in one beat', why: 'How do I count them?|Say “1 and 2 and”. Each number and each “and” gets one quick note.', blocks: [['1', .5], ['and', .5], ['2', .5], ['and', .5]], again: 2, keys: ['B3', 'A4'], right: 'C4.1:.5 C4.1:.5 C4.1:.5 C4.1:.5 D4.2:.5 D4.2:.5 D4.2:.5 D4.2:.5', pick: { ask: 'How many quick notes fit in one beat?', options: ['1', '2', '4'], answer: '2', hint: 'Say “1 and”. That is one beat with two sounds.' } },
-    { line: 'More weight makes a louder note', why: 'Do I hit the key?|No. Let more weight sink into the key for a loud note, and less for a soft one.', keys: ['B3', 'A4'], right: 'C4.1 D4.2 E4.3:2 C4.1 D4.2 E4.3:2', loud: [[0, .4], [4, 1.25]], caps: [[0, 'Soft: less weight'], [4, 'Loud: more weight']], pick: { ask: 'How do you play a note louder?', options: ['More weight', 'Less weight'], answer: 'More weight', hint: 'Press the speaker on the last screen to compare the two.' } },
+    { line: 'More weight makes a louder note', why: 'Do I hit the key?|No. Let more weight sink into the key for a loud note, and less for a soft one.', keys: ['B3', 'A4'], right: 'C4.1 D4.2 E4.3:2 C4.1 D4.2 E4.3:2', loud: [[0, .4], [4, 1.25]], caps: [[0, 'Soft: less weight'], [4, 'Loud: more weight']], pick: { ask: 'How do you play a note louder?', options: ['More weight', 'Less weight'], answer: 'More weight', hint: 'Go back one screen and press the speaker to compare the two.' } },
   ] },
   { id: 'left-tune', list: 'course', title: 'A tune for your left hand', about: 'The same idea, lower on the piano', minutes: 5, play: play('course-left-walk', 'left'), steps: [
     { line: 'Left little finger on the lower C', why: 'Which C?|The next C to the left of middle C. Give each finger the next white key, and your thumb lands on G.', keys: ['B2', 'C4'], left: 'C3.5:2 G3.1:2', labels: { C3: 'Little', G3: 'Thumb', C4: 'Middle C' } },
@@ -114,7 +114,7 @@ const LESSONS = [
   ] },
   { id: 'read-lengths', list: 'reading', title: 'How long is a note?', about: 'The shape tells you how many beats', minutes: 5, play: play('course-lengths', 'right', 'step', 0, { sheet: 'with' }), steps: [
     { line: 'The shape shows how long a note is', why: 'What do the shapes mean?|In the music here, a black note lasts 1 beat. A hollow note with a stem lasts 2. A hollow note with no stem lasts 4.', staff: ['treble', 'G4:1=1_beat G4:2=2_beats G4:4=4_beats'], sound: 'G4:1 G4:2 G4:4' },
-    { line: 'A tail makes a note half as long', why: 'What is the thick bar?|Two notes with tails are often joined by a bar. In the music here, each one lasts half a beat.', staff: ['treble', 'G4:0.5=half | G4:0.5=1 G4:0.5=and G4:0.5=2 G4:0.5=and'], sound: 'G4:.5 r G4:.5 G4:.5 G4:.5 G4:.5' },
+    { line: 'A tail makes a black note half as long', why: 'What is the thick line?|Two notes with tails are often joined by a thick line. In the music here, each one lasts half a beat.', staff: ['treble', 'G4:0.5=half | G4:0.5=1 G4:0.5=and G4:0.5=2 G4:0.5=and'], sound: 'G4:.5 r G4:.5 G4:.5 G4:.5 G4:.5' },
     { why: 'What do I look at?|Is it black or hollow? Does it have a stem?', staff: ['treble', 'A4:2'], pick: { ask: 'How many beats does this note last here?', options: ['1', '2', '4'], answer: '2', hint: 'It is hollow, and it has a stem.' } },
     { why: 'What do I look at?|Is it black or hollow? Does it have a stem?', staff: ['treble', 'F4:4'], pick: { ask: 'And this one?', options: ['1', '2', '4'], answer: '4', hint: 'Hollow, with no stem: the longest one here.' } },
   ] },
@@ -193,7 +193,7 @@ const SONGS = [
   own('read-c', 'Middle C', 'The two thumbs take turns on one key.', 'C4:1 C4:1 C4:1:2 | r::4 | C4:1:2 C4:1:2 | r::4', 'r::4 | C4:1 C4:1 C4:1:2 | r::4 | C4:1:4'),
   own('read-db', 'C, D and B', 'Three keys around the middle.', 'C4:1 D4:2 C4:1:2 | r::4 | D4:2 D4:2 C4:1:2 | r::4', 'r::4 | C4:1 B3:2 C4:1:2 | r::4 | B3:2 B3:2 C4:1:2'),
   own('read-ea', 'C, D, E and B, A', 'Three keys each way from the middle.', 'C4:1 D4:2 E4:3:2 | r::4 | E4:3 D4:2 C4:1:2 | r::4', 'r::4 | C4:1 B3:2 A3:3:2 | r::4 | A3:3 B3:2 C4:1:2'),
-  own('read-fg', 'Five notes each way', 'From middle C up to G and down to F.', 'C4:1 D4:2 E4:3 F4:4 | G4:5:2 E4:3:2 | r::4 | r::4', 'r::4 | r::4 | C4:1 B3:2 A3:3 G3:4 | F3:5:2 C4:1:2'),
+  own('read-fg', 'Five notes each way', 'From middle C up to G and down to low F.', 'C4:1 D4:2 E4:3 F4:4 | G4:5:2 E4:3:2 | r::4 | r::4', 'r::4 | r::4 | C4:1 B3:2 A3:3 G3:4 | F3:5:2 C4:1:2'),
   own('lengths', 'Four note lengths', 'Notes of 4, 2, 1 and half a beat.', 'C4:1:4 | D4:2:2 E4:3:2 | F4:4 E4:3 D4:2 E4:3 | C4:1:0.5 D4:2:0.5 E4:3:0.5 D4:2:0.5 C4:1:2', rests(4)),
   own('three', 'Counting in threes', 'Three beats in every bar.', 'C4:1 E4:3 G4:5 | G4:5:2 E4:3 | F4:4 E4:3 D4:2 | C4:1:3', 'C3:5:3 | C3:5:3 | G3:1:3 | C3:5:3', { meter: [[1, 3]] }),
   own('read-outer', 'Further out', 'Up to high C and down to low C.', 'G4:1 A4:2 B4:3 C5:4 | B4:3:2 G4:1:2 | r::4 | r::4', 'r::4 | r::4 | F3:1 E3:2 D3:3 C3:4 | D3:3:2 C3:4:2'),
@@ -203,17 +203,20 @@ const SONGS = [
     `${C3}:2 ${C3}:2 | ${F3}:2 ${C3}:2 | ${F3}:2 ${C3}:2 | ${G3}:2 ${C3}:2 | ${C3}:2 ${F3}:2 | ${C3}:2 ${G3}:2 | ${C3}:2 ${F3}:2 | ${C3}:2 ${G3}:2 | ${C3}:2 ${C3}:2 | ${F3}:2 ${C3}:2 | ${F3}:2 ${C3}:2 | ${G3}:2 ${C3}:2`, { by: 'Traditional French tune', bpm: 84 }),
 ];
 
+// Lessons for people who already play: js/skilled-a.js, js/sight-lesson.js and js/skilled-b.js.
+for (const m of globalThis.MoreCourse || []) { LESSONS.push(...m.LESSONS); SONGS.push(...m.SONGS); }
+
 /* ---------- small rules, tested on their own ---------- */
-const byId = id => LESSONS.find(l => l.id === id), LISTS = ['course', 'reading', 'chords'];
+const byId = id => LESSONS.find(l => l.id === id), LISTS = ['course', 'reading', 'chords', 'skilled'];
 const keysIn = ([a, b]) => { const from = L.midi(a), to = L.midi(b); return Array.from({ length: to - from + 1 }, (_, i) => from + i); };
 // What a step plays: { notes: [{ midi, hand, finger, t, d, short }], beats }, in beats. bare: a key goes down by itself, with no hand.
 const sign = k => /[#b]/.test(k) ? k[0] + (k[1] === 'b' ? '♭' : '♯') : ''; // a black key shows the name the lesson gives it
 function demo(s) {
-  const notes = []; let beats = s.clicks || 0;
-  for (const [text, hand] of [[s.right, 'right'], [s.left, 'left'], [s.sound, 'right']]) { let t = 0; for (const tok of (text || '').split(' ').filter(Boolean)) { const [p, n = 1] = tok.split(':'), d = +n, short = p.endsWith('*'); if (p !== 'r') for (const k of p.replace('*', '').split('+')) { const [key, finger = 0] = k.split('.'); notes.push({ midi: L.midi(key), name: sign(key), hand, finger: +finger || 1, bare: !+finger, t, d: short ? Math.min(0.35, d) : d, short }); } t += d; } beats = Math.max(beats, t); }
+  const notes = [], strong = /!/.test([s.right, s.left, s.sound]); let beats = s.clicks || 0;
+  for (const [text, hand] of [[s.right, 'right'], [s.left, 'left'], [s.sound, 'right']]) { let t = 0; for (const tok of (text || '').split(' ').filter(Boolean)) { const [p, n = 1] = tok.split(':'), d = +n, short = p.endsWith('*'); if (p !== 'r') for (const k of p.replace('*', '').split('+')) { const [key, finger = 0] = k.replace('!', '').split('.'); notes.push({ midi: L.midi(key), name: sign(key), hand, finger: +finger || 1, bare: !+finger, t, d: short ? Math.min(0.35, d) : d, short, ...(strong && { loud: k.endsWith('!') ? 1 : 0.5 }) }); } t += d; } beats = Math.max(beats, t); }
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi); return { notes, beats, bars: [0], pulses: [1], tempo: [[0, 60 / (s.bpm || 88)]], pedal: s.pedal || [] };
 }
-const word = m => m % 12 === 10 ? 'A sharp or B flat' : L.letter(m).replace('♯', ' sharp'); // B flat is the one flat the lessons teach
+const word = m => ({ 10: 'A sharp or B flat', 3: 'D sharp or E flat' })[m % 12] || L.letter(m).replace('♯', ' sharp'); // the two flats the lessons teach
 const hint = (got, want) => `That was ${word(got)}. Try further to the ${got > want ? 'left' : 'right'}.`;
 // taps and beats are in beats. A tap within a quarter of a beat counts; many extra taps are not "in time".
 function timing(taps, beats) {
@@ -243,7 +246,7 @@ function draw(box, info, go) {
   const card = l => { const s = done[l.id] === 'done' ? 'Done' : done[l.id] === 'skipped' ? 'Skipped' : l.id === now?.id ? 'Next' : '', mark = s && html('em', `state is-${s.toLowerCase()}`, (s === 'Done' ? TICK : '') + s); return el('li', {}, el('button', { id: `row-${l.id}`, className: `lessonrow${l.id === now?.id ? ' is-next' : ''}`, value: l.id, onclick: () => go.lesson(l.id) }, cover(l), el('strong', { textContent: l.title }), el('span', { className: 'unseen', textContent: `. ${l.about}. ` }), el('span', { className: 'min' }, el('span', { textContent: `${l.minutes} min` }), ' ', mark))); };
   let at = 0; const chapters = CHAPTERS.map(([name, n], k) => { const list = of('course').slice(at, at += n), over = list.every(l => done[l.id] === 'done'); return el('section', { className: `chapter of-${n}` }, el('h3', {}, `${k + 1}. ${name} `, over && html('small', 'alldone', TICK + 'Done')), el('ol', { className: 'lessons' }, ...list.map(card))); });
   const side = (k, name, note) => el('section', { className: `beside is-${k}` }, el('h3', {}, `${name} `, note && el('small', { textContent: note })), el('ol', { className: 'lessons' }, ...of(k).map(card)));
-  box.replaceChildren(mine, el('div', { className: 'allhead' }, el('h2', { textContent: 'All lessons' }), el('p', { textContent: 'Open any of them, in any order.' })), el('div', { className: 'chapters' }, ...chapters), el('div', { className: 'besides' }, side('reading', 'Reading music'), side('chords', 'Chords', 'After “Your first chord”')),
+  box.replaceChildren(mine, el('div', { className: 'allhead' }, el('h2', { textContent: 'All lessons' }), el('p', { textContent: 'Open any of them, in any order.' })), el('div', { className: 'chapters' }, ...chapters), el('div', { className: 'besides' }, side('reading', 'Reading music'), side('chords', 'Chords', 'After “Your first chord”'), side('skilled', 'For skilled players', 'You already play with both hands')),
     el('section', { className: 'group' }, el('h2', {}, 'Warm-ups ', el('small', { textContent: 'Fingers, a scale and chords' })), el('div', { className: 'cards' }, ...(info.warmups || []).filter(s => !s.course).map(s => el('button', { id: `warm-${s.id}`, className: 'song', value: s.id, onclick: () => go.open(s.id) }, el('strong', { textContent: s.title }), ' ', el('span', { textContent: s.about }))))),
     el('p', { className: 'checked', textContent: 'The facts in these lessons were checked against piano teachers’ guides, method books and studies. No piano teacher has tried the lessons yet.' }),
     el('section', { className: 'group' }, el('h2', {}, 'How the app works ', el('small', { textContent: 'What each button does' })), el('button', { id: 'gohelp', textContent: 'Open the guide', onclick: go.help })));
