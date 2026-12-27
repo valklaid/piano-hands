@@ -33,10 +33,12 @@ function put(saved, k, v, now) {
 // From the easiest song to the hardest.
 const ORDER = ['hot-cross-buns', 'mary-lamb', 'ode-to-joy', 'twinkle', 'au-clair', 'frere-jacques', 'london-bridge', 'jingle-bells', 'saints', 'amazing-grace', 'silent-night', 'minuet-in-g', 'fur-elise'];
 const START = { none: 'keys', little: 'fingers', some: 'scale-right', sure: 'pedal' };
-// The lesson to do next: from the learner's level on, then whatever was left out.
+// How many lessons of the course come before the learner's level. They are extra: offered last, and never counted as unfinished.
+const ahead = saved => Math.max(0, Course.LESSONS.filter(l => l.list === 'course').findIndex(l => l.id === START[saved.about?.level]));
+// The lesson to do next: from the learner's level on, then the other lists, then the extra ones, then whatever was skipped.
 function lesson(saved) {
-  const { LESSONS, next } = Course, a = saved.about, open = l => l && !saved.course[l.id], first = a.reads === 'no' && ['some', 'sure'].includes(a.level) ? 'read-c' : START[a.level], from = LESSONS.findIndex(l => l.id === first);
-  return from >= 0 && LESSONS.slice(from).find(l => l.list === LESSONS[from].list && open(l)) || next(saved.course);
+  const { LESSONS, next } = Course, a = saved.about, first = a.reads === 'no' && ['some', 'sure'].includes(a.level) && LESSONS.find(l => l.list === 'reading' && !saved.course[l.id]);
+  return first || next(saved.course, ahead(saved));
 }
 // Songs that fit, best first: only easy ones for a beginner, then the music they like, then the easiest (or for a player, the hardest). Songs already learned or open now are left out.
 function picks(songs, saved, n = 3) {
@@ -109,5 +111,5 @@ function draw(box, info, go) {
   const d = seen === null ? 0 : step > seen ? 36 : -36; seen = step; if (!d) return; page.querySelector('#asktitle').focus({ preventScroll: true }); scrollTo(0, 0);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) page.animate([{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }); else page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
 }
-globalThis.Welcome = { played: () => deep, ASK, asked, HEAR, isNew, put, answer, suggested, lesson, picks, songFirst, tips, begin, draw, stop: () => clearTimeout(timer) };
+globalThis.Welcome = { ahead, played: () => deep, ASK, asked, HEAR, isNew, put, answer, suggested, lesson, picks, songFirst, tips, begin, draw, stop: () => clearTimeout(timer) };
 }

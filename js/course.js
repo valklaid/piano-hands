@@ -205,7 +205,8 @@ const SONGS = [
 
 /* ---------- small rules, tested on their own ---------- */
 const byId = id => LESSONS.find(l => l.id === id), LISTS = ['course', 'reading', 'chords'];
-const next = done => { const l = LISTS.flatMap(k => LESSONS.filter(x => x.list === k)); return l.find(x => !done[x.id]) || l.find(x => done[x.id] === 'skipped') || null; };
+// extra: how many lessons at the start of the course the learner may leave out. They come after everything else.
+const next = (done, extra = 0) => { const l = LISTS.flatMap(k => LESSONS.filter(x => x.list === k)); return l.slice(extra).find(x => !done[x.id]) || l.find(x => !done[x.id]) || l.find(x => done[x.id] === 'skipped') || null; };
 const keysIn = ([a, b]) => { const from = L.midi(a), to = L.midi(b); return Array.from({ length: to - from + 1 }, (_, i) => from + i); };
 // What a step plays: { notes: [{ midi, hand, finger, t, d, short }], beats }, in beats. bare: a key goes down by itself, with no hand.
 const sign = k => /[#b]/.test(k) ? k[0] + (k[1] === 'b' ? '♭' : '♯') : ''; // a black key shows the name the lesson gives it
@@ -225,18 +226,30 @@ function timing(taps, beats) {
 }
 
 /* ---------- the list ---------- */
-const HEADS = { course: ['The course', 'Start at the top and go in order, or skip what you know'], reading: ['Reading music', 'Start any time beside the course'], chords: ['Chords', 'Best after "Your first chord"'] };
+// The course in short chapters: [name, how many lessons]. The order of the lessons stays as it is above.
+const CHAPTERS = [['Meet the piano', 3], ['Your first tunes', 3], ['Two hands', 2], ['Reach further', 4]];
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>', LEVEL = { little: 'You’ve played a little', some: 'You already play a few songs', sure: 'You already play well' };
+// How far the learner is. extra: how many lessons come before their level; those never count. Reading counts for a player who can't read music yet, because it comes first for them. why: said when they didn't start at the first lesson.
+function progress(saved, extra) {
+  const done = saved.course || {}, a = saved.about || {}, reads = a.reads === 'no' && ['some', 'sure'].includes(a.level), mine = [...LESSONS.filter(l => reads && l.list === 'reading'), ...LESSONS.filter(l => l.list === 'course').slice(extra)];
+  return { mine: mine.map(l => done[l.id] || ''), done: mine.filter(l => done[l.id] === 'done').length, why: reads ? 'You already play, so you start with reading music.' : extra ? `${LEVEL[a.level]}, so you started further along.` : '' };
+}
 function draw(box, info, go) {
-  const done = info.saved?.course || {}, now = globalThis.Welcome && info.saved?.about ? Welcome.lesson(info.saved) : next(done), count = LESSONS.filter(l => l.list === 'course' && done[l.id] === 'done').length, all = LESSONS.filter(l => l.list === 'course').length, focus = box.contains(document.activeElement) && document.activeElement.id;
-  const main = el('button', { id: 'learnnext', className: 'nextlesson', onclick: () => now ? go.lesson(now.id) : go.to('songs') }, el('span', { className: 'words' }, el('span', { textContent: !now ? 'You finished every lesson' : done[now.id] ? 'You skipped this one' : Object.keys(done).length ? 'Next lesson' : 'Start here' }), el('strong', { textContent: now ? now.title : 'Choose a song' }), el('span', { textContent: now ? `${now.about}. About ${now.minutes} minutes.` : 'Every lesson below stays open.' })), el('span', { className: 'disc' })); main.lastChild.innerHTML = PLAY;
-  const row = (l, i) => { const s = done[l.id] === 'done' ? 'Done' : done[l.id] === 'skipped' ? 'Skipped' : l === now ? 'Next' : ''; return el('li', {}, el('button', { id: `row-${l.id}`, className: `lessonrow${l === now ? ' is-next' : ''}`, value: l.id, onclick: () => go.lesson(l.id) }, el('b', { className: 'n', textContent: i + 1 }), el('span', { className: 'words' }, el('strong', { textContent: l.title }), el('span', { textContent: l.about })), el('span', { className: 'side' }, s && el('b', { textContent: (s === 'Done' ? '✓ ' : '') + s }), el('small', { textContent: `${l.minutes} min` })))); };
-  const list = k => el('section', { className: 'group' }, el('h2', {}, HEADS[k][0], el('small', { textContent: HEADS[k][1] })), el('ol', { className: 'lessons' }, ...LESSONS.filter(l => l.list === k).map(row)));
-  const warm = (info.warmups || []).filter(s => !s.course);
-  box.replaceChildren(main, el('div', { className: 'learnbar' }, el('p', { textContent: `${count} of ${all} course lessons done` }), now && !done[now.id] && el('button', { id: 'learnskip', textContent: 'Skip this one', ariaLabel: `Skip ${now.title}`, onclick: () => go.skip(now.id) })), ...LISTS.map(list),
-    el('section', { className: 'group' }, el('h2', {}, 'Warm-ups', el('small', { textContent: 'Fingers, a scale and chords' })), el('div', { className: 'cards' }, ...warm.map(s => el('button', { className: 'song', value: s.id, onclick: () => go.open(s.id) }, el('strong', { textContent: s.title }), el('span', { textContent: s.about }))))),
+  const saved = info.saved || {}, done = saved.course || {}, W = globalThis.Welcome, extra = W ? W.ahead(saved) : 0, now = W && saved.about ? W.lesson(saved) : next(done), far = progress(saved, extra), focus = box.contains(document.activeElement) && document.activeElement.id;
+  const html = (tag, className, innerHTML) => el(tag, { className, innerHTML }), of = k => LESSONS.filter(l => l.list === k), left = l => of('course').indexOf(l) >= 0 && of('course').indexOf(l) < extra && !done[l.id], cover = l => html('span', 'art', LessonCovers.of(l.id, saved));
+  const start = el('button', { id: 'learnnext', className: 'lead', innerHTML: PLAY, onclick: () => now ? go.lesson(now.id) : go.to('songs') }), skipped = now && done[now.id] === 'skipped', big = html('div', 'big', LessonCovers.of(now ? now.id : 'chord-song', saved, true)); start.append(now ? 'Start' : 'Choose a song'); big.onclick = start.onclick; // the picture is only a bigger target for a finger or a mouse
+  const hero = el('section', { className: 'hero' }, big, el('div', { className: 'words' }, el('h2', {}, el('small', { textContent: !now ? 'You finished every lesson' : skipped ? 'You skipped this one' : 'Next lesson' }), el('span', { textContent: now ? now.title : 'Now play what you like' })), now && el('p', { textContent: `${now.minutes} min` }), el('div', { className: 'acts' }, start, now && !skipped && el('button', { id: 'learnskip', className: 'quiet', textContent: 'Skip', ariaLabel: `Skip ${now.title}`, onclick: () => go.skip(now.id) }))));
+  if (now) start.setAttribute('aria-label', `Start ${now.title}`);
+  const steps = html('span', 'steps', far.mine.map(s => `<i class="${s}">${s === 'done' ? TICK : ''}</i>`).join('')); steps.setAttribute('aria-hidden', 'true');
+  const bar = el('div', { className: 'learnbar' }, far.why && el('p', { textContent: far.why }), el('p', { className: 'far4' }, steps, el('b', { textContent: `${far.done} of ${far.mine.length} done` })));
+  const card = (l, quiet) => { const s = done[l.id] === 'done' ? 'Done' : l === now ? 'Next' : done[l.id] === 'skipped' ? 'Skipped' : left(l) && !quiet ? 'Extra' : '', mark = s && html('em', `state is-${s.toLowerCase()}`, (s === 'Done' ? TICK : '') + s); return el('li', {}, el('button', { id: `row-${l.id}`, className: `lessonrow${l === now ? ' is-next' : ''}`, value: l.id, onclick: () => go.lesson(l.id) }, cover(l), el('strong', { textContent: l.title }), el('span', { className: 'unseen', textContent: `. ${l.about}. ` }), el('span', { className: 'min' }, el('span', { textContent: `${l.minutes} min` }), mark))); };
+  let at = 0; const chapters = CHAPTERS.map(([name, n], k) => { const list = of('course').slice(at, at += n), all = list.every(left), over = list.every(l => done[l.id] === 'done'); return el('section', { className: `chapter of-${n}` }, el('h2', {}, `${k + 1}. ${name}`, all && el('small', { textContent: 'Extra, if you like' }), over && html('small', 'alldone', TICK + 'Done')), el('ol', { className: 'lessons' }, ...list.map(l => card(l, all)))); });
+  const side = (k, name, note) => el('section', { className: `beside is-${k}` }, el('h2', {}, name, el('small', { textContent: note })), el('ol', { className: 'lessons' }, ...of(k).map(l => card(l))));
+  box.replaceChildren(hero, bar, el('div', { className: 'chapters' }, ...chapters), el('div', { className: 'besides' }, side('reading', 'Reading music', 'Any time you like'), side('chords', 'Chords', 'After “Your first chord”')),
+    el('section', { className: 'group' }, el('h2', {}, 'Warm-ups', el('small', { textContent: 'Fingers, a scale and chords' })), el('div', { className: 'cards' }, ...(info.warmups || []).filter(s => !s.course).map(s => el('button', { className: 'song', value: s.id, onclick: () => go.open(s.id) }, el('strong', { textContent: s.title }), el('span', { textContent: s.about }))))),
     el('p', { className: 'checked', textContent: 'The facts in these lessons were checked against piano teachers’ guides, method books and studies. No piano teacher has tried the lessons yet.' }),
     el('section', { className: 'group' }, el('h2', {}, 'How the app works', el('small', { textContent: 'What each button does' })), el('button', { id: 'gohelp', textContent: 'Open the guide', onclick: go.help })));
-  if (focus) (document.getElementById(focus) || main).focus({ preventScroll: true });
+  if (focus) (document.getElementById(focus) || start).focus({ preventScroll: true });
 }
-globalThis.Course = { LESSONS, SONGS, LISTS, byId, draw, next, keysIn, demo, word, hint, timing };
+globalThis.Course = { LESSONS, SONGS, LISTS, CHAPTERS, byId, draw, next, progress, keysIn, demo, word, hint, timing };
 }

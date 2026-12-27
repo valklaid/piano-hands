@@ -91,5 +91,5 @@ function quiz(pic, body, q, on = {}) {
   }
   show(); body.append(ask, box, say);
 }
-globalThis.Reading = { staff, where, yOf, order, quiz, hintFor };
+globalThis.Reading = { INK, staff, where, yOf, order, quiz, hintFor };
 }

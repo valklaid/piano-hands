@@ -232,16 +232,6 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 /* With less movement chosen on the device: a dim on press, and panels fade in where they are. */
 @media(prefers-reduced-motion:reduce){:is(button,.btn,#places a)[data-down]{opacity:.65}.panel,dialog{transition:opacity .15s}@starting-style{.panel,dialog[open]{opacity:0}}}
 @media(prefers-reduced-motion:no-preference) and (hover:hover){button:not(:disabled,[data-down]):hover,.btn:not([data-down]):hover{translate:0 -2px}.song:not([data-down]):hover,.lessonrow:not([data-down]):hover,.pick button:not([data-down]):hover{translate:0!important;scale:1.015}}
-/* Learn: the list of lessons. State is always a word, never only a colour. */
-#place#place .nextlesson{width:100%;min-height:112px;padding:16px 22px;justify-content:space-between;text-align:left;border-radius:20px;background:var(--panel);gap:18px}
-.nextlesson .words{display:grid;gap:3px;font-weight:500;font-size:17px}.nextlesson strong{font-size:clamp(24px,3.200vw,36px);font-weight:800;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
-.learnbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:12px;min-height:46px;font-weight:600}
-.lessons{list-style:none;margin:0 -12px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px}
-#place#place .lessonrow{width:100%;height:100%;min-height:68px;padding:9px 12px;background:none;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;text-align:left;font-weight:500}
-#place#place .lessonrow.is-next{background:var(--soft)}
-.lessonrow .n{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:var(--soft);font-weight:800}.lessonrow.is-next .n{background:var(--main);color:var(--mainInk)}
-.lessonrow .words{display:grid}.lessonrow strong{font-size:18px;font-weight:800;line-height:1.2;letter-spacing:-.01em}.lessonrow .side{position:static;display:grid;justify-items:end;font-size:15px;white-space:nowrap}.lessonrow small{font-size:14px}
-@media(max-width:820px){.lessons{grid-template-columns:minmax(0,1fr)}}
 .checked{font-size:15px;color:var(--quiet);max-width:60ch;margin-top:20px}
 /* One lesson fills the screen, always deep violet: one big line, the picture, and the buttons at the bottom. js/lesson-view.js */
 [data-view=course] header{display:none}
