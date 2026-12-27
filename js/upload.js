@@ -112,7 +112,7 @@ function done(rec) {
   $('upbox').close(); confirm(rec.id);
 }
 const small = new WeakMap(); // a little picture of each page, drawn once
-async function thumb(img, f) { try { if (!small.has(f)) small.set(f, f.file ? URL.createObjectURL(f.file) : (await f.draw(240)).toDataURL('image/jpeg', 0.7)); img.src = small.get(f); } catch (e) { console.error(e); } }
+async function thumb(img, f) { try { if (!small.has(f)) small.set(f, f.file ? URL.createObjectURL(f.file) : (await f.draw(240)).toDataURL('image/jpeg', 0.7)); img.src = small.get(f); } catch (e) { if (img.isConnected) console.error(e); } }
 function order(files, title) {
   view('order'); const all = files, near = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); thumb(e.target, e.target.page); } }, { root: $('upbox'), rootMargin: '300px' });
   const draw = () => { $('uplist').replaceChildren(...files.map((f, i) => {
