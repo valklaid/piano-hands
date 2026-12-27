@@ -37,8 +37,8 @@ const START = { none: 'keys', little: 'fingers', some: 'scale-right', sure: 'ped
 const ahead = saved => Math.max(0, Course.LESSONS.filter(l => l.list === 'course').findIndex(l => l.id === START[saved.about?.level]));
 // The lesson to do next: from the learner's level on, then the other lists, then the extra ones, then whatever was skipped.
 function lesson(saved) {
-  const { LESSONS, next } = Course, a = saved.about, first = a.reads === 'no' && ['some', 'sure'].includes(a.level) && LESSONS.find(l => l.list === 'reading' && !saved.course[l.id]);
-  return first || next(saved.course, ahead(saved));
+  const { LESSONS, next } = Course, done = saved.course || {}, a = saved.about, reads = a.reads === 'no' && ['some', 'sure'].includes(a.level), read = state => reads && LESSONS.find(l => l.list === 'reading' && done[l.id] === state), then = next(done, ahead(saved));
+  return read(undefined) || then && done[then.id] === 'skipped' && read('skipped') || then;
 }
 // Songs that fit, best first: only easy ones for a beginner, then the music they like, then the easiest (or for a player, the hardest). Songs already learned or open now are left out.
 function picks(songs, saved, n = 3) {
