@@ -61,7 +61,7 @@ function show(id) {
     if (song.mine) Uploads.refit(id);
     if (bars) range = { from: bars[0], to: bars[1], part: song.cut(bars[0], bars[1] + 1) };
     open(to, true); loadPiano();
-    if (autoplay) toggle(true); autoplay = false; // the demo starts playing as soon as it is chosen
+    if (autoplay) toggle(true); else if (song.mine) setTimeout(() => { if (song?.id === id) Uploads.ask(id); }); autoplay = false; // the demo starts playing as soon as it is chosen
   } else { score(); drawPlace(); scrollTo(0, 0); demo(); }
   const had = document.activeElement; if (screen && (!had || had === document.body || !had.offsetParent)) ($('stephead') || $('title')).focus({ preventScroll: true }); // the pressed button is gone: carry on from the title
   stage3d?.snap(); glide();
@@ -95,11 +95,11 @@ function advance() {
   used = !!ears; settle(); finished = true; playing = false; Sound.stop(); deaf(); save(); draw();
 }
 // Voice chords as a pianist would: the tune (the right hand's top note) sings and the rest is softer.
-const touch = (n, together) => { const r = together.filter(m => m.hand === 'right'), tune = Math.max(...(r.length ? r : together).map(m => m.midi)); return { soft: n.midi !== tune, gain: 1 / together.length ** 0.2 }; };
+const touch = (n, together) => { const r = together.filter(m => m.hand === 'right'), tune = Math.max(...(r.length ? r : together).map(m => m.midi)); return { soft: n.midi !== tune && !n.acc, gain: (n.acc ? 1.2 : 1) / together.length ** 0.2 }; }, short = n => n.stac ? 0.5 : 1; // marks in the sheet: accents louder, staccato half as long
 function sound(step) {
   const p = part(), held = pedalOn() && L.pedalSpan(p, step.t);
   if (held && Math.abs(held[0] - step.t) < 1e-6) Sound.pedal(true);
-  for (const n of step.notes) { const key = Math.max(0.5, L.secondsAt(p, n.t + n.d) - L.secondsAt(p, n.t)); Sound.play(n.midi, null, { key, ring: held ? 30 : key, ...touch(n, step.notes) }); }
+  for (const n of step.notes) { const key = Math.max(n.stac ? 0.2 : 0.5, (L.secondsAt(p, n.t + n.d) - L.secondsAt(p, n.t)) * short(n)); Sound.play(n.midi, null, { key, ring: held ? 30 : key, ...touch(n, step.notes) }); }
 }
 const hearing = () => ears && saved.wait; // Play is "Hear it" then: the app plays, the learner listens
 const here = () => at.mode === 'step' ? i : pos < 0 ? -1 : L.stepAt(list, pos);
@@ -503,7 +503,7 @@ function tick(dt) {
       if (t0 === null) zero = null;
       else { const z = t0 - secs(pos); zero = zero === null || Math.abs(z - zero) > 0.15 ? z : zero + (z - zero) * 0.03; } // smooths out uneven frames
       const when = b => zero === null ? null : zero + secs(b), due = b => b > sent && b <= ahead, foot = pedalOn();
-      for (const n of ns) if (due(n.t)) Sound.play(n.midi, when(n.t), { key: (secs(n.t + n.d) - secs(n.t)) * 0.92, ring: secs(n.t + (foot ? n.ring : n.d * 0.92)) - secs(n.t), ...touch(n, ns.filter(m => m.t === n.t)) });
+      for (const n of ns) if (due(n.t)) Sound.play(n.midi, when(n.t), { key: (secs(n.t + n.d) - secs(n.t)) * 0.92 * short(n), ring: secs(n.t + (foot ? n.ring : n.d * 0.92 * short(n))) - secs(n.t), ...touch(n, ns.filter(m => m.t === n.t)) });
       if (saved.click) for (const c of p.clicks ||= L.clicks(p)) if (due(c.t)) Sound.click(c.strong, when(c.t));
       if (saved.click && loop && ahead >= p.beats && zero !== null) for (const c of p.clicks) { // the next count-in, so the beat never stumbles between rounds
         const wait = secs(p.beats) + secs(c.t) - secs(-L.countIn(p)); if (c.t < 0 && c.t > early && wait <= secs(pos) + 0.3) { Sound.click(c.strong, zero + wait); early = c.t; }
@@ -649,10 +649,19 @@ function put(raw) { // add a song, or swap in a newer version of it, without dis
 }
 function drop(id) { const k = songs.findIndex(s => s.id === id); if (k >= 0) songs.splice(k, 1); delete saved.songs[id]; delete saved.at[id]; delete saved.speeds[id]; delete saved.likes[id]; delete saved.stars[id]; if (saved.last === id) saved.last = Object.keys(saved.at).pop() || ''; save(); if (!song) drawPlace(); }
 function checkBtn() {
-  const b = $('check'), job = Uploads.status(song?.id); b.hidden = !song?.mine; $('todo').hidden = b.hidden || !(job || song.unsure); if (b.hidden) return; $('todo').textContent = job ? '…' : song.unsure;
-  b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'} marked ?` : 'Fix a wrong note';
+  const b = $('check'), job = Uploads.status(song?.id); b.hidden = !editable(); $('sheetedit').hidden = b.hidden; $('todo').hidden = b.hidden || !(job || song.unsure); if (b.hidden) return; $('todo').textContent = job ? '…' : song.unsure;
+  b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'} marked ?` : 'Edit the sheet';
 }
-$('check').onclick = () => { if (playing || waiting) toggle(false); panel(null); if (Uploads.status(song.id)) return Uploads.show(); const s = list[here()]; Uploads.check(song.id, s?.notes[0].id ?? part().notes[0]?.id); };
+// The sheet can be edited in every song, not in warm-ups, the demo or the short pieces of the lessons.
+const editable = () => !!song && (song.mine || SONGS.some(s => s.id === song.id) && !song.warmup && !song.demo);
+$('check').onclick = $('sheetedit').onclick = () => { if (playing || waiting) toggle(false); panel(null); if (Uploads.status(song.id)) return Uploads.show(); deaf(); Uploads.edit(song); };
+// Where the learner is: bar from 0, beat in the bar, and a hand that plays there.
+function spotNow() { const p = part(), s = list[Math.max(0, here())], t = s?.t ?? 0, k = Math.max(0, p.bars.findLastIndex(b => b <= t + 1e-6)); return { bar: p.from - 1 + k, t: t - p.bars[k], hand: s?.notes[0]?.hand || 'right', began: here() >= 0 }; }
+// Back from the editor: the same part, hand and moment as before, now with the changed notes. An own copy of a built-in song takes over its place and speed.
+function backTo(id, spot, r) {
+  if (!song) return; if (id !== song.id) { saved.at[id] = range ? { ...at, bars: [range.from, range.to] } : { ...at }; if (saved.speeds[song.id]) saved.speeds[id] = saved.speeds[song.id]; save(); history.replaceState(null, '', `#${id}`); show(id); }
+  if (!r.changed) return loadPiano(); const p = part(), k = spot.bar + 1 - p.from; if (spot.began && at.mode === 'step' && k >= 0 && k < p.bars.length && list.length) { i = Math.max(0, L.stepAt(list, p.bars[k] + spot.t)); pos = list[i].t; } draw();
+}
 async function start() {
   Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); // don't wait for ever if the browser won't open its store
   setTimeout(() => Sheet.load().catch(() => {}), 1200); // fetched early, so a song opens at once
@@ -662,5 +671,5 @@ async function start() {
     const dt = Math.max(0, (t - before) / 1000); before = t; tick(dt);
   }; requestAnimationFrame(loop);
 }
-globalThis.App = { start, put, drop, busy: () => playing || waiting || !!ears || !!course || place === 'welcome' || !!Uploads.status() || !!document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName), go: id => { Sound.start(); if (location.hash.slice(1) === id) show(id); else location.hash = id; }, hand: () => saved.hand, redraw: () => { if (song) checkBtn(); }, play: m => { Sound.start(); Sound.load([...new Set([...(song?.whole.notes || []).map(n => n.midi), m])]).then(() => { Sound.stop(); Sound.play(m, null, { key: 1, ring: 1 }); }); } };
+globalThis.App = { start, put, drop, spot: spotNow, back: backTo, busy: () => playing || waiting || !!ears || !!course || place === 'welcome' || !!Uploads.status() || !!document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName), go: id => { Sound.start(); if (location.hash.slice(1) === id) show(id); else location.hash = id; }, hand: () => saved.hand, redraw: () => { if (song) checkBtn(); }, play: m => { Sound.start(); Sound.load([...new Set([...(song?.whole.notes || []).map(n => n.midi), m])]).then(() => { Sound.stop(); Sound.play(m, null, { key: 1, ring: 1 }); }); } };
 }

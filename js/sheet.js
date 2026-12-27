@@ -18,7 +18,7 @@ function split(ticks, rest) {
   }
   return out;
 }
-const timeOf = (size, pulse) => { const unit = pulse === 1.5 || pulse === 0.5 ? 8 : [4, 8, 16, 32].find(u => near(size * u / 4 % 1, 0) || near(size * u / 4 % 1, 1)) || 32; return [Math.max(1, Math.round(size * unit / 4)), unit]; };
+const timeOf = (size, pulse) => { const unit = pulse === 2 && near(size % 2, 0) ? 2 : pulse === 1.5 || pulse === 0.5 ? 8 : [4, 8, 16, 32].find(u => near(size * u / 4 % 1, 0) || near(size * u / 4 % 1, 1)) || 32; return [Math.max(1, Math.round(size * unit / 4)), unit]; };
 
 /* ---------- MusicXML ---------- */
 const struck = n => `${n.hand}:${round(n.t)}`, count = notes => notes.reduce((m, n) => m.set(struck(n), (m.get(struck(n)) || 0) + 1), new Map()); // how many notes a hand plays at once
@@ -62,7 +62,7 @@ function xml(song, part = song.whole, drawn = false) {
           if (p.rest) { out += `<note><rest/><duration>${p.ticks}</duration>${tail}${look}${ratio}<staff>${h + 1}</staff>${group && `<notations>${group}</notations>`}</note>`; continue; }
           p.notes.forEach(({ n, stop, start }, k) => {
             const s = n.spell || L.spell(n.midi, key, L.scale(key)), a = stop || !p.first, b = start || !p.end, finger = p.first && !stop && n.finger && (!alone || alone.has(struck(n))) ? `<technical><fingering>${n.finger}</fingering></technical>` : '';
-            const marks = (a ? '<tied type="stop"/>' : '') + (b ? '<tied type="start"/>' : '') + (k ? '' : group) + finger;
+            const marks = (a ? '<tied type="stop"/>' : '') + (b ? '<tied type="start"/>' : '') + (k ? '' : group) + (k || !p.first || stop || !(n.stac || n.acc) ? '' : `<articulations>${n.stac ? '<staccato/>' : ''}${n.acc ? '<accent/>' : ''}</articulations>`) + finger;
             out += `<note>${k ? '<chord/>' : ''}<pitch><step>${s.step}</step>${s.alter ? `<alter>${s.alter}</alter>` : ''}<octave>${s.octave}</octave></pitch><duration>${p.ticks}</duration>${a ? '<tie type="stop"/>' : ''}${b ? '<tie type="start"/>' : ''}${tail}${look}${ratio}<staff>${h + 1}</staff>${marks && `<notations>${marks}</notations>`}</note>`;
           });
         }
@@ -300,5 +300,5 @@ function createSheet(box) {
   const api = { show, at, size, clear, mark, flag, pedal, onpick: null, asked: null }; return api;
 }
 globalThis.createSheet = createSheet;
-globalThis.Sheet = { xml, keyOf: L.keyOf, load };
+globalThis.Sheet = { xml, keyOf: L.keyOf, load, split, tuplets, timeOf };
 }

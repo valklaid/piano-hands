@@ -10,7 +10,7 @@ function beats(r) {
 }
 // Symbols of one staff, split at bar lines: [{ groups: [{ d, notes, slur }], time, beats }]
 function bars(tokens, page) {
-  const out = [], key = tokens.find(t => /^keySig/.test(t.r)), sharps = key ? +key.r.split('_')[1] : 0; let bar = { groups: [], time: 0, grace: 0 }, join = false, oct = 0, clef = 0, first = null;
+  const out = []; const key = tokens.find(t => /^keySig/.test(t.r)), sharps = key ? +key.r.split('_')[1] : 0; let bar = { groups: [], time: 0, grace: 0 }, join = false, oct = 0, clef = 0, first = null;
   const usual = p => { const order = 'FCGDAEB', i = order.indexOf(p); return sharps > 0 ? (i < sharps ? 1 : 0) : sharps < 0 ? (6 - i < -sharps ? -1 : 0) : 0; };
   for (const t of tokens) {
     if (t.r === 'chord') { join = true; continue; }
@@ -27,11 +27,11 @@ function bars(tokens, page) {
     const named = t.p.length === 2 && STEP[t.p[0]] !== undefined, shift = LIFT[t.l] || 0; if (!named) { bar.lost = true; continue; }
     // A sign that differs from the key is where this reader slips most: it misses double sharps, for one.
     const odd = shift !== usual(t.p[0]), [pr, pp, pl, ps] = t.sure, second = /2$/.test(t.pos), doubt = Math.min(pr, pp, pl) < SURE || /Stop/.test(t.s) && ps < SURE || odd && (pl < 0.97 || Math.abs(sharps) > 4 && !shift);
-    g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, d, second, unsure: doubt, at: page?.(...t.at) });
+    g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, typed: { step: t.p[0], alter: shift, octave: +t.p[1] + (oct + clef) / 12 }, d, second, unsure: doubt, at: page?.(...t.at) });
     if (/slurStart/.test(t.s)) g.slur += 'a'; if (/slurStop/.test(t.s)) g.slur += 'z';
   }
   if (bar.groups.length) out.push(bar);
-  for (const b of out) b.beats = grid(b.groups.reduce((s, g) => s + Math.min(...g.ds), 0));
+  out.key = key ? sharps : null; for (const b of out) b.beats = grid(b.groups.reduce((s, g) => s + Math.min(...g.ds), 0));
   return out;
 }
 // When each group starts. One after the other, unless that overfills the bar and there are two voices: then each voice runs on its own.
@@ -64,7 +64,8 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
     l.right = right; if (l.left) l.left = left;
   }
   let flat = joined.flatMap(l => Array.from({ length: Math.max(l.right.length, l.left?.length || 0) }, (_, i) => ({ right: l.right[i], left: l.left?.[i], uneven: !!l.left && l.left.length !== l.right.length })));
-  const again = flat.some(b => b.right?.repeat); flat = flat.filter((b, i) => !(b.right?.drop || b.left?.drop) || i === flat.length - 1); // only the last ending is played
+  const signed = joined.flatMap(l => [l.right.key, l.left?.key]).filter(k => k !== null && k !== undefined && Math.abs(k) <= 7), key = signed.sort((a, b) => signed.filter(k => k === b).length - signed.filter(k => k === a).length)[0]; // most lines agree on the key signature
+  const over = {}, again = flat.some(b => b.right?.repeat); flat = flat.filter((b, i) => !(b.right?.drop || b.left?.drop) || i === flat.length - 1); // only the last ending is played
   flat.forEach((b, i) => { // the bar length comes from what most bars add up to, starting at each time signature
     const time = b.right?.time || b.left?.time; if (time || !i) {
       unit = time || 4; const next = flat.findIndex((q, j) => j > i && (q.right?.time || q.left?.time)), votes = new Map();
@@ -89,7 +90,7 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
         const tie = /z/.test(g.slur) && g.notes.filter(n => near(n.midi)).length * 2 >= g.notes.length, used = new Set(g.notes.map(n => n.midi)), now = [];
         for (const n of g.notes) {
           let o = tie && near(n.midi); if (tie && !o && n.unsure) o = [1, -1].filter(e => !used.has(n.midi + e)).map(e => near(n.midi + e)).find(Boolean);
-          const m = o ? o.n : { hand, midi: n.midi, bar, t: at[k], d: 0, ...(n.at ? { at: n.at.map(Math.round) } : {}) }; if (!o) notes.push(m);
+          const m = o ? o.n : { hand, midi: n.midi, bar, t: at[k], d: 0, typed: n.typed, ...(n.at ? { at: n.at.map(Math.round) } : {}) }; if (!o) notes.push(m);
           m.d = grid(m.d + n.d); if (n.unsure || bad) m.unsure = true; now.push([m.midi, { n: m, end: from + at[k] + n.d, group: g }]);
         }
         for (const [m, o] of now) keys.set(m, o); t = Math.max(t, at[k] + Math.min(...g.ds));
@@ -97,11 +98,11 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
       });
       long = Math.max(long, rest ? 0 : grid(t));
     }
-    sizes.push(Math.max(len, long)); from += sizes.at(-1); if (wrong) doubt.push(bar);
+    sizes.push(Math.max(len, long)); if (long > len + 1e-6) over[bar] = len; from += sizes.at(-1); if (wrong) doubt.push(bar);
   });
   if (graces) warnings.push(`${graces} small grace ${graces === 1 ? 'note was' : 'notes were'} left out to keep it simple.`);
   if (again) warnings.push('Repeats are played once.');
-  return { title, by: '', notes, bars: sizes, tempo: bpm ? [[1, bpm]] : [], pedal: [], pulse, warnings, doubt };
+  return { title, by: '', ...(key === undefined ? {} : { key }), over, notes, bars: sizes, tempo: bpm ? [[1, bpm]] : [], pedal: [], pulse, warnings, doubt };
 }
 globalThis.PictureSong = { song, bars };
 }

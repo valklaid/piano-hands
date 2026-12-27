@@ -69,12 +69,12 @@ function compile(raw) {
   const mine = hand => raw.notes ? raw.notes.map((n, id) => { const t = Math.round((starts[n.bar - 1] + n.t) * 960) / 960; return { ...n, id: n.id ?? id, t, d: n.d > 1 / 480 ? Math.round((starts[n.bar - 1] + n.t + n.d) * 960) / 960 - t : n.d }; }).filter(n => n.hand === hand).sort((a, b) => a.t - b.t) : parseHand(song[hand], hand, song, starts);
   const right = mine('right'), left = mine('left'), all = [...right, ...left].sort((a, b) => a.t - b.t);
   all.forEach((n, i) => { n.id ??= i; }); // so the sheet music and the note checker mean the same note
-  const key = raw.key ?? keyOf(all); nameNotes(all, key, raw.key !== undefined);
+  const key = raw.key ?? keyOf(all); nameNotes(all, key, raw.key !== undefined || raw.imported);
   // Pedal: as marked, or once a bar, or (with no marks) a fresh pedal whenever the left hand plays, which is where harmony changes.
   // For uploads that is only a suggestion, so it changes at most once a beat, and once a bar when there is no left hand.
-  const marked = Array.isArray(song.pedal) && (song.pedal.length > 0 || !song.imported), guessed = !!song.imported && !marked, everyBar = starts.slice(0, -1).map((t, i) => [t, starts[i + 1]]);
+  const marked = Array.isArray(song.pedal) && (song.pedal.length > 0 || !song.imported) || song.dry && song.pedal !== 'bar', guessed = !!song.imported && !marked, everyBar = starts.slice(0, -1).map((t, i) => [t, starts[i + 1]]);
   const lefts = [...new Set(left.map(n => n.t))].reduce((l, t) => { if (!guessed || !l.length || t - l.at(-1) > 1 - 1e-6) l.push(t); return l; }, []);
-  const pedal = marked ? song.pedal.map(([b0, t0, b1, t1]) => [starts[b0 - 1] + t0, starts[b1 - 1] + t1])
+  const pedal = marked ? (song.pedal || []).map(([b0, t0, b1, t1]) => [starts[b0 - 1] + t0, starts[b1 - 1] + t1])
     : song.pedal === 'bar' || guessed && !lefts.length ? everyBar : lefts.map((t, i) => [t, lefts[i + 1] ?? starts[bars]]);
   for (const n of all) { const p = pedal.find(([a, b]) => n.t >= a && n.t < b); n.ring = Math.max(n.d, p ? p[1] - n.t : 0); }
   const cut = (index, b0, b1) => { // bars b0 up to, not including, b1

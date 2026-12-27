@@ -73,7 +73,7 @@ function parse(src) {
           const midi = toMidi(val(p, 'step') + '4') + (+val(p, 'octave') - 4) * 12 + Math.round(+val(p, 'alter') || 0) + shift, hand = fixed || (+val(e, 'staff') > 1 ? 'left' : 'right');
           const ties = all(e, 'tie').map(x => x.at.type), voice = val(e, 'voice'), tied = ties.includes('stop') && [voice, ...Object.keys(open)].map(v => open[v]?.[hand + midi]).find(Boolean), finger = parseInt(deep(e, 'fingering')[0]?.text, 10);
           let n = tied; if (n) n.d += d;
-          else { n = { hand, midi, bar, t: grid(at), d }; if (finger >= 1 && finger <= 5) { n.finger = finger; n.marked = true; } notes.push(n); }
+          else { n = { hand, midi, bar, t: grid(at), d, ...(shift % 12 ? {} : { typed: { step: val(p, 'step'), alter: Math.round(+val(p, 'alter') || 0), octave: +val(p, 'octave') + shift / 12 } }) }; const how = deep(e, 'articulations')[0]?.kids.map(k => k.name) || []; if (how.includes('staccato') || how.includes('staccatissimo')) n.stac = true; if (how.includes('accent') || how.includes('strong-accent')) n.acc = true; if (finger >= 1 && finger <= 5) { n.finger = finger; n.marked = true; } notes.push(n); }
           for (const v in open) if (open[v][hand + midi] === n) delete open[v][hand + midi]; if (ties.includes('start')) (open[voice] ||= {})[hand + midi] = n;
         }
       }
