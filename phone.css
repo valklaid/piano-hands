@@ -12,14 +12,14 @@ button,.btn{min-height:44px;padding:0 13px;border-radius:11px;font-size:15px}.pi
 #tools{gap:0;margin-right:-6px}#tools button,#tools #listen{position:relative;overflow:visible;width:auto;min-width:54px;min-height:44px;padding:0 3px;display:grid;place-content:center;justify-items:center;gap:1px;font-size:11.500px;line-height:1.2;background:none;border-radius:10px}#tools svg{width:21px;height:21px}
 #tools :is(button,#listen)[aria-expanded=true],#tools #listen.lead{background:var(--main);color:var(--mainInk)}#tools #level{height:4px;border-radius:2px}
 #todo{top:-1px;right:2px;min-width:18px;height:18px;font-size:11px;line-height:18px}
-#sheetbox{height:clamp(140px,var(--want,0px),34vh)}#sheetbox #sheetbtn{min-height:40px;font-size:14px}#say #sheetbtn{display:none}#sheetbox #heard{bottom:54px}
+#sheetbox{height:clamp(140px,var(--want,0px),34vh)}#sheetbox #sheetbtn{min-height:40px;font-size:14px}#say #sheetbtn{display:none}#say{position:relative}#say #sheetedit{position:absolute;right:calc(var(--r) - 8px);top:3px;width:44px;padding:0;background:none;--lip:0px}#say:has(#sheetedit:not([hidden])){padding-right:calc(var(--r) + 40px)}#say #sheetedit span{display:none}#sheetbox #heard{bottom:54px}
 #say{display:flex;flex-direction:column;align-items:flex-start;gap:0;flex:0 1 auto;overflow-y:auto;min-height:62px;padding:7px var(--r) 6px var(--l)}#caption{font-size:16px;line-height:1.3}#tip{font-size:14px;line-height:1.35;margin-top:2px}#heard{font-size:15px;margin-top:2px}#heard b{width:21px;height:21px;font-size:13px}
 #stage{min-height:120px}
 footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:8px var(--r) 9px var(--l)}
 #stages button,#pedal,#speedbtn{min-height:40px;font-size:14px;padding:0 8px}#stages{grid-column:1}#stages button{flex:1 1 0;min-width:0}
-#speedbtn{display:flex;gap:5px;padding:0 10px;font-weight:600}#speedbtn b{font-weight:800}#speedbtn[aria-expanded=true]{background:var(--main);color:var(--mainInk)}
+#speedbtn{display:grid;place-content:center;justify-items:center;gap:0;padding:0 10px;font-weight:600;line-height:1.15}#speedbtn span{font-size:11.500px}#speedbtn b{font-weight:800;font-size:14px;white-space:nowrap}#speedbtn[aria-expanded=true]{background:var(--main);color:var(--mainInk)}
 #pedal{grid-column:3;grid-row:1;justify-self:auto;gap:3px;padding:0 7px}#pedal span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#pedal svg{width:20px;height:20px}#pedal small{min-width:40px;padding:1px 4px;font-size:12.500px}
-#go{grid-column:1/-1;gap:7px}#go button{flex:1;min-width:0!important;min-height:46px;padding:0 10px;font-size:16px;gap:6px}#go svg{width:19px;height:19px}#go #prev{flex:0 0 52px;padding:0}#play{flex:1!important}#next{flex:1.300!important}#onward{flex:1.800!important}
+#go{grid-column:1/-1;gap:7px}#go button{flex:1;min-width:0!important;min-height:46px;padding:0 10px;font-size:16px;gap:6px}#go svg{width:19px;height:19px}#go#go #prev{flex:0 0 52px;padding:0}#play{flex:1!important}#next{flex:1.300!important}#onward{flex:1.800!important}
 /* The four speeds and the BPM box open above the Speed button */
 #tempo{display:none;position:absolute;z-index:5;left:var(--l);right:var(--r);bottom:calc(100% - 4px);padding:6px;gap:6px;background:var(--panel);border-radius:15px;box-shadow:0 8px 30px #0006}#tempo.open{display:flex}
 #speeds{flex:1;background:var(--soft)}#speeds button{flex:1 1 0;min-height:44px;padding:0;font-size:15px}#bpm{margin:0;padding:2px 9px 2px 2px;grid-template-columns:50px auto;background:var(--soft)}
@@ -42,7 +42,7 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
 .practised h2{font-size:19px}.week li{height:50px}
 
 /* Narrow phones */
-@media(max-width:350px){#speedbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#tools button,#tools #listen{min-width:48px}#go button{font-size:15px}}
+@media(max-width:350px){#speedbtn{padding:0 7px}#tools button,#tools #listen{min-width:48px}#go button{font-size:15px}}
 /* One short line of words. The full sentence stays on the page for screen readers. */
 #words{display:flex}#brief{display:block;order:-1;font-size:14px;line-height:1.35;font-weight:700}#brief:empty,#say:not(.short) #brief>:not(.warn){display:none}#brief span{margin-right:12px;display:inline-block}#brief b{font-weight:800}#brief .right b{color:var(--rightText)}#brief .left b{color:var(--leftText)}#brief i{margin-left:4px;font-style:normal;font-weight:600;opacity:.8}
 #brief .warn::before{content:'!';display:inline-grid;place-items:center;width:15px;height:15px;margin-right:5px;border-radius:50%;background:var(--ink);color:var(--panel);font-size:11px;font-weight:800;line-height:1}
@@ -55,8 +55,8 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
 [data-view=lesson] #stages.glides::before{background:color-mix(in srgb,var(--ink) 20%,transparent)!important;box-shadow:inset 0 0 0 2px var(--ink)!important}[data-view=lesson] #stages button[aria-pressed=true]{color:var(--ink);background:none;font-weight:800}
 [data-view=lesson] #pedal[aria-pressed=true]{background:var(--panel);color:var(--ink)}#pedal#pedal small{background:none!important;color:inherit!important;padding:0;min-width:0}#pedal#pedal.down small{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 
-/* Short screens: the extra tip gives way to the hands */
-@media(max-height:600px){#tip{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#say{min-height:0;padding-block:5px}}
+/* Short screens: the extra tip gives way to the hands, and the sheet is edited from Practice */
+@media(max-height:600px){#say #sheetedit{display:none}#say:has(#sheetedit:not([hidden])){padding-right:var(--r)}#tip{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#say{min-height:0;padding-block:5px}}
 @media(max-height:480px){#stage{min-height:80px}#sheetbox{height:108px}#caption{font-size:14.500px}}
 
 /* Sideways: every button at the two sides, so the music and the hands get the whole height. The words lie along the bottom of the hands. */
@@ -65,12 +65,12 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
   [data-view=lesson]{position:relative;display:grid;grid-template:repeat(48,minmax(0,1fr))/calc(var(--l) + 58px) minmax(0,1fr) calc(var(--r) + 58px);padding-bottom:max(0px,env(safe-area-inset-bottom,0px) - 8px)}
   [data-view=lesson] :is(header,footer){display:contents}
   [data-view=lesson] :is(#back,#stages,#speedbtn,#pedal){grid-column:1;width:auto;min-width:0;min-height:0;margin:3px 6px 3px var(--l);padding:0}
-  [data-view=lesson] #back{grid-row:1/8}#stages{grid-row:8/28;display:flex;flex-direction:column}#stages button{flex:1 1 0;min-height:0;padding:0;font-size:13px}#speedbtn{grid-row:28/36;font-size:13.500px;place-content:center}#speedbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  [data-view=lesson] #back{grid-row:1/8}#stages{grid-row:8/28;display:flex;flex-direction:column}#stages button{flex:1 1 0;min-height:0;padding:0;font-size:13px}#speedbtn{grid-row:28/36}#speedbtn b{font-size:11.500px;letter-spacing:-.02em}#speedbtn span{font-size:0}#speedbtn i{font-size:11.500px}
   #pedal{grid-row:36/45;display:grid;place-content:center;justify-items:center;gap:0}#pedal#pedal small{font-size:12px;line-height:1.2}
   [data-view=lesson] #more{display:grid;place-content:center;grid-area:1/3/8/4;min-height:0;margin:3px var(--r) 3px 6px;padding:0;background:none;--lip:0px;position:relative}#more svg{width:24px;height:24px}
   #more:has(~#tools #listen.lead)::after,#more:has(~#tools #todo:not([hidden]))::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
   #go{grid-area:8/3/49/4;margin:3px var(--r) 6px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;min-height:0}
-  #go button{flex:0 1 58px!important;width:100%;min-height:40px;padding:2px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:12px;line-height:1.15;text-align:center;white-space:normal;overflow-wrap:anywhere}#go #prev{flex-basis:44px!important}#go #next{flex-basis:92px!important}#go #next svg{order:-1}#go #onward{flex-basis:112px!important}#go button[hidden]{display:none}
+  #go button{flex:0 1 58px!important;width:100%;min-height:40px;padding:2px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:12px;line-height:1.15;text-align:center;white-space:normal;overflow-wrap:anywhere}#go#go #prev{flex:0 1 44px!important}#go #next{flex-basis:92px!important}#go #next svg{order:-1}#go #onward{flex-basis:112px!important}#go button[hidden]{display:none}
   #sheetbox{grid-area:1/2/27/3;height:100%;margin:0}[data-sheet=only] #sheetbox{grid-row:1/49;height:100%;margin:0}
   [data-view=lesson] #stage{grid-area:27/2/49/3;height:100%;min-height:0}
   .sheet{padding:3px 0}.sheetpage.oneline{padding-bottom:14px}.sheetsides b{width:18px;height:18px;margin-top:2px;font-size:12px;border-radius:5px}

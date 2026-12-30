@@ -14,12 +14,29 @@ async function start() {
 }
 async function remove(id) { if (job?.rec.id === id) { stop(); $('upbox').close(); } recs.delete(id); App.drop(id); try { await Library.remove(id); } catch (e) { console.error(e); } }
 
-const rename = (id, title) => { const rec = recs.get(id), name = title.replace(/\s+/g, ' ').trim().slice(0, 80); if (!rec || !name) return; rec.raw.title = rec.made.title = name; if (rec.sheet) rec.sheet = { ...rec.sheet, title: name }; if (job?.rec === rec) $('upname').value = name; keep(rec); };
+const rename = (id, title) => { const rec = recs.get(id), name = title.replace(/\s+/g, ' ').trim().slice(0, 80); if (!rec || !name) return; if (name !== rec.raw.title && rec.speed) { rec.speed = null; rec.raw.paced = false; } rec.raw.title = rec.made.title = name; if (rec.sheet) rec.sheet = { ...rec.sheet, title: name }; if (job?.rec === rec) $('upname').value = name; keep(rec); };
 // What 100% speed means, for songs that didn't say: pictures, and files without a speed. set: the learner has chosen it.
-const speedOf = id => { const rec = recs.get(id); return rec?.raw.tempo && (rec.pages.length || rec.raw.paced || rec.raw.warnings?.some(w => /gives no speed/.test(w))) ? { bpm: rec.raw.tempo[0][1], set: !!rec.raw.paced } : null; };
-function setSpeed(id, bpm) { const rec = recs.get(id); if (!rec || !Number.isFinite(bpm)) return; bpm = Math.max(20, Math.min(300, bpm)); const k = bpm / (rec.raw.tempo?.[0]?.[1] || bpm), near = v => Math.max(20, Math.min(300, Math.round(v * k))); rec.raw.tempo = (rec.raw.tempo || [[1, bpm]]).map(([b, v], i) => [b, i ? near(v) : bpm]); rec.raw.paced = true; if (rec.sheet) rec.sheet = { ...rec.sheet, bars: rec.sheet.bars.map((b, i) => !i ? { ...b, tempo: bpm } : b.tempo ? { ...b, tempo: near(b.tempo) } : b) }; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); if (job?.rec === rec) { $('upbpm').value = bpm; typed = true; } keep(Library.make(rec, App.hand())); }
-let typed = false; // the speed in the upload window was typed by the learner
-$('upbpm').oninput = () => { typed = true; };
+const speedOf = id => { const rec = recs.get(id); return rec?.raw.tempo && (rec.pages.length || rec.raw.paced || rec.speed === null || rec.raw.warnings?.some(w => /gives no speed/.test(w))) ? { bpm: rec.raw.tempo[0][1], set: !!rec.raw.paced && rec.speed?.sure !== false, found: rec.speed?.bpm === rec.raw.tempo[0][1] ? rec.speed : null, seeking: seeking.has(id), none: rec.sought === rec.raw.title, off: !!rec.nosearch || !BpmLookup.worth(rec.raw.title), title: rec.raw.title } : null; };
+function setSpeed(id, bpm, from) { const rec = recs.get(id); if (!rec || !Number.isFinite(bpm)) return; bpm = Math.max(20, Math.min(300, bpm)); const k = bpm / (rec.raw.tempo?.[0]?.[1] || bpm), near = v => Math.max(20, Math.min(300, Math.round(v * k))); rec.raw.tempo = (rec.raw.tempo || [[1, bpm]]).map(([b, v], i) => [b, i ? near(v) : bpm]); rec.raw.paced = true; rec.speed = from; if (rec.sheet) rec.sheet = { ...rec.sheet, bars: rec.sheet.bars.map((b, i) => !i ? { ...b, tempo: bpm } : b.tempo ? { ...b, tempo: near(b.tempo) } : b) }; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); if (job?.rec === rec) { $('upbpm').value = bpm; typed = true; } keep(Library.make(rec, App.hand())); }
+let typed = false, found = null, asked = '', state = ''; // the upload window: the speed was typed by the learner, or found on the web, and the name it was looked up for
+$('upbpm').oninput = () => { typed = true; tell(''); };
+const tell = (text, link) => { $('upspeed').replaceChildren(text || UNREAD, ...(link ? [' ', el('a', { href: link[1], target: '_blank', rel: 'noopener', textContent: link[0] })] : [])); }, UNREAD = $('upspeed').textContent;
+// Looks up how fast a song goes by its name (js/bpm-lookup.js), for songs that don't say. Only the name is sent.
+const said = r => `${r.sure ? '' : 'About '}${r.bpm} BPM, found on`, web = t => ['Search the web for it', BpmLookup.searchUrl(t)];
+async function seekHere() { // while the pages are being read
+  const me = job, title = $('upname').value.trim(); if (!me || typed || title === asked) return; asked = title; state = ''; if (found) { found = null; $('upbpm').value = 100; } if (!BpmLookup.worth(title)) return tell('');
+  tell('Looking up how fast this song goes…'); const r = await BpmLookup.find(title); while (job === me && App.playing()) await new Promise(ok => setTimeout(ok, 500)); if (job !== me || asked !== title || typed) return; state = r.state;
+  if (r.state === 'found') { found = r; $('upbpm').value = r.bpm; tell(`${said(r)}`, [r.site, r.url]); } else tell(`${r.state === 'none' ? 'The speed wasn’t found' : 'The sheet may not say how fast it goes'}, so 100 is a guess. Type it if you know it.`, web(title));
+}
+$('upname').onchange = seekHere;
+const seeking = new Set();
+// again: the learner pressed the button. Otherwise each name is looked up once.
+async function seek(id, again) {
+  const rec = recs.get(id), own = speedOf(id), title = rec?.raw.title; if (!own || own.set || seeking.has(id) || job?.rec === rec || !again && rec.sought === title || !BpmLookup.worth(title)) return; seeking.add(id); App.redraw();
+  const r = await BpmLookup.find(title); while (recs.get(id) === rec && (Editor.isOpen() || App.playing())) await new Promise(ok => setTimeout(ok, 500)); // never change the speed under the learner's hands
+  seeking.delete(id); if (recs.get(id) !== rec) return; if (!['off', 'failed'].includes(r.state)) rec.sought = title; rec.nosearch = r.state === 'off';
+  if (r.state === 'found' && !speedOf(id)?.set && rec.raw.title === title) setSpeed(id, r.bpm, r); else { if (rec.sought) Library.put(rec).catch(() => {}); App.redraw(); }
+}
 
 /* ---------- reading ---------- */
 const nameOf = f => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'My sheet music';
@@ -62,7 +79,7 @@ function photo({ w, h, d }) { // the straightened page, kept so unsure notes can
 const stopped = why => Object.assign(new Error('The note reader stopped: ' + why), { reader: true });
 async function readPictures(files, title) {
   const me = job = { workers: [], stop: false, rec: fresh(title), read: 0, total: 0 }, rec = me.rec;
-  $('upname').value = rec.raw.title; $('upbpm').value = 100; typed = false; view('busy'); say('Looking for the lines of music…', 0.02); await paint(); if (me.stop) return;
+  $('upname').value = rec.raw.title; $('upbpm').value = 100; typed = false; found = null; asked = ''; tell(''); view('busy'); seekHere(); say('Looking for the lines of music…', 0.02); await paint(); if (me.stop) return;
   try {
     const lines = [], pdf = files.some(f => f.pdf); let blank = 0;
     for (const [n, f] of files.entries()) {
@@ -83,7 +100,7 @@ async function readPictures(files, title) {
     const grow = async () => {
       let n = 0; while (n < lines.length && lines[n].right && (lines[n].alone || lines[n].left)) n++; if (n <= me.read) return report(); me.read = n;
       const song = PictureSong.song(lines.slice(0, n), { title: $('upname').value.trim() || rec.raw.title, bpm: speed() }); if (!song.notes.length) return report();
-      rec.raw = { ...MusicXML.build(song), doubt: song.doubt, over: song.over, paced: typed }; rec.partial = n < lines.length ? [n, lines.length] : null; Library.make(rec, App.hand()); await keep(rec); if (me.stop) return; report();
+      rec.raw = { ...MusicXML.build(song), doubt: song.doubt, over: song.over, paced: typed || !!found }; rec.speed = !typed && found || undefined; rec.partial = n < lines.length ? [n, lines.length] : null; Library.make(rec, App.hand()); await keep(rec); if (me.stop) return; report();
       $('upfirst').hidden = !(rec.raw.bars >= 4 || !rec.partial);
     };
     const many = (navigator.hardwareConcurrency || 2) >= 6 && !(navigator.deviceMemory < 8) && all > 2; let second = null;
@@ -107,7 +124,7 @@ function view(v) {
 function say(text, part) { words = text; $('upsay').textContent = text; $('upbar').value = part; App.redraw(); }
 function fail(text) { job = null; view('fail'); $('upsay').textContent = text; $('upbox').querySelector('[data-again]').focus(); }
 function done(rec) {
-  if (job) { rec.raw.title = $('upname').value.trim() || rec.raw.title; rec.raw.tempo[0][1] = speed(); rec.raw.paced = typed; rec.partial = null; Library.make(rec, App.hand()); keep(rec); }
+  if (job) { rec.raw.title = $('upname').value.trim() || rec.raw.title; rec.raw.tempo[0][1] = speed(); if (found && asked !== rec.raw.title) { found = null; rec.raw.tempo[0][1] = 100; } rec.raw.paced = typed || !!found; rec.speed = !typed && found || undefined; if (asked === rec.raw.title && ['none', 'found'].includes(state)) rec.sought = asked; rec.nosearch = state === 'off'; rec.partial = null; Library.make(rec, App.hand()); keep(rec); }
   if (job?.blank) rec.blank = job.blank; const was = job; job = null; view('done'); if (was && !$('upbox').open) return App.redraw(); // the learner has started already: the sheet is shown the next time they open the song
   $('upbox').close(); confirm(rec.id);
 }
@@ -116,8 +133,8 @@ async function thumb(img, f) { try { if (!small.has(f)) small.set(f, f.file ? UR
 function order(files, title) {
   view('order'); const all = files, near = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); thumb(e.target, e.target.page); } }, { root: $('upbox'), rootMargin: '300px' });
   const draw = () => { $('uplist').replaceChildren(...files.map((f, i) => {
-    const img = el('img', { alt: '', page: f }), move = d => { [files[i], files[i + d]] = [files[i + d], files[i]]; draw(); }; near.observe(img);
-    return el('li', {}, img, el('span', { textContent: `Page ${i + 1}` }), el('button', { textContent: '↑', ariaLabel: `Move page ${i + 1} up`, disabled: !i, onclick: () => move(-1) }), el('button', { textContent: '↓', ariaLabel: `Move page ${i + 1} down`, disabled: i === files.length - 1, onclick: () => move(1) }), el('button', { textContent: '✕', ariaLabel: `Leave out page ${i + 1}`, onclick: () => { files = files.filter(x => x !== f); files.length ? draw() : (shut(), view('pick')); } }));
+    const img = el('img', { alt: '', page: f, draggable: false }), move = d => { [files[i], files[i + d]] = [files[i + d], files[i]]; draw(); }; near.observe(img);
+    return el('li', {}, el('button', { className: 'look', ariaLabel: `See page ${i + 1} large`, title: 'See it large', onclick: () => PageView.open({ files, at: i, small: q => small.get(q), from: k => $('uplist').children[k]?.querySelector('img') }) }, img), el('span', { textContent: `Page ${i + 1}` }), el('button', { textContent: '↑', ariaLabel: `Move page ${i + 1} up`, disabled: !i, onclick: () => move(-1) }), el('button', { textContent: '↓', ariaLabel: `Move page ${i + 1} down`, disabled: i === files.length - 1, onclick: () => move(1) }), el('button', { textContent: '✕', ariaLabel: `Leave out page ${i + 1}`, onclick: () => { files = files.filter(x => x !== f); files.length ? draw() : (shut(), view('pick')); } }));
   })); $('upread').textContent = files.length === 1 ? 'Read this page' : `Read these ${files.length} pages`; $('uplong').textContent = files.length > 5 ? `This takes about ${files.length} minutes. Leave out the pages you don’t need.` : ''; };
   $('uprange').hidden = all.length < 7; const [a, b] = [$('upfrom'), $('upto')]; a.max = b.max = all.length; a.value = 1; b.value = all.length; a.onchange = b.onchange = () => { const x = Math.max(1, Math.min(all.length, parseInt(a.value, 10) || 1)), y = Math.max(x, Math.min(all.length, parseInt(b.value, 10) || all.length)); a.value = x; b.value = y; files = all.slice(x - 1, y); draw(); };
   draw(); $('upread').onclick = () => { near.disconnect(); readPictures(files, title); };
@@ -159,5 +176,5 @@ addEventListener('dragover', e => { if (stops(e)) document.body.classList.add('d
 addEventListener('drop', e => { document.body.classList.remove('drop'); if (stops(e) && !job && !Editor.isOpen()) { const f = [...e.dataTransfer.files]; if (!box.open) show(); take(f); } });
 addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length && box.open && !job) take(f); });
 function show() { if (!job) view(mode === 'done' || mode === 'fail' ? 'pick' : mode); if (!box.open) box.showModal(); }
-globalThis.Uploads = { start, show, edit, ask, remove, rename, speedOf, setSpeed, refit, status: id => job && (!id || job.rec.id === id) ? { words, id: job.rec.id } : null };
+globalThis.Uploads = { start, show, edit, ask, remove, rename, speedOf, setSpeed, seek, refit, status: id => job && (!id || job.rec.id === id) ? { words, id: job.rec.id } : null };
 }

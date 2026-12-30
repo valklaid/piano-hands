@@ -138,7 +138,7 @@ globalThis.createStage = function (canvas) {
       k.pivot.rotation.x = k.down * (k.black ? 0.075 : 0.062);
       k.paint(k.color, k.tint);
       if (k.label) { // the letter moves along the key, just past the fingertip that is on it
-        const by = n || s, on = by ? hands[by.hand].tips.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * 0.6) : [], far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
+        const by = n || s, over = by ? hands[by.hand].tips : want.free && !k.black && !want.names ? Object.values(hands).filter(h => L.inStage({ hand: h.name }, want.stage)).flatMap(h => h.tips) : [], on = over.filter(t => Math.abs(t[0] - k.pivot.position.x) < KEY * (by ? 0.6 : 0.5)) /* while the lesson waits, the letters under resting fingers move too */, far = k.far = Math.max(-12.9, Math.min(k.black ? -8 : REST, ...on.map(t => t[2] - past)));
         k.at += (far - k.at) * (snap ? 1 : ease(12, dt)); k.label.position.z = 15 + k.at;
         const name = n?.name || L.letter(k.m), dot = k.m === 60 && !want.plain, up = !k.black && Names.note(name).length > 1 && REST - k.at > 0.4; if (!!n !== k.on || dot !== k.dot || k.style !== Names.style || up !== k.up) { k.up = up; k.on = !!n; k.dot = dot; k.style = Names.style; wear(k, name); if (k.black) labelSize(k, k.wide > 1 ? 0.58 : 0.72); }
         if (k.black) k.label.visible = !!n && !want.names && !want.hush.includes(k.m); else k.label.visible = (!want.names || want.names.includes(k.m)) && !want.hush.includes(k.m), labelSize(k, k.narrow < 0.8 ? 1 - (1 - k.narrow) * Math.min(1, (REST - k.at) / 1.2) : k.at < -7 ? 0.8 : 1); // between the black keys a white key is narrow

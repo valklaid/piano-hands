@@ -52,13 +52,13 @@ function show(id) {
   if (!song) { place = course ? 'learn' : Welcome.isNew(saved) ? 'welcome' : { songs: 'songs', learn: 'learn', options: 'settings' }[id] || 'home'; home = place === 'learn' ? '#learn' : '#songs'; }
   song ? stageBox.setAttribute('role', 'main') : stageBox.removeAttribute('role'); park(); document.body.dataset.view = song ? 'lesson' : course && Course.byId(course) ? 'course' : place;
   document.title = song ? `${song.title} · Piano hands` : ['home', 'welcome'].includes(place) ? 'Piano hands' : `${StartMenu.TITLES[place]} · Piano hands`;
-  $('title').textContent = song ? song.title : StartMenu.TITLES[place] || ''; $('where').textContent = '';
+  $('title').textContent = song ? song.title : StartMenu.TITLES[place] || ''; $('where').textContent = ''; $('where').hidden = true;
   for (const a of $('places').children) a.dataset.place === place && !song ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (place !== 'welcome' || song) Welcome.begin();
   if (song) {
     $('back').href = home; $('back').lastChild.textContent = home === '#learn' ? 'Learn' : 'Songs';
     const { bars, ...to } = L.placeIn(saved, song); at = to; // before refit, which may swap the song and saves the place
-    if (song.mine) Uploads.refit(id);
+    if (song.mine) { Uploads.refit(id); setTimeout(() => { if (song?.id === id) Uploads.seek(id); }, 800); }
     if (bars) range = { from: bars[0], to: bars[1], part: song.cut(bars[0], bars[1] + 1) };
     open(to, true); loadPiano();
     if (autoplay) toggle(true); else if (song.mine) setTimeout(() => { if (song?.id === id) Uploads.ask(id); }); autoplay = false; // the demo starts playing as soon as it is chosen
@@ -151,7 +151,7 @@ const offset = () => saved.sheet === 'only' ? song.whole.bars[part().from - 1] |
 sheet.onpick = t => { const b = t - offset(); if (b >= part().beats - 1e-6 || b < -1e-6) { open({ part: song.parts.length > 1 ? song.parts.length : 0, stage: at.stage, mode: at.mode }); jump(t); } else jump(b); }; new ResizeObserver(() => { if (song) sheet.size().catch(() => {}); }).observe($('sheet'));
 function score() {
   const v = song ? saved.sheet : ''; document.body.dataset.sheet = v; $('sheetbox').hidden = !v; $('sheetbox').setAttribute('role', v === 'only' ? 'main' : 'region'); $('sheetbtn').textContent = v === 'only' ? 'Show hands' : 'Full screen';
-  (v === 'only' ? $('sheetbox') : $('stage')).append($('count')); (v === 'only' ? $('sheetbox') : $('say')).append($('heard'), $('sheetbtn')); if (!phone.matches) $('sheetbtn').after($('listen')); else if ($('listen').parentNode !== $('tools')) $('tools').prepend($('listen')); if (!v) return sheet.clear(); signs();
+  (v === 'only' ? $('sheetbox') : $('stage')).append($('count')); (v === 'only' ? $('sheetbox') : $('say')).append($('heard')); if (v === 'only') $('sheetbox').append($('sheetedit'), $('sheetbtn')); else { if (phone.matches) $('say').append($('sheetedit'), $('sheetbtn')); else $('tools').prepend($('sheetedit'), $('sheetbtn')); } if (!phone.matches) $(v === 'only' ? 'sheetbox' : 'say').append($('listen')); else if ($('listen').parentNode !== $('tools')) $('tools').prepend($('listen')); if (!v) return sheet.clear(); signs();
   const only = v === 'only', w = $('sheet').clientWidth || innerWidth; sheet.show(song, only ? song.whole : part(), at.stage, { line: !only, zoom: only ? (w < 560 ? 1 : w < 900 ? 1.2 : 1.4) : undefined }).then(painted).catch(e => console.error(e));
 }
 sideways.addEventListener('change', () => { speedy(false); more(false); if (song) draw(); });
@@ -185,7 +185,7 @@ function draw() {
     b.onclick = () => open(whole ? { part: n, stage: 'both', mode: 'loop' } : { part: n, stage: L.stagesIn(song.parts[n])[0], mode: 'step' });
     b.ariaLabel = `${whole ? 'Whole song' : `Part ${n + 1}`}${ok ? ', learned' : ''}`; b.setAttribute('aria-pressed', n === at.part && !range);
   });
-  $('where').textContent = range ? `Bars ${range.from} to ${range.to}` : names === 1 ? '' : at.part === names ? 'Whole song' : `Part ${at.part + 1} of ${names}`;
+  const spotName = range ? `Bars ${range.from} to ${range.to}` : names === 1 ? '' : at.part === names ? 'Whole song' : `Part ${at.part + 1} of ${names}`; if ($('where').textContent !== spotName) { $('where').textContent = spotName; $('where').ariaLabel = `${spotName}, choose a part`; } $('where').hidden = !spotName;
   const short = innerWidth <= 1340 || sideways.matches;
   picks('stages', [['right', short ? 'Right' : 'Right hand', 'Right hand'], ['left', short ? 'Left' : 'Left hand', 'Left hand'], ['both', short ? 'Both' : 'Both hands', 'Both hands']].filter(([v]) => L.stagesIn(p).includes(v)), at.stage, stage => open({ ...at, stage, mode: range ? at.mode : 'step' }, true));
   picks('modes', [['step', 'Step'], ['loop', 'Loop']], at.mode, mode => open({ ...at, mode }, true));
@@ -197,7 +197,8 @@ function draw() {
   picks('speeds', [[0.25, '25%', '25%, quarter speed'], [0.5, '50%', '50%, half speed'], [0.75, '75%', '75%, three-quarter speed'], [1, '100%', '100%, the song\'s own speed']], speedNow(), v => { setSpeed(v); setTimeout(() => speedy(false), still.matches ? 0 : 240); }); // the highlight arrives before the box goes
   const own = Uploads.speedOf(song.id); $('ownspeed').hidden = !own; if (own && document.activeElement !== $('ownbpm')) $('ownbpm').value = own.bpm;
   $('letters').setAttribute('aria-pressed', saved.letters);
-  $('bpmnote').textContent = own ? `${own.set ? 'You chose what 100% means.' : `Nobody told the app how fast this song goes, so 100% is a guess: ${own.bpm} BPM. Type the real speed if you know it.`}` : p.tempo.length > 1 ? 'This song changes speed. All its speeds move together.' : `The song's own speed is ${L.bpmAt(p, 0, 1)} BPM.`;
+  $('bpmnote').replaceChildren(...(own?.found ? [`${own.found.sure ? '' : 'About '}${own.bpm} BPM, found on `, el('a', { href: own.found.url, target: '_blank', rel: 'noopener', textContent: own.found.site }), '. Type another number if you like.'] : [own ? own.set ? 'You chose what 100% means.' : own.seeking ? 'Looking up how fast this song goes…' : `${own.none ? 'The web gave no clear answer' : 'The sheet doesn’t say how fast this song goes'}, so 100% is a guess: ${own.bpm} BPM. Type the real speed if you know it.` : p.tempo.length > 1 ? 'This song changes speed. All its speeds move together.' : `The song's own speed is ${L.bpmAt(p, 0, 1)} BPM.`]));
+  const guess = own && !own.set && !own.seeking; $('bpmfind').hidden = !guess || own.off; $('bpmfind').textContent = own?.none ? 'Look again' : 'Look up the speed'; $('bpmweb').hidden = !guess || !(own.off || own.none) || !BpmLookup.worth(own.title); if (guess) $('bpmweb').href = BpmLookup.searchUrl(own.title);
   $('pedal').setAttribute('aria-pressed', pedalOn());
 
   let text, tip = '';
@@ -208,10 +209,10 @@ function draw() {
     if (last && step && !playing) text += ' This is the last note.';
   } else if (!playing && step) text = L.describe(step);
   else {
-    text = (range && !passes ? `Looping ${range.from === range.to ? 'bar ' + range.from : `bars ${range.from} to ${range.to}`}. ` : '') + (passes ? `Played ${passes === 1 ? 'once' : passes + ' times'}. Keep going until it feels easy, then move on.` : `Count ${COUNTS[L.counts(p)] || L.counts(p)} beats, then play along with ${at.stage === 'both' ? '' : 'the '}${STAGE[at.stage]}.`);
+    text = (range && !passes ? `Looping ${range.from === range.to ? 'bar ' + range.from : `bars ${range.from} to ${range.to}`}. ` : '') + (passes ? `Played ${passes === 1 ? 'once' : passes + ' times'}. Keep going until it feels easy, then move on.` : `${playing ? 'Count' : 'Press Play, count'} ${COUNTS[L.counts(p)] || L.counts(p)} beats, then play along with ${at.stage === 'both' ? '' : 'the '}${STAGE[at.stage]}.`);
   }
   if (pedalOn() && !finished && !playing) tip = i < 0 && at.mode === 'step' ? `${song.guessed ? 'Your file has no pedal marks, so the app suggests when to press.' : tip} Use the pedal on the right, with your right foot.`.trim() : step ? L.pedalText(p, step.t) : tip;
-  else if (own && !own.set && i < 0 && at.mode === 'step' && !finished) tip = 'Pictures don\'t say how fast to play. Set what 100% means under Practice.';
+  else if (own && !own.set && i < 0 && at.mode === 'step' && !finished) tip = own.seeking ? 'Looking up how fast this song goes…' : `This sheet doesn’t say how fast to play, so ${own.bpm} BPM is a guess. You can change it under Practice.`;
   const shown = step && (at.mode === 'step' || !playing), due = finished ? null : shown ? step : i < 0 && at.mode === 'step' ? list[0] : null; words(due, !shown, text, finished ? '' : reachShort(p, shown ? step : null));
   const reach = !finished && reachText(p, step && !playing ? step : null); if (reach) tip = `${reach} ${step ? tip : ''}`.trim();
   if (loaded < 1 && !waiting && i >= 0 && !saved.mute && !reach) tip = 'The piano sound is still loading.';
@@ -226,17 +227,18 @@ function draw() {
   const name = range ? partName() : to && (to.part === song.parts.length ? 'Next: whole song' : to.mode === 'loop' ? 'Now loop it' : to.part !== at.part ? `Next: part ${to.part + 1}` : `Next: ${STAGE[to.stage]}`);
   const ready = finished || (loop ? passes > 0 && !(busy && n > 0) : last && !playing && !busy);
   const had = document.activeElement;
-  $('prev').hidden = play.hidden = finished; $('prev').disabled = busy ? n < 1 : n < 0;
+  $('prev').hidden = play.hidden = finished; $('again').hidden = !finished; const up = faster(); $('again').textContent = up ? `Again at ${L.percent(up)}` : 'Play it again'; $('prev').disabled = busy ? n < 1 : n < 0;
   const hear = ears && saved.wait;
   const face = waiting ? `Loading ${Math.round(loaded * 100)}%` : (playing ? PAUSE : PLAY) + `<span>${playing ? 'Pause' : hear ? 'Hear it' : 'Play'}</span>`; if (play.face !== face) play.innerHTML = play.face = face; play.ariaLabel = playing ? 'Pause' : hear ? 'Hear it' : 'Play';
   next.hidden = finished || ready && !busy; if (ready && busy) $('prev').hidden = true; next.disabled = n >= list.length - (judge && paced() && !judge.done ? 0 : 1); next.firstChild.textContent = judge && paced() ? 'Skip' : 'Next';
   on.hidden = !ready; on.textContent = finished ? 'Choose another song' : name || 'Finish song';
-  on.className = ready ? 'lead' : ''; play.className = loop && !ready ? 'lead' : ''; next.className = loop ? '' : 'lead'; $('prev').className = '';
+  const run = loop || playing; on.className = ready ? 'lead' : ''; play.className = run && !ready ? 'lead' : ''; next.className = run ? '' : 'lead'; $('prev').className = '';
   if (had?.parentElement === $('go') && (had.disabled || had.hidden)) [on, next, play].find(b => !b.hidden && !b.disabled)?.focus({ preventScroll: true }); // a button that goes away hands the keyboard to the next one
 }
 // On a phone: one short line, such as "Right 1 2 3 5, hold 6 beats". The full sentence stays for screen readers. A warning about a stretch shows even when the words are hidden.
 function words(step, first, text, warn) {
-  const line = step ? L.brief(step).map(b => el('span', { className: b.hand }, el('b', { textContent: STAGE[b.hand].split(' ')[0].replace(/^./, c => c.toUpperCase()) }), ` ${b.fingers.join(' ')} `, el('i', { textContent: first ? '' : b.hold ? `hold ${b.hold}` : 'keep down' }))) : [];
+  const one = step?.notes.length === 1 && !step.held.length ? step.notes[0] : null; // one note: there is room for its letter
+  const line = step ? L.brief(step).map(b => el('span', { className: b.hand }, el('b', { textContent: STAGE[b.hand].split(' ')[0].replace(/^./, c => c.toUpperCase()) }), ` ${b.fingers.join(' ')} `, one ? `on ${Names.note(L.letter(one.midi))} ` : '', el('i', { textContent: first ? '' : b.hold ? `hold ${b.hold}` : 'keep down' }))) : [];
   if (first && line.length) line.unshift(el('span', {}, el('i', { textContent: 'Get ready' })));
   $('brief').replaceChildren(...(warn ? [el('span', { className: 'warn', textContent: warn })] : []), ...line); $('say').classList.toggle('short', !!line.length); $('say').classList.toggle('empty', !saved.words && !warn && !finished); $('say').classList.toggle('over', finished);
   document.body.dataset.words = saved.words ? 'on' : 'off'; $('words').setAttribute('aria-pressed', saved.words);
@@ -314,7 +316,7 @@ function listening(kind) { // kind: 'microphone', 'cable' or '' for off
   const was = ears; ears = kind; judged = ''; ended = false; if (!kind) { settle(); judge = null; verdicts.clear(); tell('', ''); if (song) painted(); }
   document.body.classList.toggle('hearing', !!kind); $('listen').children[1].textContent = kind ? 'Listening' : 'Listen'; $('listen').classList.toggle('lead', !!kind); $('level').style.scale = '0 1';
   $('mic').textContent = kind === 'microphone' ? 'Stop listening' : 'Listen with the microphone'; $('cable').textContent = kind === 'cable' ? 'Stop using the cable keyboard' : 'Use a cable keyboard';
-  if (song && was !== kind) { if (playing || waiting) toggle(false); draw(); }
+  if (song && was !== kind) { if (playing || waiting) toggle(false); if (kind && finished) return open({ ...at }); draw(); } // turned on at the end of a song: from the start, so there is something to hear
 }
 function deaf() { Listen.stop(); Midi.close(); if (ears) listening(''); }
 function earSwitches() {
@@ -362,10 +364,11 @@ function recolour(d) { Colours.choose(saved, Colours.step(saved.paint, d, saved.
 
 /* ---------- BPM and pedal ---------- */
 const spot = () => at.mode === 'step' && !playing ? Math.max(0, list[i]?.t ?? 0) : Math.max(0, pos);
-let shownBpm = 0;
+const faster = () => [0.25, 0.5, 0.75, 1].find(v => v > speedNow() + 0.01); // the next speed up, offered at the end of a song
+let shownBpm = 0; const guessed = () => { const own = Uploads.speedOf(song.id); return own && !own.set; }; // nobody has said how fast this song goes
 function showTempo() {
   const b = L.bpmAt(part(), spot(), speedNow()); shownBpm = b;
-  if (document.activeElement !== $('bpmnum')) $('bpmnum').value = b; $('pct').textContent = $('speedbtn').lastElementChild.textContent = L.percent(speedNow()); $('bpmslide').value = b;
+  if (document.activeElement !== $('bpmnum')) $('bpmnum').value = b; $('pct').textContent = `of ${L.bpmAt(part(), spot(), 1)}${guessed() ? '?' : ''}`; $('speedbtn').lastElementChild.textContent = `${b} BPM${guessed() ? '?' : ''}`; $('speedbtn').querySelector('i').textContent = L.percent(speedNow()); $('bpmslide').value = b;
 }
 // On a phone the speeds open above the Speed button.
 function speedy(open) { const box = $('tempo'), was = box.classList.contains('open'); if (open === was) return; box.classList.toggle('open', open); $('speedbtn').setAttribute('aria-expanded', open); if (!open && box.contains(document.activeElement)) $('speedbtn').focus({ preventScroll: true }); }
@@ -505,8 +508,8 @@ function tick(dt) {
       else { const z = t0 - secs(pos); zero = zero === null || Math.abs(z - zero) > 0.15 ? z : zero + (z - zero) * 0.03; } // smooths out uneven frames
       const when = b => zero === null ? null : zero + secs(b), due = b => b > sent && b <= ahead, foot = pedalOn();
       for (const n of ns) if (due(n.t)) Sound.play(n.midi, when(n.t), { key: (secs(n.t + n.d) - secs(n.t)) * 0.92 * short(n), ring: secs(n.t + (foot ? n.ring : n.d * 0.92 * short(n))) - secs(n.t), ...touch(n, ns.filter(m => m.t === n.t)) });
-      if (saved.click) for (const c of p.clicks ||= L.clicks(p)) if (due(c.t)) Sound.click(c.strong, when(c.t));
-      if (saved.click && loop && ahead >= p.beats && zero !== null) for (const c of p.clicks) { // the next count-in, so the beat never stumbles between rounds
+      if (saved.click || loop && pos < 0) for (const c of p.clicks ||= L.clicks(p)) if (due(c.t) && (saved.click || c.t < 0)) Sound.click(c.strong, when(c.t));
+      if (loop && ahead >= p.beats && zero !== null) for (const c of p.clicks ||= L.clicks(p)) { // the next count-in, so the beat never stumbles between rounds
         const wait = secs(p.beats) + secs(c.t) - secs(-L.countIn(p)); if (c.t < 0 && c.t > early && wait <= secs(pos) + 0.3) { Sound.click(c.strong, zero + wait); early = c.t; }
       }
       if (saved.backing && Backing.ready() && zero !== null) {
@@ -558,6 +561,8 @@ $('play').onclick = () => toggle();
 $('next').onclick = () => goTo(here() + 1);
 $('prev').onclick = () => goTo(here() - 1);
 $('onward').onclick = () => { Sound.start(); finished ? (location.hash = home) : advance(); };
+$('again').onclick = () => { const up = faster(); if (up) saved.speeds[song.id] = up; open({ ...at }); toggle(true); }; $('where').onclick = () => { if (sideways.matches) more(false); panel('practice'); };
+$('bpmfind').onclick = () => Uploads.seek(song.id, true);
 $('letters').onclick = () => { saved.letters = !saved.letters; save(); document.body.dataset.letters = saved.letters ? 'on' : 'off'; draw(); };
 $('ownbpm').onchange = e => { const v = parseInt(e.target.value, 10); if (v) Uploads.setSpeed(song.id, Math.max(20, Math.min(300, v))); else draw(); };
 $('mute').onclick = () => { saved.mute = !saved.mute; save(); Sound.mute(saved.mute); draw(); };
@@ -606,9 +611,9 @@ $('bpmnum').onchange = e => { const b = parseInt(e.target.value, 10); if (b) set
 $('bpmnum').onkeydown = e => { if (e.key === 'Enter') { e.target.blur(); speedy(false); } };
 addEventListener('focusin', e => { if (e.target.type === 'number') requestAnimationFrame(() => { if (document.activeElement === e.target) e.target.select(); }); }); // typing replaces the old number
 $('speedbtn').onclick = () => { const open = !$('tempo').classList.contains('open'); panel(null); speedy(open); };
-addEventListener('pointerdown', e => { if (!e.target.closest?.('#tempo,#speedbtn')) speedy(false); if (!e.target.closest?.('#tools,#more')) more(false); });
+addEventListener('pointerdown', e => { if (!e.target.closest?.('#tempo,#speedbtn')) speedy(false); if (!e.target.closest?.('#tools,#more,#name')) more(false); });
 $('more').onclick = () => { const open = !$('tools').classList.contains('open'); panel(null); more(open); if (open) $('listen').focus({ preventScroll: true }); };
-$('stage').addEventListener('pointerdown', () => panel(null));
+for (const k of ['stage', 'sheetbox']) $(k).addEventListener('pointerdown', () => panel(null));
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { speedy(false); more(false); }
@@ -643,15 +648,15 @@ new MutationObserver(paint).observe(document.documentElement, { attributes: true
 const sameNotes = (a, b) => a.beats === b.beats && JSON.stringify([a.notes, a.tempo, a.bars]) === JSON.stringify([b.notes, b.tempo, b.bars]);
 function put(raw) { // add a song, or swap in a newer version of it, without disturbing a part being practised
   const s = L.compile(raw), k = songs.findIndex(o => o.id === s.id), old = songs[k]; if (k < 0) songs.push(s); else songs[k] = s;
-  if (song?.id !== s.id) { if (!song && place !== 'welcome') drawPlace(); return; }
-  settle(); const was = part(); if (range?.to > s.count) range = null; const whole = at.part >= old.parts.length, cut = !!range, n = s.parts.length === 1 ? 0 : whole ? s.parts.length : Math.min(at.part, s.parts.length), now = cut ? s.cut(range.from, range.to + 1) : s.parts[n] || s.whole, same = sameNotes(was, now); if (!same) range = null;
+  if (song?.id !== s.id) { if (!song && !course && place !== 'welcome') drawPlace(); return; }
+  settle(); const was = part(); if (range?.to > s.count) range = null; const whole = at.part >= old.parts.length, cut = !!range, n = s.parts.length === 1 ? 0 : whole ? s.parts.length : Math.min(at.part, s.parts.length), now = cut ? s.cut(range.from, range.to + 1) : s.parts[n] || s.whole, same = sameNotes(was, now), pace = !same && sameNotes({ ...was, tempo: 0 }, { ...now, tempo: 0 }); if (pace && cut) range = { ...range, part: now }; else if (!same) range = null; // only the speed changed: the chosen bars stay
   if (same) { if (cut) {} else if (whole) s.whole = was; else s.parts[n] = was; }
-  song = s; at = { ...at, part: n }; saved.at[s.id] = range ? { ...at, bars: [range.from, range.to] } : at; save(); $('title').textContent = s.title; loadPiano(); judged = ''; if (same) { score(); draw(); } else { const keep = i; open(at); if (at.mode === 'step') i = Math.min(keep, list.length - 1); draw(); }
+  song = s; at = { ...at, part: n }; saved.at[s.id] = range ? { ...at, bars: [range.from, range.to] } : at; save(); $('title').textContent = s.title; loadPiano(); judged = ''; if (same) { score(); draw(); } else { const keep = i; open(at, pace); if (at.mode === 'step') i = Math.min(keep, list.length - 1); draw(); }
 }
 function drop(id) { const k = songs.findIndex(s => s.id === id); if (k >= 0) songs.splice(k, 1); delete saved.songs[id]; delete saved.at[id]; delete saved.speeds[id]; delete saved.likes[id]; delete saved.stars[id]; if (saved.last === id) saved.last = Object.keys(saved.at).pop() || ''; save(); if (!song) drawPlace(); }
 function checkBtn() {
-  const b = $('check'), job = Uploads.status(song?.id); b.hidden = !editable(); $('sheetedit').hidden = b.hidden; $('todo').hidden = b.hidden || !(job || song.unsure); if (b.hidden) return; $('todo').textContent = job ? '…' : song.unsure;
-  b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'} marked ?` : 'Edit the sheet';
+  const b = $('check'), job = Uploads.status(song?.id); b.hidden = !editable(); $('sheetedit').hidden = b.hidden; $('todo').hidden = b.hidden || !(job || song.unsure); if (b.hidden) return; $('todo').textContent = job ? '…' : song.unsure; b.classList.toggle('calls', !!(job || song.unsure));
+  b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'} marked ?` : 'Edit the sheet'; const top = b.classList.contains('calls'); if (top !== (b.previousElementSibling?.className === 'ptop')) top ? $('practicebox').querySelector('.ptop').after(b) : $('hands').before(b); // first only when it needs the learner
 }
 // The sheet can be edited in every song, not in warm-ups, the demo or the short pieces of the lessons.
 const editable = () => !!song && (song.mine || SONGS.some(s => s.id === song.id) && !song.warmup && !song.demo);
@@ -672,5 +677,5 @@ async function start() {
     const dt = Math.max(0, (t - before) / 1000); before = t; tick(dt);
   }; requestAnimationFrame(loop);
 }
-globalThis.App = { start, put, drop, spot: spotNow, back: backTo, busy: () => playing || waiting || !!ears || !!course || place === 'welcome' || !!Uploads.status() || !!document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName), go: id => { Sound.start(); if (location.hash.slice(1) === id) show(id); else location.hash = id; }, hand: () => saved.hand, redraw: () => { if (song) checkBtn(); }, play: m => { Sound.start(); Sound.load([...new Set([...(song?.whole.notes || []).map(n => n.midi), m])]).then(() => { Sound.stop(); Sound.play(m, null, { key: 1, ring: 1 }); }); } };
+globalThis.App = { start, put, drop, spot: spotNow, back: backTo, playing: () => playing || waiting, busy: () => playing || waiting || !!ears || !!course || place === 'welcome' || !!Uploads.status() || !!document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName), go: id => { Sound.start(); if (location.hash.slice(1) === id) show(id); else location.hash = id; }, hand: () => saved.hand, redraw: () => { if (!song) return; const e = document.activeElement, typed = /^bar(from|to)$/.test(e?.id) && e.value; draw(); if (typed) e.value = typed; }, play: m => { Sound.start(); Sound.load([...new Set([...(song?.whole.notes || []).map(n => n.midi), m])]).then(() => { Sound.stop(); Sound.play(m, null, { key: 1, ring: 1 }); }); } };
 }

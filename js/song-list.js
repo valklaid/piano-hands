@@ -33,13 +33,13 @@ function cover(s) {
 // What a song's card says: its level and length, then how far the learner got.
 function facts(s, info) {
   const n = info.doneIn(s), count = s.parts.length;
-  return { level: s.level, long: Lesson.lengthText(s), far: s.partial ? `${s.partial[0]} of ${s.partial[1]} lines read` : s.unsure ? `${s.unsure} to check` : n === count ? 'Learned' : n ? `${n} of ${count} parts` : info.started(s) ? 'Started' : '' };
+  const guess = s.mine && globalThis.Uploads?.speedOf(s.id); return { level: s.level, long: Lesson.lengthText(s), bpm: `${Lesson.bpmAt(s.whole, 0, 1)} BPM${guess && !guess.set ? '?' : ''}`, far: s.partial ? `${s.partial[0]} of ${s.partial[1]} lines read` : s.unsure ? `${s.unsure} to check` : n === count ? 'Learned' : n ? `${n} of ${count} parts` : info.started(s) ? 'Started' : '' };
 }
 function card(s, info, go, redo) {
   if (editing === s.id) return edit(s, go, redo);
   const f = facts(s, info), n = s.parts.length, part = n ? s.parts.filter((_, p) => info.partDone(s, p)).length / n : 0;
   const paper = el('span', { className: 'cover', ariaHidden: 'true' }), bar = el('i', { className: 'far' }); paper.innerHTML = cover(s); bar.style.setProperty('--far', part); paper.append(bar);
-  const b = el('button', { className: 'song', value: s.id, onclick: () => go.open(s.id) }, paper, el('strong', { textContent: s.title }), el('span', { className: 'facts' }, el('span', { textContent: `${f.level}, ${f.long}` }), f.far && el('span', { className: 'got', textContent: f.far })), info.saved.stars[s.id] && Rewards.badge(info.saved.stars[s.id]));
+  const b = el('button', { className: 'song', value: s.id, onclick: () => go.open(s.id) }, paper, el('strong', { textContent: s.title }), el('span', { className: 'facts' }, el('span', { textContent: `${f.level}, ${f.long}, ${f.bpm}` }), f.far && el('span', { className: 'got', textContent: f.far })), info.saved.stars[s.id] && Rewards.badge(info.saved.stars[s.id]));
   const on = hearted(info.saved, s), like = el('button', { id: `like-${s.id}`, className: 'like', ariaLabel: `Favourite: ${s.title}`, title: 'Favourite', onclick: () => go.like(s.id) }); like.innerHTML = HEART; like.setAttribute('aria-pressed', on);
   const pen = s.mine && el('button', { id: `edit-${s.id}`, className: 'pen', ariaLabel: `Rename or remove ${s.title}`, title: 'Rename or remove', onclick: () => { editing = s.id; draft = null; redo(); const box = document.getElementById('newname'); box?.focus(); box?.select(); } }); if (pen) pen.innerHTML = DOTS;
   return el('div', { className: s.mine ? 'item mine' : 'item' }, b, el('div', { className: 'corner' }, pen, like));

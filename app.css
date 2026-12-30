@@ -43,7 +43,7 @@ input[type=number]{font:800 20px/1 "Be Vietnam Pro",system-ui,sans-serif;text-al
 header{display:flex;align-items:center;gap:14px;padding:10px var(--r) 9px var(--l)}
 #name{flex:1;display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
 h1{font-size:22px;font-weight:800;line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
-#where{font-weight:600;font-size:15px}
+#where{position:relative;font-weight:600;font-size:15px;color:inherit;min-height:0;padding:0 3px 0 0;gap:6px;border-radius:6px;white-space:nowrap}#where::before{content:'';position:absolute;inset:-14px 0}#where::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px}
 #tools{display:flex;gap:8px}#tools button{position:relative}
 #tools button[aria-expanded=true]{background:var(--main);color:var(--mainInk)}
 #todo{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--leftChip);color:#fff;font:800 13px/22px "Be Vietnam Pro",sans-serif}
@@ -90,7 +90,7 @@ footer{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;
 #parts{display:flex;flex-wrap:wrap;gap:6px}#parts button{min-width:46px;gap:5px}#parts svg{width:16px;height:16px;stroke-width:3.400}
 .line{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;gap:8px;align-items:center}.line label{display:grid;justify-items:center;font-size:13px;font-weight:600;line-height:1.1}.line button{padding:0}
 .vol{display:grid;grid-template-columns:1fr auto;font-weight:600}.vol input{grid-column:1/-1}.vol output{font-weight:800}
-#check{background:var(--leftChip)!important;color:#fff}
+#check.calls{background:var(--leftChip)!important;color:#fff}
 
 /* Hand type menu */
 #handbox{color:inherit;background:var(--ground);border:0;border-radius:22px;padding:0;width:min(1000px,calc(100vw - 24px));height:min(680px,calc(100dvh - 24px));max-width:none;max-height:none;overflow:hidden}
@@ -144,7 +144,7 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 #upfields{grid-template-columns:minmax(0,1fr) 130px;gap:6px 12px;margin-top:18px}#upfields p{grid-column:1/-1;font-size:14px}#upfields label{font-weight:600;font-size:15px}
 #upfields input{display:block;width:100%;height:46px;margin-top:4px;padding:0 12px;font:600 17px "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--panel);border:0;border-radius:10px}
 
-#uplist{list-style:none;margin:0;padding:0;display:grid;gap:8px}#uplist li{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:10px;padding:8px}#uplist img{width:52px;height:64px;object-fit:cover;object-position:top;border-radius:4px}#uplist span{flex:1;font-weight:600}#uplist button{width:44px;padding:0;background:var(--soft)}
+#uplist{list-style:none;margin:0;padding:0;display:grid;gap:8px}#uplist li{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:10px;padding:8px}#uplist .look{width:60px;height:76px;padding:0;background:none;border-radius:6px;flex:none;--lip:0px}#uplist img{display:block;width:60px;height:76px;object-fit:cover;object-position:top;border-radius:5px;background:#fff}#uplist span{flex:1;font-weight:600}#uplist button{width:44px;padding:0;background:var(--soft)}
 #upread{min-height:52px}
 .more{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.more button{flex:1 1 auto;background:var(--soft);font-size:15px;padding:0 10px}
 #dropnote{display:none;position:fixed;inset:12px;z-index:20;border:4px dashed var(--ink);border-radius:18px;background:color-mix(in srgb,var(--ground) 88%,transparent);place-items:center;font-size:28px;font-weight:800;pointer-events:none}body.drop #dropnote{display:grid}
@@ -159,7 +159,7 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
   .panel{right:8px;left:8px;width:auto;top:calc(env(safe-area-inset-top,0px) + 62px);max-height:calc(100dvh - 210px)}
 }
 /* Checking what the learner plays. A sign and words come with every colour. */
-#say>div{grid-column:1;grid-row:1/3}#heard{grid-row:3}#say{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:start}#say{grid-template-columns:minmax(0,1fr) auto auto}#listen{position:relative;overflow:hidden;grid-column:3;grid-row:1/3}#sheetbtn{grid-column:2;grid-row:1/3}@media(max-width:640px){#say{grid-template-columns:minmax(0,1fr) auto}#listen,#sheetbtn{grid-column:2;width:100%;min-height:42px;padding:0 10px;font-size:14px}#listen{grid-row:1}#sheetbtn{grid-row:2}}#level{position:absolute;left:0;bottom:0;width:100%;height:5px;background:#2fc573;transform-origin:0 0;scale:0 1}
+#say>div{grid-column:1;grid-row:1/3}#heard{grid-row:3}#say{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:start}#say{grid-template-columns:minmax(0,1fr) auto}#listen{position:relative;overflow:hidden;grid-column:2;grid-row:1/3}@media(max-width:640px){#say{grid-template-columns:minmax(0,1fr) auto}#listen,#sheetbtn{grid-column:2;width:100%;min-height:42px;padding:0 10px;font-size:14px}#listen{grid-row:1}#sheetbtn{grid-row:2}}#level{position:absolute;left:0;bottom:0;width:100%;height:5px;background:#2fc573;transform-origin:0 0;scale:0 1}
 #heard{grid-column:1;font-size:17px;font-weight:700;display:flex;gap:8px;align-items:center}#heard b:empty{display:none}#heard b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px}#heard.right b{background:#0b6b34}#heard.wrong b{background:#c01818;border-radius:6px}#heard.unsure b{background:#5b5763}
 .hearing #tip{display:none}
 #sheetbox #listen{position:absolute;z-index:2;left:8px;bottom:8px;background:#17151c;color:#fff;box-shadow:0 0 0 2px #fff}#sheetbox #heard{position:absolute;z-index:2;left:8px;right:8px;bottom:62px;padding:8px 12px;width:fit-content;background:#17151c;color:#fff;border-radius:12px}
@@ -312,3 +312,29 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 #more,#hush,#brief,#words{display:none}
 /* Every box to type in has an edge that is easy to see */
 :is(#bpm,#barfrom,#barto,#ownspeed input,#upfields input,.editing input,.when input){box-shadow:inset 0 0 0 1.500px light-dark(#85828f,#a99fc6)}:is(#barfrom,#barto){border-radius:8px;padding:4px 0}
+/* A page of the sheet, large (js/page-view.js) */
+#pagebox{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;color:#fff;background:#17151c;overflow:hidden}#pagebox[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}#pagebox::backdrop{background:none}
+#pagebox button{background:#ffffff26;color:#fff}#pagebox button:focus-visible{outline-color:#fff}
+.pagetop,.pagefoot{display:flex;align-items:center;gap:8px;padding:10px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px))}.pagetop{padding-top:max(10px,env(safe-area-inset-top,0px))}.pagefoot{justify-content:center;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}.pagefoot p{flex:0 1 330px;text-align:center;font-size:15px}
+#pagename{flex:1;font-size:20px;font-weight:800;letter-spacing:-.02em}#pageclose,.pagefoot button{width:48px;padding:0}
+#pageroom{overflow:auto;overscroll-behavior:contain;display:grid;min-height:0;padding:0 12px}#pagepaper{all:unset;margin:auto;cursor:zoom-out;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:block;border-radius:6px}#pagepaper#pagepaper{background:none}
+#pageimg{display:block;max-width:calc(100vw - 24px);max-height:calc(100dvh - 150px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:min(60vw,50dvh);background:#fff;border-radius:6px;transform-origin:0 0;-webkit-user-drag:none;-webkit-user-select:none;user-select:none}
+.closer #pageroom{justify-content:start}.closer #pageimg{max-width:none;max-height:none;width:max(190vw,900px)}@media(min-width:760px){.closer #pageimg{width:160vw}}
+#pagebox.leaving{background:none;transition:background-color .2s}.leaving :is(.pagetop,.pagefoot){opacity:0}
+@media(max-height:480px){.pagetop,.pagefoot{padding-block:4px}#pageimg{max-height:none;min-height:0}#pagebox p{font-size:14px}}
+@media(max-width:480px){#pagename{font-size:18px}.pagefoot p{font-size:14px}}
+/* The lesson, calmer: yellow is for the one button to press next. What is chosen has an outline; what is used now and then has no slab. */
+[data-view=lesson] footer .pick.glides::before{background:color-mix(in srgb,var(--ink) 18%,transparent);box-shadow:inset 0 0 0 2px var(--ink)}[data-view=lesson] :is(#speeds,#stages) button[aria-pressed=true]{background:none;color:var(--ink);font-weight:800}
+@media(min-width:641px) and (min-height:481px){[data-view=lesson] #stages.glides:has([value=right][aria-pressed=true])::before{background:var(--rightChip);box-shadow:none}[data-view=lesson] #stages.glides:has([value=left][aria-pressed=true])::before{background:var(--leftChip);box-shadow:none}[data-view=lesson] #stages :is([value=right],[value=left])[aria-pressed=true]{color:#fff}}
+@media(min-width:641px) and (min-height:481px){#tools button:not([aria-expanded=true]),#tools #sheetedit{background:none;--lip:0px;padding:0 11px}#tools #sheetedit,#tools #sheetbtn{width:auto}#tools{gap:2px}}@media(min-width:641px) and (max-width:900px) and (min-height:481px){#tools button:not([aria-expanded=true]),#tools #sheetedit{padding:0 8px;font-size:15px}}
+#sheetedit svg{width:20px;height:20px}#sheetbtn,#sheetedit{white-space:nowrap}
+#speedbtn i{font-style:normal}#pct{white-space:nowrap}
+#go #again{background:var(--panel)}#bpmfind{justify-self:start}#bpmweb{font-weight:600;font-size:15px;padding:6px 0}
+@media(max-width:1340px){#prev span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#go#go #prev{flex:0 0 56px;padding:0}}
+.facts{flex-wrap:wrap}
+/* The words of buttons and menus are not text to select: a long press on an iPad did that */
+#places,#places a,summary,.big,.pick{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#uprange{grid-template-columns:1fr 1fr}
+[data-view=lesson]{--main:light-dark(#17151c,#e8e1ff);--mainInk:light-dark(#fff,#17151c)} /* in a song only the next thing to press is yellow */
+#pagepaper#pagepaper:focus-visible{outline:3px solid #fff;outline-offset:3px}#pagebox{transition:none}@starting-style{#pagebox[open]{opacity:1;translate:none}}
+[data-view=lesson] :is(#say,#sheetbox) #listen.lead{background:var(--main);color:var(--mainInk)} /* listening is on: a chosen state, not the next thing to press */

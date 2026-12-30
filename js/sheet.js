@@ -87,7 +87,7 @@ function createSheet(box) {
   box.classList.add('sheet'); const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   async function show(song, part = song.whole, stage = 'both', { line = box.clientHeight < 300, zoom } = {}) {
-    const me = ++asked, width = Math.floor(box.clientWidth), scale = zoom || (width < 560 ? 0.8 : 1), text = xml(song, part, true), key = [Names.style, line ? `line ${innerHeight} ${innerWidth < 560} ${innerWidth <= 640}` : width, scale, text].join('|'); api.asked = [song, part, stage, { line, zoom }]; if (width < 60) return; // hidden: size() draws it later
+    const me = ++asked, width = Math.floor(box.clientWidth), scale = zoom || (width < 560 ? 0.8 : 1), text = xml(song, part, true), key = [Names.style, line ? `line ${innerHeight} ${innerWidth < 560} ${innerWidth <= 640} ${width}` : width, scale, text].join('|'); api.asked = [song, part, stage, { line, zoom }]; if (width < 60) return; // hidden: size() draws it later
     let page = cache.get(key);
     if (!page) {
       try { await load(); } catch (e) { if (me === asked) box.replaceChildren(el('p', { className: 'sheetnote', textContent: e.message })); throw e; }
@@ -105,7 +105,7 @@ function createSheet(box) {
     try {
       osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(paper, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawMetronomeMarks: false, drawMeasureNumbers: !line, drawMeasureNumbersOnlyAtSystemStart: true, disableCursor: true, autoBeam: true, renderSingleHorizontalStaffline: line, fingeringPosition: 'aboveorbelow', defaultColorMusic: '#17151c', drawingParameters: 'compacttight' });
       Object.assign(osmd.EngravingRules, { VexFlowDefaultNotationFontScale: HEAD, FingeringTextSize: 1.9, FingeringPaddingY: 0.3, PageTopMargin: line ? 0.5 : 4, PageBottomMargin: line ? 0.5 : 3.5, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: 5, VoiceSpacingAddendVexflow: 4, MinSkyBottomDistBetweenSystems: 4 });
-      osmd.zoom = scale; await osmd.load(text); if (stale()) { root.remove(); return null; } osmd.zoom = scale; osmd.render();
+      osmd.zoom = scale; await osmd.load(text); if (stale()) { root.remove(); return null; } osmd.zoom = scale; osmd.render(); if (line) stretch(osmd, paper, width);
     } catch (e) { root.remove(); for (const c of old) c.style.display = ''; throw e; }
     const page = { root, paper, bar, signs, feet, part, line, heads: [], lit: new Set() }, art = paper.querySelector('svg'), whole = art.getBBox(), room = [0, 0];
     for (let k = 0; k < 4; k++) { // numbers of chords may stand above or below everything else: then the page gets taller, so they are never cut off
@@ -114,6 +114,16 @@ function createSheet(box) {
     }
     page.want = want;
     if (line) L.HANDS.forEach((_, h) => { sides.children[h].style.top = `${page.staves[h] - 11}px`; }); else sides.remove(); root.remove(); for (const c of old) c.style.display = ''; return page;
+  }
+
+  // A short part would leave the end of the box empty: give its notes more room, so the line reaches across.
+  function stretch(osmd, paper, width) {
+    const rules = osmd.EngravingRules, usual = rules.VoiceSpacingMultiplierVexflow, goal = width - 14; let much = 1;
+    for (let k = 0; k < 4; k++) {
+      const art = paper.querySelector('svg'); fit(art, art.getBBox(), [0, 0]); const wide = parseFloat(art.style.width); if (wide > goal || wide > goal * 0.96 || much >= 2.4 || wide < goal * 0.4) { if (wide <= goal || !k) return; much *= 0.96 * goal / wide; }
+      else much = Math.min(2.4, much * (1 + (goal / wide - 1) * 1.8)); // clefs and signs don't stretch, so the notes take a little more
+      rules.VoiceSpacingMultiplierVexflow = usual * much; osmd.render();
+    }
   }
 
   // One line of music fills the height it is given: cut off the empty paper above and below, then make it bigger or smaller.
@@ -138,7 +148,7 @@ function createSheet(box) {
     for (const p of osmd.GraphicSheet.MusicPages) for (const s of p.MusicSystems) {
       const lines = s.StaffLines, a = lines[0].PositionAndShape.AbsolutePosition.y * k - up, b = (lines.at(-1).PositionAndShape.AbsolutePosition.y + 4) * k - up, x = s.PositionAndShape, first = s.GraphicalMeasures?.[0]?.[0]?.MeasureNumber ?? 0;
       staves = staves.length ? staves : lines.map(l => (l.PositionAndShape.AbsolutePosition.y + 2) * k - up);
-      systems.push({ top: a - 26 * z, bottom: b + 26 * z, low: b, end: (x.AbsolutePosition.x + x.Size.width) * k - over, from: first });
+      systems.push({ mid: lines.length > 1 ? ((lines[0].PositionAndShape.AbsolutePosition.y + 4 + lines.at(-1).PositionAndShape.AbsolutePosition.y) * k) / 2 - up : 0, top: a - 26 * z, bottom: b + 26 * z, low: b, end: (x.AbsolutePosition.x + x.Size.width) * k - over, from: first });
     }
     for (const h of heads) h.sys = systems.reduce((b, s, i) => Math.abs((s.top + s.bottom) / 2 - h.y) < Math.abs((systems[b].top + systems[b].bottom) / 2 - h.y) ? i : b, 0);
     for (const h of heads) { const s = systems[h.sys]; s.top = Math.min(s.top, h.y - 16); s.bottom = Math.max(s.bottom, h.y + 16); }
@@ -248,10 +258,10 @@ function createSheet(box) {
     let l = 0, r = mine.length - 1;
     while (l < r) { const m = (l + r + 1) >> 1; if (mine[m].t <= b) l = m; else r = m - 1; }
     const s = mine[mine[l].t <= b ? l : 0];
-    if (p.spot === s && !p.bar.hidden) return; p.spot = s;
-    const y = p.systems[s.sys], w = Math.max(30, s.w + 14);
+    if (p.spot === s && p.shown === p.stage && !p.bar.hidden) return; p.spot = s; p.shown = p.stage;
+    const y = p.systems[s.sys], w = Math.max(30, s.w + 14), top = p.stage === 'left' && y.mid ? y.mid : y.top, bottom = p.stage === 'right' && y.mid ? y.mid : y.bottom; // only the staff of the hand that plays
     follow(p, s, y);
-    Object.assign(p.bar.style, { transform: `translate(${s.x - w / 2}px,${y.top}px)`, width: `${w}px`, height: `${y.bottom - y.top}px` }); p.bar.hidden = false;
+    Object.assign(p.bar.style, { transform: `translate(${s.x - w / 2}px,${top}px)`, width: `${w}px`, height: `${bottom - top}px` }); p.bar.hidden = false;
   }
   function follow(p, s, y) {
     const go = { behavior: calm.matches ? 'instant' : 'smooth' }, w = box.clientWidth, h = box.clientHeight;
