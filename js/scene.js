@@ -124,15 +124,15 @@ globalThis.createStage = function (canvas) {
   // On the way from one place to another the hands may still meet for a moment: then the one that is free to move, or else the faster one, rises over the other.
   const bonesNow = h => { const { base } = h.shape[1], at = q => v3.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray(); return Apart.bonesOf(h.joints.map(j => j.map(at)), h.shape, at([base[0] + 0.6, base[1], base[2] + 6])); };
   function dodge(left, right) {
-    left.duck = right.duck = 0; if (snap || !left.joints.length || !right.joints.length || Math.abs(left.x - right.x) > 30) return;
-    const { deep } = Apart.clash(bonesNow(left), bonesNow(right), 0.2); if (deep <= 0) return;
-    const room = h => h.now.mine.length || Math.max(...h.press) > 0.5 ? 0.6 : h.now.ready.length ? 0.6 + 3.9 * Math.max(0, Math.min(1, (h.now.due - 0.1) / 0.2)) : 4.5; // how far it can rise: a hand that plays, or is about to, only a little
-    const speed = h => Math.abs(h.at.x.v) + Math.abs(h.at.z.v), h = (room(left) - room(right) || apart.change[0].up - apart.change[1].up || speed(left) - speed(right)) > 0 ? left : right; h.duck = Math.min(room(h), h.over.x + deep * 2);
+    if (snap || !left.joints.length || !right.joints.length || Math.abs(left.x - right.x) > 30) return;
+    const up = left.over.x > right.over.x ? left : right, deep = Apart.clash(bonesNow(left), bonesNow(right), 0.4).deep - 0.2; if (deep <= 0) { if (deep > -0.2) up.duck = up.over.x; return; } // clear, but only just: the one that is up stays there, or it would bob
+    const room = h => h.now.mine.length || Math.max(...h.press) > 0.5 ? 0.6 : h.now.soon.length ? 0.6 + 3.9 * Math.max(0, Math.min(1, ((want.free ? 0 : h.now.due) - 0.1) / 0.2)) : 4.5; // how far it can rise: a hand that plays, or is about to, only a little
+    const speed = h => Math.abs(h.at.x.v) + Math.abs(h.at.z.v), h = (room(left) - room(right) || left.over.x - right.over.x || apart.change[0].up - apart.change[1].up || speed(left) - speed(right)) > 0 ? left : right; h.duck = Math.min(room(h), h.over.x + deep * 2);
   }
   function settle() {
-    const { left, right } = hands; if (want.stage !== 'both' || want.bare) { apart = null; return; }
-    const two = [left, right].map(h => { const { plan, goalX, mine, due, turn } = h.now, ready = h.now.ready.filter(n => want.free ? n.t === turn : due < 1); /* a hand with time to spare can still move aside */ return { at: goalX, sign: h.sign, plan, H: h.shape, on: [...mine, ...ready].map(n => n.finger - 1), soon: ready.map(n => n.finger - 1) }; });
-    const key = JSON.stringify(two.map(h => [h.H.id, h.at, h.plan, h.on, h.soon])); if (apart?.key !== key) { const old = known.get(key); apart = old || { key, ...Apart.settle(...two, snap ? null : apart) }; if (!old) { if (known.size > 600) known.clear(); known.set(key, apart); } } // music repeats: a place that was worked out once is kept
+    const { left, right } = hands; left.duck = right.duck = 0; if (want.stage !== 'both' || want.bare) { apart = null; return; }
+    const two = [left, right].map(h => { const { plan, goalX, mine, due, turn } = h.now, ready = h.now.soon = h.now.ready.filter(n => want.free ? n.t === turn : due < 1); /* a hand with time to spare can still move aside */ return { at: goalX, sign: h.sign, plan, H: h.shape, on: [...mine, ...ready].map(n => n.finger - 1), soon: ready.map(n => n.finger - 1) }; });
+    const top = apart ? Math.sign(Math.round(apart.change.map(c => c.in + c.over + c.up).reduce((a, b) => a - b))) : 0; /* which hand is over the other now: it stays so */ const key = JSON.stringify([two.map(h => [h.H.id, h.at, h.plan, h.on, h.soon])]), id = key + top; if (apart?.key !== key) { const old = known.get(id); apart = old || { key, ...Apart.settle(...two, snap ? null : apart) }; if (!old) { if (known.size > 600) known.clear(); known.set(id, apart); } } // music repeats: a place that was worked out once is kept
     [left, right].forEach((h, k) => { h.now.plan = apart.plans[k]; }); apart.close = !!apart.two; dodge(left, right);
   }
   function frame(dt) {
