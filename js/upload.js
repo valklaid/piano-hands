@@ -52,14 +52,14 @@ async function look(rec) {
 // Speeds in the order of the bars, one for each bar, starting at the first.
 function tidy(list) { const out = []; for (const [b, v, ...t] of [...list].sort((p, q) => p[0] - q[0])) if (!out.length) out.push([1, v]); else if (out.at(-1)[1] !== v) out.at(-1)[0] === b && !t.length ? out.at(-1)[1] = v : out.push([b, v, ...t]); return out; }
 
-// PDFs that an earlier version read with a fault are read again by themselves. A sheet the learner has changed is left alone.
+// PDFs that an earlier version read with a fault, or had to read as pictures, are read again by themselves. A sheet the learner has changed is left alone.
 async function mend() {
-  for (const rec of [...recs.values()]) if (rec.exact && rec.v < READER && rec.file?.pages && !rec.sheet) try {
+  for (const rec of [...recs.values()]) if (rec.v < READER && rec.file?.pages && !rec.sheet && !rec.partial) try {
     const free = async () => { while (recs.get(rec.id) === rec && (job || filing || Editor.isOpen() || App.playing())) await new Promise(ok => setTimeout(ok, 500)); return recs.get(rec.id) === rec && !rec.sheet; }; if (!await free()) continue;
-    const p = await Pdf.open(new File([rec.file.blob], rec.file.name)); let got, pages = []; try { for (const i of rec.file.pages) pages.push(await p.pages[i].marks()); got = PdfScore.read(pages); } finally { p.close(); } if (!got?.notes.length || !await free()) continue;
-    const used = [...new Set(got.notes.map(n => n.at[2]))].sort((a, b) => a - b); if (used.length !== rec.pages.length) continue; const old = rec.raw, k = pages.map(q => 1800 / Math.max(q.w, q.h)); for (const n of got.notes) { const i = n.at[2]; n.at = [Math.round(n.at[0] * k[i]), Math.round(n.at[1] * k[i]), used.indexOf(i)]; }
+    const p = await Pdf.open(new File([rec.file.blob], rec.file.name)); let got, pages = []; try { for (const i of rec.file.pages) pages.push(await p.pages[i].marks()); got = PdfScore.read(pages); } finally { p.close(); } if (!got?.notes.length && !rec.exact) { rec.v = READER; await keep(rec); } if (!got?.notes.length || !await free()) continue; // a scan stays as it was
+    const used = [...new Set(got.notes.map(n => n.at[2]))].sort((a, b) => a - b); if (used.length !== rec.pages.length) continue; const old = rec.raw, k = pages.map(q => (rec.exact ? 1800 : 2400) / Math.max(q.w, q.h)); for (const n of got.notes) { const i = n.at[2]; n.at = [Math.round(n.at[0] * k[i]), Math.round(n.at[1] * k[i]), used.indexOf(i)]; }
     const list = got.tempo.length ? tidy(got.tempo) : old.tempo, own = old.paced && !rec.speed ? old.tempo[0][1] / list[0][1] : 1; got.tempo = list.map(([b, v, ...t]) => [b, Math.max(20, Math.min(300, Math.round(v * own))), ...t]);
-    rec.raw = { ...MusicXML.build({ ...got, title: old.title }), doubt: got.doubt, over: got.over, paced: old.paced }; rec.v = READER; await keep(Library.make(rec, App.hand())); App.redraw();
+    rec.raw = { ...MusicXML.build({ ...got, title: old.title }), doubt: got.doubt, over: got.over, paced: old.paced || list !== old.tempo }; if (list !== old.tempo && (rec.speed || !old.paced)) rec.speed = { bpm: list[0][1], sheet: true, sure: true }; rec.v = READER; rec.exact = true; delete rec.byEye; await keep(Library.make(rec, App.hand())); App.redraw();
   } catch (e) { console.error(e); }
 }
 
@@ -82,7 +82,7 @@ async function take(files) {
   } catch (e) { shut(); return fail(e.message); } finally { filing = false; }
   if (list.length > 1) return order(list, title); readPictures(list, title);
 }
-const READER = 3; // goes up when a fault in the PDF reader is fixed: see mend
+const READER = 4; // goes up when a fault in the PDF reader is fixed: see mend
 const fresh = title => ({ id: over?.id || 'my-' + Date.now().toString(36), added: over?.added || Date.now(), v: READER, pages: [], raw: { title }, ok: false }); // ok: false until the learner has said the sheet is right
 // Reading a song again (over is that song): its name and a speed the learner typed stay, everything else is fresh.
 let over = null;
@@ -128,7 +128,7 @@ async function readPictures(files, title) {
   const me = job = { workers: [], stop: false, rec: fresh(title), read: 0, total: 0 }, rec = me.rec;
   $('upname').value = rec.raw.title; $('upbpm').value = 100; typed = false; found = paper = null; asked = ''; tell(''); view('busy'); say(files.every(f => f.marks) ? 'Reading the music in the PDF…' : 'Looking for the lines of music…', 0.02); await paint(); if (me.stop) return;
   try {
-    keepFile(rec, files); if (await exact(files, me) || me.stop) return;
+    keepFile(rec, files); if (await exact(files, me) || me.stop) return; rec.byEye = files.some(f => f.marks) || undefined;
     say('Looking for the lines of music…', 0.02); await paint(); const tempos = [];
     const lines = [], pdf = files.some(f => f.pdf); let blank = 0;
     for (const [n, f] of files.entries()) {
@@ -190,6 +190,8 @@ function view(v) {
 }
 function say(text, part) { words = text; $('upsay').textContent = text; $('upbar').value = part; App.redraw(); }
 function fail(text) { job = null; view('fail'); $('upsay').textContent = text; $('upbox').querySelector('[data-again]').focus(); }
+// Never hide it when a sheet was hard to read.
+function hard(raw) { const n = raw.notes.length, bad = raw.notes.filter(q => q.unsure).length; return bad >= 8 && bad > n * 0.2 ? [`This sheet was hard to read: ${bad} of its ${n} notes may be wrong. A sharper picture, a PDF from a music program or a MusicXML file works better.`] : []; }
 function done(rec) {
   if (job) { rec.raw.title = $('upname').value.trim() || rec.raw.title; if (found && asked !== rec.raw.title) { found = null; $('upbpm').value = 100; } rec.raw.tempo = typed || paper ? speeds() : [[1, speed()]]; rec.raw.paced = typed || !!found || !!paper; rec.speed = source(); if (asked === rec.raw.title && ['none', 'found'].includes(state)) rec.sought = asked; rec.nosearch = state === 'off'; rec.partial = null; swap(rec); Library.make(rec, App.hand()); keep(rec); }
   if (job?.blank) rec.blank = job.blank; const was = job; job = null; view('done'); if (was && !$('upbox').open) return App.redraw(); // the learner has started already: the sheet is shown the next time they open the song
@@ -218,7 +220,7 @@ function copyOf(song) {
 // mode: 'confirm' or 'edit'. at: { bar, hand, t }, where to begin. after(id, result) says where to go when the screen closes.
 function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
-  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs and choose Read again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
+  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.byEye ? ['This PDF holds pictures of the music, not the notes themselves, so the app read it by eye.'] : []), ...(rec && !rec.sheet ? hard(raw) : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs and choose Read again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
     save(doc, told) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }

@@ -18,9 +18,10 @@ const at = (img, x, y) => { // smooth sample; white outside
   const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(img.w - 1, x0 + 1), y1 = Math.min(img.h - 1, y0 + 1), fx = x - x0, fy = y - y0, { w, d } = img;
   return (d[y0 * w + x0] * (1 - fx) + d[y0 * w + x1] * fx) * (1 - fy) + (d[y1 * w + x0] * (1 - fx) + d[y1 * w + x1] * fx) * fy;
 };
-function turn(img, angle) {
+// fan: [slope in the middle, how much steeper from top to bottom]. A page photographed from an angle has lines that spread like a fan.
+function turn(img, angle, fan = [0, 0]) {
   const { w, h } = img, d = new Uint8Array(w * h), c = Math.cos(angle), s = Math.sin(angle), cx = w / 2, cy = h / 2;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + x] = at(img, cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x - cx, dy = (y + dx * (fan[0] - fan[1] / 2)) / (1 - dx * fan[1] / h) - cy; d[y * w + x] = at(img, cx + dx * c - dy * s, cy + dx * s + dy * c); }
   return { w, h, d };
 }
 // The tilt at which rows of ink line up best: staff lines are the longest straight things on the page.
@@ -31,6 +32,13 @@ function tilt(b, w, h) {
   for (const [range, unit] of [[0.12, 0.006], [0.006, 0.001], [0.001, 0.0003]]) { const mid = best; for (let a = mid - range; a <= mid + range; a += unit) { const s = score(a); if (s > top) { top = s; best = a; } } }
   return best;
 }
+// How the tilt changes from the top of the page to the bottom, after it was turned straight.
+function spread(b, w, h) {
+  const pts = []; let all = 0; for (let i = 0; i < b.length; i++) all += b[i]; const step = Math.max(1, Math.round(all / 1.5e5)); for (let i = 0, n = 0; i < b.length; i++) if (b[i] && n++ % step === 0) pts.push(i % w - w / 2, i / w | 0);
+  const score = (a, q) => { const row = new Float64Array(h * 2); for (let i = 0; i < pts.length; i += 2) row[Math.round(pts[i + 1] - pts[i] * (a + q * (pts[i + 1] / h - 0.5)) + h / 2)]++; let s = 0; for (let y = 1; y < row.length; y++) s += (row[y] + row[y - 1]) ** 2; return s; };
+  let best = [0, 0], top = score(0, 0) * 1.05; for (const [ra, rq, ua, uq] of [[0.024, 0.09, 0.004, 0.01], [0.004, 0.01, 0.001, 0.0025], [0.001, 0.0025, 0.0005, 0.0008]]) { const [ma, mq] = best; for (let a = ma - ra; a <= ma + ra + 1e-9; a += ua) for (let q = mq - rq; q <= mq + rq + 1e-9; q += uq) { const s = score(a, q); if (s > top) { top = s; best = [a, q]; } } }
+  return best;
+}
 // Rows in columns x0 to x1 that hold a long horizontal line.
 function rows(b, w, h, x0, x1) {
   const out = new Float64Array(h), need = Math.max(12, (x1 - x0) * 0.12);
@@ -38,7 +46,8 @@ function rows(b, w, h, x0, x1) {
   return out;
 }
 function find(img) {
-  let b = ink(img); const a = tilt(b, img.w, img.h); if (Math.abs(a) > 0.0008) { img = turn(img, a); b = ink(img); }
+  let b = ink(img); const a = tilt(b, img.w, img.h); const flat = img; if (Math.abs(a) > 0.0008) { img = turn(img, a); b = ink(img); }
+  const fan = spread(b, img.w, img.h); if (Math.abs(fan[1]) > 0.004) { img = turn(flat, a, fan); b = ink(img); }
   const { w, h } = img, seen = [];
   // Look for five evenly spaced lines in several upright bands, because pages curve and last lines can be short.
   const bands = Array.from({ length: 7 }, (_, k) => { const x0 = Math.round(w * (0.05 + k * 0.11)), x1 = Math.round(x0 + w * 0.2), r = rows(b, w, h, x0, x1).map(v => v / (x1 - x0)); return { x: (x0 + x1) / 2, r, near: r.map((v, y) => Math.max(v, r[y - 1] || 0, r[y + 1] || 0)) }; });

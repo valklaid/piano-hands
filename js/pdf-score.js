@@ -602,7 +602,7 @@ function findVoltas(page, sys, bars, usedLineIdx) {
     }
   }
 
-  const voltas = [];
+  const voltas = [], silent = [];
   const voltaWords = new Set();
   for (const h of hLines) {
     const leftHook = vLines.find(v => Math.abs(v.x - h.x0) <= sp * 0.6 && Math.abs(v.y0 - h.y) <= sp * 0.6);
@@ -613,10 +613,16 @@ function findVoltas(page, sys, bars, usedLineIdx) {
       if (!/^\d+(?:\s*[.,-]\s*\d+)*\.?$/.test(t)) return false;
       return w.x >= h.x0 - sp * 0.5 && w.x <= h.x0 + sp * 5.0 && w.y >= h.y && w.y <= h.y + sp * 4.5;
     });
-    if (!numWord) continue;
+    if (!numWord) { silent.push(h); continue; }
     const nums = numWord.t.match(/\d+/g).map(Number);
     voltas.push({ x0: h.x0, x1: h.x1, y: h.y, nums, maxNum: Math.max(...nums), minNum: Math.min(...nums) });
     voltaWords.add(numWord);
+  }
+
+  // Brackets whose number can't be read: the first one ends at a repeat sign, the next one follows it
+  for (const h of silent.sort((a, b) => a.x0 - b.x0)) {
+    const last = bars.filter(b => Math.min(b.x1, h.x1) - Math.max(b.x0, h.x0) > (b.x1 - b.x0) * 0.45).at(-1), before = voltas.filter(v => Math.abs(v.x1 - h.x0) < sp * 3).at(-1);
+    if (!last) continue; const n = before ? before.maxNum + 1 : last.endsAtRepeat ? 1 : 0; if (n) voltas.push({ x0: h.x0, x1: h.x1, y: h.y, nums: [n], maxNum: n, minNum: n });
   }
 
   // Assign ending numbers to bars covered by a volta bracket
@@ -895,6 +901,7 @@ function findSystemOctaveSpanners(page, sys, usedLineIdx) {
     let endX = xStart, curY = yRef, count = 0;
     for (const seg of sameY) {
       if (seg.x0 > endX + sp * 3.2) break;
+      if (count && Math.abs(seg.y - curY) > sp * 0.25) continue; // a ledger line or another line beside it
       if (seg.x1 > endX) { endX = seg.x1; curY = seg.y; count++; }
     }
     const hook = vHooks.find(v => Math.abs(v.x - endX) <= sp * 0.6 && (Math.abs(v.y0 - curY) <= sp * 0.6 || Math.abs(v.y1 - curY) <= sp * 0.6));
@@ -923,7 +930,18 @@ function findSystemOctaveSpanners(page, sys, usedLineIdx) {
     }
   }
 
+  // a lone "8" or "15" with a dashed line after it, in the number signs of the music font
+  const digits = marks.filter(m => /^digit[158]$/.test(m.n));
+  for (const m of digits) {
+    const end = m.x + (m.w || sp), five = m.n === 'digit1' && digits.find(d => d.n === 'digit5' && Math.abs(d.y - m.y) < sp * 0.4 && d.x > m.x && d.x - end < sp * 0.6);
+    if (m.n !== 'digit8' && !five) continue;
+    if (m.x < sys.x0 - sp * 2 || m.x > sys.x1 + sp * 2 || m.y < sys.y0 - sp * 14 || m.y > sys.y1 + sp * 14) continue;
+    if (hSegs.some(h => Math.abs(h.y - m.y) < sp * 2.2 && h.x1 <= m.x + sp * 0.2 && h.x1 > m.x - sp * 1.5)) continue; // the number of a group, in the middle of its bracket
+    candidates.push({ x: m.x, endX0: five ? five.x + (five.w || sp) : end, y: m.y - sp * 0.7, shift: five ? 2 : 1, explicit: false });
+  }
+
   for (const c of candidates) {
+    if (!owns(sys, c)) continue; // the "8" of the row below or above
     const traced = traceLineFrom(c.endX0, c.y);
     if (!c.explicit && !traced.hasLine) continue;
     // Determine which staff and direction (+ or -)
@@ -954,6 +972,7 @@ function findSystemOctaveSpanners(page, sys, usedLineIdx) {
       }
     }
     const endX = traced.hasLine ? traced.endX : c.endX0 + sp * 2.5;
+    if (spanners.some(o => o.staffIdx === staffIdx && Math.sign(o.shift) === Math.sign(shift) && Math.abs(o.x0 - c.x) < sp * 2.5)) continue; // "8" and its small "va", read as two signs
     spanners.push({
       staffIdx, x0: c.x, x1: endX, shift,
       openRight: traced.hasLine && !traced.hook && endX >= sys.x1 - sp * 2.5,
@@ -2129,7 +2148,7 @@ function extractHorizontalCurves(page, sys) {
     const dx = pR[0] - pL[0];
     const endDy = Math.abs(pR[1] - pL[1]);
     const h = yMax - yMin;
-    if (dx < sp * 0.65) continue;
+    if (dx < sp * 0.4) continue;
     if (endDy > sp * 1.45) continue;
     if (h > Math.max(sp * 3.8, dx * 0.45)) continue;
     if (yMax < Math.max(sys.top, sys.y0 - sp * 11) || yMin > Math.min(sys.bottom, sys.y1 + sp * 11)) continue;

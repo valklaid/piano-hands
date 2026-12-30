@@ -27,7 +27,7 @@ function bars(tokens, page) {
     const named = t.p.length === 2 && STEP[t.p[0]] !== undefined, shift = LIFT[t.l] || 0; if (!named) { bar.lost = true; continue; }
     // A sign that differs from the key is where this reader slips most: it misses double sharps, for one.
     const odd = shift !== usual(t.p[0]), [pr, pp, pl, ps] = t.sure, second = /2$/.test(t.pos), curve = /Stop/.test(t.s) && ps < SURE,
-      doubt = t.ok === undefined ? Math.min(pr, pp, pl) < SURE || curve || odd && (pl < 0.97 || Math.abs(sharps) > 4 && !shift) : !t.ok || t.sign === false || !!t.added || pr < 0.6 || curve; // js/heads.js has looked where the head stands and which sign it has
+      doubt = t.ok === undefined ? Math.min(pr, pp, pl) < SURE || curve || odd && (pl < 0.97 || Math.abs(sharps) > 4 && !shift) : !t.ok && pp < 0.99 || t.sign === false || !!t.added || pr < 0.6 || curve; // js/heads.js has looked where the head stands and which sign it has
     g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, typed: { step: t.p[0], alter: shift, octave: +t.p[1] + (oct + clef) / 12 }, d, second, unsure: doubt, at: t.xy || page?.(...t.at) });
     if (/slurStart/.test(t.s)) g.slur += 'a'; if (/slurStop/.test(t.s)) g.slur += 'z';
   }
