@@ -1,6 +1,7 @@
 // Draws a song that is being checked or edited (a doc from js/score-edit.js) as rows of sheet music, and says which note is where.
 // Only rows near the screen are drawn, and after an edit only the row that changed, so long songs stay quick on a phone.
 {
+const ASK = 12; // how wide a "?" mark is, in pixels (also in editor.css)
 const HANDS = ['right', 'left'], DIV = 960, ticks = t => Math.round(t * DIV), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const sizeOf = bar => Math.max(bar.size, ...HANDS.flatMap(h => bar[h].map(v => v.reduce((t, e) => t + e.d, 0))));
 
@@ -66,7 +67,7 @@ function createScoreView(box) {
       osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(art, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawMetronomeMarks: false, drawMeasureNumbers: false, disableCursor: true, autoBeam: true, fingeringPosition: 'aboveorbelow', defaultColorMusic: '#17151c', drawingParameters: 'compacttight' });
       Object.assign(osmd.EngravingRules, { FingeringTextSize: 1.7, PageTopMargin: 3.4, PageBottomMargin: 2, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: 5.5, MinSkyBottomDistBetweenSystems: 3, StretchLastSystemLine: true });
       osmd.zoom = scale; await osmd.load(text); if (mine !== doc) { if (doc && rows.includes(r)) wanted.add(r); return; } osmd.zoom = scale; osmd.render();
-      r.heads = places(art, osmd, order, r); r.spans = spans(art, osmd, r);
+      r.heads = places(art, osmd, order, r); r.spans = spans(art, osmd, r); r.asks = asks(art, r);
     } finally { hold.remove(); }
     if (!rows.includes(r)) return; const low = art.offsetHeight; Object.assign(r, { drawn: mine.bars.slice(r.from, r.to + 1), drawnKey: mine.key, drawnPick: mine.pickup, drawnFrom: r.from, before: mine.bars[r.from - 1] ? Sheet.timeOf(mine.bars[r.from - 1].size, mine.bars[r.from - 1].pulse).join() : '' });
     r.over = el('div', { className: 'scoreover' }); r.box.replaceChildren(r.under = el('div', { className: 'scoreunder' }), art, r.over); r.box.style.minHeight = ''; signs(r); if (lit) lamp(r);
@@ -86,6 +87,23 @@ function createScoreView(box) {
       }); }
     }); return out;
   }
+  // Where the small "?" marks go: as near to their notes as they fit without covering a note, a sign, a line of beams or each other. Several unsure notes in one chord share one mark.
+  function asks(art, r) {
+    const groups = []; for (const h of r.heads) if (h.unsure) { const g = groups.find(g => g[0].bar === h.bar && g[0].hand === h.hand && g[0].voice === h.voice && g[0].event === h.event); g ? g.push(h) : groups.push([h]); } if (!groups.length) return [];
+    const frame = art.getBoundingClientRect(), full = [], add = (x, y, w, h) => full.push([x - frame.left, y - frame.top, x - frame.left + w, y - frame.top + h]);
+    for (const e of art.querySelectorAll('svg path, svg rect, svg text, svg polygon, svg ellipse, svg line')) {
+      const q = e.getBoundingClientRect(); if (!q.width && !q.height || q.height < 3 && q.width > 60) continue; // the staff's own lines
+      if (q.width > 22 && q.height > 5 && e.getTotalLength) { const m = e.getScreenCTM(), l = e.getTotalLength(), n = Math.min(80, Math.ceil(q.width / 4) * 2); for (let i = 0; i <= n; i++) { const p = e.getPointAtLength(l * i / n).matrixTransform(m); add(p.x - 1.5, p.y - 1.5, 3, 3); } } else add(q.left, q.top, q.width, q.height); // curves and beams lean, so points along them are used
+    }
+    for (const s of r.spans) full.push([s.x, s.y - 31 * scale, s.x + 30, s.y - 31 * scale + 24]); // the bar numbers
+    const R = ASK / 2 + 1, clear = (x, y) => x > R && y > R && x < frame.width - R && y < frame.height - R && !full.some(b => x + R > b[0] && x - R < b[2] && y + R > b[1] && y - R < b[3]);
+    return groups.map(g => {
+      const top = g.reduce((a, b) => b.y < a.y ? b : a), low = g.reduce((a, b) => b.y > a.y ? b : a); let best = null;
+      for (const [h, way] of [[top, -1], [low, 1]]) for (let up = 0; up < 90; up += 2) for (const side of [0, -5, 5, -10, 10, -15, 15]) { const x = h.x + side, y = h.y + way * (h.h / 2 + R + up), cost = up + Math.abs(side) * 0.8 + (way > 0 ? 3 : 0); if ((!best || cost < best.cost) && clear(x, y)) best = { x, y, cost, h }; }
+      for (const h of g) for (const way of [-1, 1]) for (let far = 0; far < 12; far += 2) { const x = h.x + way * (h.w / 2 + R + far), cost = far + 4; if ((!best || cost < best.cost) && clear(x, h.y)) best = { x, y: h.y, cost, h }; }
+      if (!best) return null; full.push([best.x - R, best.y - R, best.x + R, best.y + R]); return { ...best, n: g.length };
+    }).filter(Boolean);
+  }
   function spans(art, osmd, r) { // the box of every bar
     const zoom = 10 * scale, out = []; osmd.GraphicSheet.MeasureList.forEach((staves, i) => { const a = staves[0].PositionAndShape, b = staves.at(-1).PositionAndShape; out[i] = { x: a.AbsolutePosition.x * zoom, y: a.AbsolutePosition.y * zoom, w: a.Size.width * zoom, h: (b.AbsolutePosition.y + 4 - a.AbsolutePosition.y) * zoom, mid: b.AbsolutePosition.y * zoom }; }); return out;
   }
@@ -99,8 +117,11 @@ function createScoreView(box) {
     });
     for (const h of r.heads) {
       const mine = sel && same(h, sel) && (h.note === sel.note || sel.note < 0 || h.rest); h.node.classList.toggle('picked', !!mine); if (mine) under.push(put(el('i', { className: 'pickring' }), h.x - h.w / 2 - 7, h.y - h.h / 2 - 7, h.w + 14, h.h + 14));
-      if (h.unsure) over.push(put(el('b', { className: 'ask', textContent: '?', title: 'The reader was not sure about this note' }), h.x + h.w / 2 - 2, h.y - h.h / 2 - 11));
       const event = h.rest || !same(h, h) ? null : doc.bars[h.bar][h.hand][h.voice]?.[h.event], note = event?.notes[h.note]; if (note?.tie && r.heads.findLast(q => same(q, h) && q.note === h.note) === h) over.push(tie(r, h, note));
+    }
+    for (const a of r.asks || []) {
+      const dx = a.h.x - a.x, dy = a.h.y - a.y, d = Math.hypot(dx, dy), far = d - ASK / 2 - a.h.h / 2; if (far > 6) { const line = put(el('i', { className: 'asks' }), a.x, a.y, d - a.h.h / 2, 1); line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`; under.push(line); }
+      over.push(put(el('b', { className: 'ask', textContent: '?', title: a.n > 1 ? `The reader was not sure about these ${a.n} notes` : 'The reader was not sure about this note' }), a.x - ASK / 2, a.y - ASK / 2));
     }
     r.under.replaceChildren(...under); r.over.replaceChildren(...over.filter(Boolean));
   }

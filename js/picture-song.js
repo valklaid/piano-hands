@@ -26,8 +26,9 @@ function bars(tokens, page) {
     if (/^rest/.test(t.r)) continue;
     const named = t.p.length === 2 && STEP[t.p[0]] !== undefined, shift = LIFT[t.l] || 0; if (!named) { bar.lost = true; continue; }
     // A sign that differs from the key is where this reader slips most: it misses double sharps, for one.
-    const odd = shift !== usual(t.p[0]), [pr, pp, pl, ps] = t.sure, second = /2$/.test(t.pos), doubt = Math.min(pr, pp, pl) < SURE || /Stop/.test(t.s) && ps < SURE || odd && (pl < 0.97 || Math.abs(sharps) > 4 && !shift);
-    g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, typed: { step: t.p[0], alter: shift, octave: +t.p[1] + (oct + clef) / 12 }, d, second, unsure: doubt, at: page?.(...t.at) });
+    const odd = shift !== usual(t.p[0]), [pr, pp, pl, ps] = t.sure, second = /2$/.test(t.pos), curve = /Stop/.test(t.s) && ps < SURE,
+      doubt = t.ok === undefined ? Math.min(pr, pp, pl) < SURE || curve || odd && (pl < 0.97 || Math.abs(sharps) > 4 && !shift) : !t.ok || t.sign === false || !!t.added || pr < 0.6 || curve; // js/heads.js has looked where the head stands and which sign it has
+    g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, typed: { step: t.p[0], alter: shift, octave: +t.p[1] + (oct + clef) / 12 }, d, second, unsure: doubt, at: t.xy || page?.(...t.at) });
     if (/slurStart/.test(t.s)) g.slur += 'a'; if (/slurStop/.test(t.s)) g.slur += 'z';
   }
   if (bar.groups.length) out.push(bar);
@@ -50,6 +51,12 @@ function starts(b, size, step) {
   return good || row;
 }
 // lines: [{ right: tokens, left: tokens or null, page: { right, left } }] in reading order. Gives what MusicXML.build needs, plus the unsure bars.
+// The reader sometimes counts one sharp or flat too few or too many before the clef. The notes themselves tell: when most of them carry the next sign, it belongs to the key.
+function settle(key, notes) {
+  const line = key < 0 || key === 0 && notes.filter(n => n.typed.step === 'B' && n.typed.alter === -1).length > notes.filter(n => n.typed.step === 'F' && n.typed.alter === 1).length ? 'BEADGCF' : 'FCGDAEB', alter = line[0] === 'B' ? -1 : 1, n = Math.abs(key);
+  const share = l => { const all = notes.filter(q => q.typed.step === l); return all.length < 4 ? null : all.filter(q => q.typed.alter === alter).length / all.length; }, next = n < 7 ? share(line[n]) : null, last = n ? share(line[n - 1]) : null;
+  return next > 0.6 ? alter * (n + 1) : last !== null && last < 0.2 ? alter * (n - 1) || 0 : key;
+}
 function song(lines, { title = 'My sheet music', bpm } = {}) {
   const notes = [], sizes = [], doubt = [], pulse = [], warnings = []; let size = 4, unit = 4, bar = 0, graces = 0, from = 0; const held = { right: new Map(), left: new Map() }, curves = { right: 0, left: 0 }, last = { right: null, left: null };
   lines = lines.map(l => ({ right: bars(l.right, l.page?.right), left: l.left ? bars(l.left, l.page?.left) : null }));
@@ -61,7 +68,7 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
     const right = [], left = []; for (let i = 0; i < Math.max(l.right.length, l.left?.length || 0); i++) {
       const r = l.right[i], f = l.left?.[i], n = [r, f].every(b => !b || hush(b)) ? Math.max(r?.silent || 1, f?.silent || 1) : 1; if (r) right.push(...spread(r, n)); if (f) left.push(...spread(f, n));
     }
-    l.right = right; if (l.left) l.left = left;
+    right.key = l.right.key; l.right = right; if (l.left) { left.key = l.left.key; l.left = left; }
   }
   let flat = joined.flatMap(l => Array.from({ length: Math.max(l.right.length, l.left?.length || 0) }, (_, i) => ({ right: l.right[i], left: l.left?.[i], uneven: !!l.left && l.left.length !== l.right.length })));
   const signed = joined.flatMap(l => [l.right.key, l.left?.key]).filter(k => k !== null && k !== undefined && Math.abs(k) <= 7), key = signed.sort((a, b) => signed.filter(k => k === b).length - signed.filter(k => k === a).length)[0]; // most lines agree on the key signature
@@ -102,7 +109,7 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
   });
   if (graces) warnings.push(`${graces} small grace ${graces === 1 ? 'note was' : 'notes were'} left out to keep it simple.`);
   if (again) warnings.push('Repeats are played once.');
-  return { title, by: '', ...(key === undefined ? {} : { key }), over, notes, bars: sizes, tempo: bpm ? [[1, bpm]] : [], pedal: [], pulse, warnings, doubt };
+  return { title, by: '', ...(key === undefined ? {} : { key: settle(key, notes) }), over, notes, bars: sizes, tempo: bpm ? [[1, bpm]] : [], pedal: [], pulse, warnings, doubt };
 }
 globalThis.PictureSong = { song, bars };
 }

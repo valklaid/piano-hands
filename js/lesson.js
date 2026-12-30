@@ -78,7 +78,7 @@ function compile(raw) {
     : song.pedal === 'bar' || guessed && !lefts.length ? everyBar : lefts.map((t, i) => [t, lefts[i + 1] ?? starts[bars]]);
   for (const n of all) { const p = pedal.find(([a, b]) => n.t >= a && n.t < b); n.ring = Math.max(n.d, p ? p[1] - n.t : 0); }
   const cut = (index, b0, b1) => { // bars b0 up to, not including, b1
-    const t0 = starts[b0 - 1], tempo = song.tempo.filter(([b], i, l) => b < b1 && (l[i + 1]?.[0] ?? Infinity) > b0).map(([b, bpm]) => [Math.max(0, starts[b - 1] - t0), 60 / bpm]);
+    const t0 = starts[b0 - 1], when = ([b, , t = 0]) => starts[b - 1] + t, tempo = song.tempo.filter((s, i, l) => when(s) < starts[b1 - 1] && (l[i + 1] ? when(l[i + 1]) : Infinity) > t0).map(s => [Math.max(0, when(s) - t0), 60 / s[1]]);
     const end = starts[b1 - 1] - t0;
     return { index, from: b0, tempo, beats: end, pulses: starts.slice(b0 - 1, b1 - 1).map((_, i) => song.pulse ? valueAt(song.pulse, b0 + i) : 1), pickup: b0 === 1 && bars > 1 && raw.pickup !== false && starts[1] < starts[2] - starts[1], pedal: pedal.map(([a, b]) => [Math.max(0, a - t0), Math.min(end, b - t0)]).filter(([a, b]) => a < b), bars: starts.slice(b0 - 1, b1 - 1).map(t => t - t0), notes: all.filter(n => n.bar >= b0 && n.bar < b1).map(n => ({ ...n, t: n.t - t0 })) };
   };
@@ -87,7 +87,7 @@ function compile(raw) {
   const parts = from.map((b, i) => cut(i, b, from[i + 1] || bars + 1));
   const made = { ...song, key, guessed, right: { bars }, left: { bars }, count: bars, parts, whole: cut(parts.length, 1, bars + 1), cut: (b0, b1) => cut(-1, b0, b1) }; // cut: bars b0 up to, not including, b1
   // The title and the words about it follow the learner's note names, but never a title they typed. named: the title as written.
-  if (!raw.own && (!raw.imported || raw.copied)) Object.defineProperties(made, { title: { enumerable: true, get: () => Names.say(song.title) }, about: { enumerable: true, get: () => Names.say(song.about) } }); made.named = song.title;
+  if (!raw.own && (!raw.imported || raw.copied)) Object.defineProperties(made, { title: { enumerable: true, configurable: true, get: () => Names.say(song.title) }, about: { enumerable: true, get: () => Names.say(song.about) } }); made.named = song.title;
   made.level = level(made); return made;
 }
 
@@ -267,7 +267,7 @@ function next({ part, stage, mode }, song) {
 // paint: the colour of the hands (js/colours.js), and before: what it was before colour-blind mode. look: 'device', 'light' or 'dark'. safe: colour-blind mode. vol: how loud each kind of sound is, 0 to 1. at[id].bars: a run of bars being looped.
 const HANDTYPES = ['large', 'small', 'older', 'young', ...['female', 'male'].flatMap(s => ['small', 'large', 'extra-large'].map(z => `${s}-${z}`))]; // js/hand-types.js
 const VOLUMES = { piano: 1, click: 0.6, music: 0.5 };
-// likes: hearts by song id. wait: pause until the right notes are played. stars: 1 to 3 by song id. days: seconds practised by date. goal: practice days a week.
+// titles: the learner's own names for songs that come with the app, by song id. hidden: songs they deleted from the list. likes: hearts by song id. wait: pause until the right notes are played. stars: 1 to 3 by song id. days: seconds practised by date. goal: practice days a week.
 // remind: weekdays (0 is Sunday) and a time for the calendar event. course: 'done' or 'skipped' by lesson id.
 const some = (o, fits) => Object.fromEntries(Object.entries(obj(o)).filter(([k, v]) => fits(v, k)));
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
@@ -279,6 +279,7 @@ function loadProgress(text) {
   const at = obj(p.at), last = typeof p.last === 'string' ? p.last : p.last ? '' : Object.keys(at).pop() || '';
   return { songs, at, last, click: p.click === true, mute: p.mute === true, words: p.words !== false, names: p.names === 'do' ? 'do' : 'abc', welcome: p.welcome === true, about: some(p.about, v => typeof v === 'string' || Array.isArray(v) && v.every(x => typeof x === 'string')), hand: HANDTYPES.includes(p.hand) ? p.hand : 'large', pedal: p.pedal === true, speed: [0.25, 0.5, 0.75, 1].includes(p.speed) ? p.speed : 0.5,
     paint: typeof p.paint === 'string' ? p.paint : 'tone-4', before: typeof p.before === 'string' ? p.before : 'tone-4',
+    titles: some(p.titles, v => typeof v === 'string' && v.trim() && v.length <= 80), hidden: some(p.hidden, v => v === 1),
     likes: some(p.likes, v => v === 1), backing: p.backing === true, goals: some(p.goals, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 7), wait: p.wait !== false, stars: some(p.stars, v => [1, 2, 3].includes(v)), days: some(p.days, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isFinite(v) && v > 0), goal: Number.isInteger(p.goal) && p.goal >= 1 && p.goal <= 7 ? p.goal : 3,
     remind: { days: Array.isArray(p.remind?.days) ? p.remind.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [], time: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.remind?.time) ? p.remind.time : '18:00' }, course: some(p.course, v => v === 'done' || v === 'skipped'),
     phones: p.phones === true, sheet: p.sheet === 'only' ? 'only' : 'with', letters: p.letters !== false, look: ['light', 'dark'].includes(p.look) ? p.look : 'device', safe: p.safe === true, vol: Object.fromEntries(Object.entries(VOLUMES).map(([k, v]) => { const x = obj(p.vol)[k]; return [k, Number.isFinite(x) && x >= 0 && x <= 1 ? x : v]; })),

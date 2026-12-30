@@ -8,10 +8,14 @@ const sideways = matchMedia('(max-height:480px) and (min-width:560px)'); // as i
 const store = { get() { try { return localStorage.getItem(KEY); } catch { store.lost = true; return null; } }, set(v) { try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
 const saved = L.loadProgress(store.get()); Names.set(saved.names); globalThis.SightToday?.(saved);
 const save = () => store.set(JSON.stringify(saved));
+// The learner's own names for songs that come with the app. Without one, the song has its own name again.
+const PRINTED = new Map(songs.map(s => [s.id, [Object.getOwnPropertyDescriptor(s, 'title'), s.named]]));
+function retitle(id) { const s = songs.find(s => s.id === id), was = PRINTED.get(id); if (!s || !was) return; const name = saved.titles[id]; Object.defineProperty(s, 'title', name ? { value: name, enumerable: true, configurable: true, writable: true } : was[0]); s.named = name || was[1]; }
+for (const id of Object.keys(saved.titles)) retitle(id);
 // The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other. With a song open only the progress is taken, so nothing on the screen changes under the learner's hands; other note names wait for the next place (drawPlace).
 addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const got = L.loadProgress(e.newValue);
-  for (const k of song || course ? ['names', 'songs', 'at', 'last', 'stars', 'likes', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
-  globalThis.SightToday?.(saved); if (song || course) return;
+  for (const k of song || course ? ['names', 'songs', 'at', 'last', 'stars', 'likes', 'titles', 'hidden', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
+  for (const id of PRINTED.keys()) retitle(id); globalThis.SightToday?.(saved); if (song || course) return;
   dress(); handBtn(); stage3d?.setHand(saved.hand); Sound.mute(saved.mute); if (place !== 'welcome' && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) drawPlace();
 });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -130,7 +134,11 @@ function drawPlace() {
     redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, names: v => { Welcome.put(saved, 'names', v); save(); Names.page(); drawPlace(); }, keep: k => { save(); if (k === 'names') Names.page(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
     note: m => { const mine = ++noted, since = performance.now(); Sound.start(); Sound.load(Welcome.HEAR).then(() => { if (mine === noted && place === 'welcome' && !song && performance.now() - since < 700) Sound.play(m, null, { key: 0.6, ring: 0.6 }); }); }, // a recording that comes too late stays silent
     mute: () => { saved.mute = !saved.mute; Sound.mute(saved.mute); redo(); }, volume: (k, v) => { const e = document.querySelector(`#soundbox [data-vol=${k}]`); e.value = v; e.oninput(); },
-    open: (id, to) => { Sound.start(); autoplay = !!songs.find(s => s.id === id)?.demo; if (to) saved.at[id] = { part: to.part, stage: to.stage, mode: to.mode }; location.hash = id; }, to: id => { location.hash = id; }, upload: () => Uploads.show(), hands: openHands, help: openHelp, remove: id => Uploads.remove(id), rename: (id, name) => Uploads.rename(id, name),
+    open: (id, to) => { Sound.start(); autoplay = !!songs.find(s => s.id === id)?.demo; if (to) saved.at[id] = { part: to.part, stage: to.stage, mode: to.mode }; location.hash = id; }, to: id => { location.hash = id; }, upload: () => Uploads.show(), hands: openHands, help: openHelp, 
+    // From the menu on a song card. A song that comes with the app is only taken off the list, and can be brought back.
+    remove: id => { if (songs.find(s => s.id === id)?.mine) return Uploads.remove(id); saved.hidden[id] = 1; if (saved.last === id) saved.last = ''; redo(); }, unhide: () => { saved.hidden = {}; redo(); },
+    rename: (id, name) => { if (songs.find(s => s.id === id)?.mine) return Uploads.rename(id, name); if (name.trim()) saved.titles[id] = name.replace(/\s+/g, ' ').trim().slice(0, 80); else delete saved.titles[id]; retitle(id); redo(); },
+    edit: id => { const s = songs.find(s => s.id === id); if (s) Uploads.edit(s, true); }, again: id => Uploads.again(id),
     like: id => { if (saved.likes[id]) delete saved.likes[id]; else saved.likes[id] = 1; redo(); },
     look: v => { saved.look = v; save(); dress(); drawPlace(); }, safe: v => { Colours.setSafe(saved, v); save(); dress(); drawPlace(); },
     lesson: id => { location.hash = `learn-${id}`; }, learn: () => { location.hash = 'learn'; }, done: id => { saved.course[id] = 'done'; save(); }, skip: id => { saved.course[id] = 'skipped'; course ? save() : redo(); },
@@ -165,7 +173,7 @@ function strip() {
 }
 function signs() {
   const wide = new Set(saved.sheet === 'only' ? song.parts.flatMap(p => HandTypes.tooWide(p, 'both', saved.hand).map(n => n.id)) : HandTypes.tooWide(part(), 'both', saved.hand).map(n => n.id));
-  sheet.flag(song.whole.notes.flatMap(n => n.unsure ? [{ id: n.id, sign: '?', title: 'The reader was not sure' }] : wide.has(n.id) ? [{ id: n.id, sign: '!', title: 'Too wide for the chosen hand' }] : []));
+  sheet.flag(song.whole.notes.flatMap(n => wide.has(n.id) ? [{ id: n.id, sign: '!', title: 'Too wide for the chosen hand' }] : []));
   sheet.pedal(pedalOn() ? (saved.sheet === 'only' ? song.whole : part()).pedal : [], song.guessed ? 'Suggested pedal' : '');
 }
 // A row of choices. The buttons stay the same ones, so focus and movement carry on when the choice changes.
@@ -197,7 +205,7 @@ function draw() {
   picks('speeds', [[0.25, '25%', '25%, quarter speed'], [0.5, '50%', '50%, half speed'], [0.75, '75%', '75%, three-quarter speed'], [1, '100%', '100%, the song\'s own speed']], speedNow(), v => { setSpeed(v); setTimeout(() => speedy(false), still.matches ? 0 : 240); }); // the highlight arrives before the box goes
   const own = Uploads.speedOf(song.id); $('ownspeed').hidden = !own; if (own && document.activeElement !== $('ownbpm')) $('ownbpm').value = own.bpm;
   $('letters').setAttribute('aria-pressed', saved.letters);
-  $('bpmnote').replaceChildren(...(own?.found ? [`${own.found.sure ? '' : 'About '}${own.bpm} BPM, found on `, el('a', { href: own.found.url, target: '_blank', rel: 'noopener', textContent: own.found.site }), '. Type another number if you like.'] : [own ? own.set ? 'You chose what 100% means.' : own.seeking ? 'Looking up how fast this song goes…' : `${own.none ? 'The web gave no clear answer' : 'The sheet doesn’t say how fast this song goes'}, so 100% is a guess: ${own.bpm} BPM. Type the real speed if you know it.` : p.tempo.length > 1 ? 'This song changes speed. All its speeds move together.' : `The song's own speed is ${L.bpmAt(p, 0, 1)} BPM.`]));
+  $('bpmnote').replaceChildren(...(own?.found ? [`${own.found.sure ? '' : 'About '}${own.bpm} BPM, found on `, el('a', { href: own.found.url, target: '_blank', rel: 'noopener', textContent: own.found.site }), '. Type another number if you like.'] : [own ? own.sheet ? own.set ? `${own.bpm} BPM is printed on your sheet${own.more ? ', and it changes speed later' : ''}. Type another number if you like.` : `${own.bpm} BPM looks like the speed printed on your sheet. Type another number if it isn’t.` : own.set ? 'You chose what 100% means.' : own.seeking ? 'Looking up how fast this song goes…' : `${own.none ? 'The web gave no clear answer' : 'The sheet doesn’t say how fast this song goes'}, so 100% is a guess: ${own.bpm} BPM. Type the real speed if you know it.` : p.tempo.length > 1 ? 'This song changes speed. All its speeds move together.' : `The song's own speed is ${L.bpmAt(p, 0, 1)} BPM.`]));
   const guess = own && !own.set && !own.seeking; $('bpmfind').hidden = !guess || own.off; $('bpmfind').textContent = own?.none ? 'Look again' : 'Look up the speed'; $('bpmweb').hidden = !guess || !(own.off || own.none) || !BpmLookup.worth(own.title); if (guess) $('bpmweb').href = BpmLookup.searchUrl(own.title);
   $('pedal').setAttribute('aria-pressed', pedalOn());
 
@@ -373,7 +381,7 @@ function showTempo() {
 // On a phone the speeds open above the Speed button.
 function speedy(open) { const box = $('tempo'), was = box.classList.contains('open'); if (open === was) return; box.classList.toggle('open', open); $('speedbtn').setAttribute('aria-expanded', open); if (!open && box.contains(document.activeElement)) $('speedbtn').focus({ preventScroll: true }); }
 function more(open) { const box = $('tools'), was = box.classList.contains('open'); if (open === was) return; box.classList.toggle('open', open); $('more').setAttribute('aria-expanded', open); if (!open && box.contains(document.activeElement)) $('more').focus({ preventScroll: true }); }
-for (const [box, button, shut] of [['tempo', 'speedbtn', speedy], ['tools', 'more', more]]) $(box).addEventListener('focusout', e => { const to = e.relatedTarget; if (to && !$(box).contains(to) && to !== $(button)) shut(false); }); // tabbing past the last button closes it
+for (const [box, button, shut] of [['tempo', 'speedbtn', speedy], ['tools', 'more', more]]) $(box).addEventListener('focusout', e => { const to = e.relatedTarget; if (to && !$(box).contains(to) && to !== $(button) && !(box === 'tools' && $('name').contains(to))) shut(false); }); // tabbing past the last button closes it
 function setSpeed(v) { saved.speeds[song.id] = v; save(); if (playing) { Sound.unqueue(); Sound.fadeMusic(); sent = pos; zero = null; early = -1e9; join = true; } draw(); }
 const setBpm = b => setSpeed(L.speedFor(part(), spot(), Math.max(20, Math.min(300, b))));
 // The two panels, Practice and Sound. Only one is open at a time.
@@ -655,12 +663,12 @@ function put(raw) { // add a song, or swap in a newer version of it, without dis
 }
 function drop(id) { const k = songs.findIndex(s => s.id === id); if (k >= 0) songs.splice(k, 1); delete saved.songs[id]; delete saved.at[id]; delete saved.speeds[id]; delete saved.likes[id]; delete saved.stars[id]; if (saved.last === id) saved.last = Object.keys(saved.at).pop() || ''; save(); if (!song) drawPlace(); }
 function checkBtn() {
-  const b = $('check'), job = Uploads.status(song?.id); b.hidden = !editable(); $('sheetedit').hidden = b.hidden; $('todo').hidden = b.hidden || !(job || song.unsure); if (b.hidden) return; $('todo').textContent = job ? '…' : song.unsure; b.classList.toggle('calls', !!(job || song.unsure));
-  b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'} marked ?` : 'Edit the sheet'; const top = b.classList.contains('calls'); if (top !== (b.previousElementSibling?.className === 'ptop')) top ? $('practicebox').querySelector('.ptop').after(b) : $('hands').before(b); // first only when it needs the learner
+  const b = $('check'), job = Uploads.status(song?.id); b.hidden = !editable(); $('sheetedit').hidden = b.hidden; $('todo').hidden = b.hidden || !job; const count = $('tocheck'), n = !b.hidden && !job && song.unsure || 0; count.hidden = !n; if (n) { count.replaceChildren(String(n), el('span', { textContent: n === 1 ? ' note' : ' notes' }), ' to check'); count.setAttribute('aria-label', `${n} ${n === 1 ? 'note' : 'notes'} to check. Opens the sheet editor.`); } if (b.hidden) return; $('todo').textContent = '…'; b.classList.toggle('calls', !!(job || song.unsure));
+  b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'}` : 'Edit the sheet'; const top = b.classList.contains('calls'); if (top !== (b.previousElementSibling?.className === 'ptop')) top ? $('practicebox').querySelector('.ptop').after(b) : $('hands').before(b); // first only when it needs the learner
 }
 // The sheet can be edited in every song, not in warm-ups, the demo or the short pieces of the lessons.
 const editable = () => !!song && (song.mine || SONGS.some(s => s.id === song.id) && !song.warmup && !song.demo);
-$('check').onclick = $('sheetedit').onclick = () => { if (playing || waiting) toggle(false); panel(null); if (Uploads.status(song.id)) return Uploads.show(); deaf(); Uploads.edit(song); };
+$('check').onclick = $('sheetedit').onclick = $('tocheck').onclick = () => { if (playing || waiting) toggle(false); panel(null); if (Uploads.status(song.id)) return Uploads.show(); deaf(); Uploads.edit(song); };
 // Where the learner is: bar from 0, beat in the bar, and a hand that plays there.
 function spotNow() { const p = part(), s = list[Math.max(0, here())], t = s?.t ?? 0, k = Math.max(0, p.bars.findLastIndex(b => b <= t + 1e-6)); return { bar: p.from - 1 + k, t: t - p.bars[k], hand: s?.notes[0]?.hand || 'right', began: here() >= 0 }; }
 // Back from the editor: the same part, hand and moment as before, now with the changed notes. An own copy of a built-in song takes over its place and speed.

@@ -105,7 +105,17 @@ function cut(img, staves, s) {
     let v = 0; for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) { const sx = left + (xx + (c + 0.5) / n) / k - 0.5, sy = s.y(sx) - top * s.u + (yy + (a + 0.5) / n) / k - 0.5; v += sx < s.x0 - s.u * 0.6 || sx > s.x1 + s.u * 0.8 ? 255 : at(img, sx, sy); }
     out[(yy + oy) * W + xx] = v / (n * n);
   }
-  return { data: out, w: W, h: H, toPage: (px, py) => { const sx = left + px / k; return [sx, s.y(sx) - top * s.u + (py - oy) / k]; } };
+  return { data: out, w: W, h: H, place: { left, top: top * s.u, k, oy }, toPage: (px, py) => { const sx = left + px / k; return [sx, s.y(sx) - top * s.u + (py - oy) / k]; } };
+}
+// The part of the page around one staff as plain numbers, so the note reader's worker can look at the ink itself (js/heads.js). unpack() makes it usable again.
+function strip(img, s, { place }, tall = 12) {
+  const n = Math.ceil(s.x1) + 40, ys = Float32Array.from({ length: n + 1 }, (_, x) => s.y(x)); let a = Infinity, b = -Infinity; for (let x = Math.max(0, Math.floor(s.x0)); x <= n; x++) { if (ys[x] < a) a = ys[x]; if (ys[x] > b) b = ys[x]; }
+  const from = Math.max(0, Math.floor(a - tall * s.u)), to = Math.min(img.h, Math.ceil(b + tall * s.u)); for (let i = 0; i <= n; i++) ys[i] -= from;
+  return { w: img.w, h: to - from, d: img.d.slice(from * img.w, to * img.w), from, u: s.u, x0: s.x0, x1: s.x1, ys, place };
+}
+function unpack({ w, h, d, from, u, x0, x1, ys, place: { left, top, k, oy } }) {
+  const y = x => { const v = Math.max(0, Math.min(ys.length - 1.001, x)), i = Math.floor(v); return ys[i] + (ys[i + 1] - ys[i]) * (v - i); };
+  return { img: { w, h, d }, staff: { u, x0, x1, y }, from, toPage: (px, py) => { const sx = left + px / k; return [sx, y(sx) - top + (py - oy) / k]; } };
 }
 // Grey picture with dark ink on a light page, from RGBA pixels.
 function grey(rgba, w, h) {
@@ -113,5 +123,5 @@ function grey(rgba, w, h) {
   if (sum / d.length < 105) for (let i = 0; i < d.length; i++) d[i] = 255 - d[i]; // white on black
   return { w, h, d };
 }
-globalThis.Staves = { find, systems, cut, grey, turn };
+globalThis.Staves = { find, systems, cut, strip, unpack, grey, turn };
 }

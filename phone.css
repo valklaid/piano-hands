@@ -8,7 +8,7 @@ button,.btn{min-height:44px;padding:0 13px;border-radius:11px;font-size:15px}.pi
 [data-view=lesson]{overflow:hidden}
 [data-view=lesson] header{gap:4px;padding:3px var(--r) 3px calc(var(--l) - 10px)}
 [data-view=lesson] #back,#tools button{--lip:0px}#tools button[data-down]{translate:0!important;scale:.9}[data-view=lesson] #back{width:40px;min-height:44px;padding:0;background:none}#back span,#prev span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#back svg{width:24px;height:24px}
-[data-view=lesson] #name{display:block}[data-view=lesson] h1{font-size:16px;line-height:1.15}#where{font-size:13px;line-height:1.25}
+[data-view=lesson] #name{display:block}[data-view=lesson] h1{font-size:16px;line-height:1.15}#where{font-size:13px;line-height:1.25}#where{margin-right:7px}#tocheck#tocheck{font-size:11.5px;padding:1px 5px;letter-spacing:-.01em}#tocheck span{display:none}
 #tools{gap:0;margin-right:-6px}#tools button,#tools #listen{position:relative;overflow:visible;width:auto;min-width:54px;min-height:44px;padding:0 3px;display:grid;place-content:center;justify-items:center;gap:1px;font-size:11.500px;line-height:1.2;background:none;border-radius:10px}#tools svg{width:21px;height:21px}
 #tools :is(button,#listen)[aria-expanded=true],#tools #listen.lead{background:var(--main);color:var(--mainInk)}#tools #level{height:4px;border-radius:2px}
 #todo{top:-1px;right:2px;min-width:18px;height:18px;font-size:11px;line-height:18px}
@@ -68,7 +68,7 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
   [data-view=lesson] #back{grid-row:1/8}#stages{grid-row:8/28;display:flex;flex-direction:column}#stages button{flex:1 1 0;min-height:0;padding:0;font-size:13px}#speedbtn{grid-row:28/36}#speedbtn b{font-size:11.500px;letter-spacing:-.02em}#speedbtn span{font-size:0}#speedbtn i{font-size:11.500px}
   #pedal{grid-row:36/45;display:grid;place-content:center;justify-items:center;gap:0}#pedal#pedal small{font-size:12px;line-height:1.2}
   [data-view=lesson] #more{display:grid;place-content:center;grid-area:1/3/8/4;min-height:0;margin:3px var(--r) 3px 6px;padding:0;background:none;--lip:0px;position:relative}#more svg{width:24px;height:24px}
-  #more:has(~#tools #listen.lead)::after,#more:has(~#tools #todo:not([hidden]))::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+  #more:has(~#tools #listen.lead)::after,#more:has(~#tools #todo:not([hidden]))::after,header:has(#tocheck:not([hidden])) #more::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
   #go{grid-area:8/3/49/4;margin:3px var(--r) 6px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;min-height:0}
   #go button{flex:0 1 58px!important;width:100%;min-height:40px;padding:2px;display:grid;place-content:center;justify-items:center;gap:2px;font-size:12px;line-height:1.15;text-align:center;white-space:normal;overflow-wrap:anywhere}#go#go #prev{flex:0 1 44px!important}#go #next{flex-basis:92px!important}#go #next svg{order:-1}#go #onward{flex-basis:112px!important}#go button[hidden]{display:none}
   #sheetbox{grid-area:1/2/27/3;height:100%;margin:0}[data-sheet=only] #sheetbox{grid-row:1/49;height:100%;margin:0}

@@ -47,7 +47,7 @@ h1{font-size:22px;font-weight:800;line-height:1.12;letter-spacing:-.02em;text-wr
 #tools{display:flex;gap:8px}#tools button{position:relative}
 #tools button[aria-expanded=true]{background:var(--main);color:var(--mainInk)}
 #todo{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--leftChip);color:#fff;font:800 13px/22px "Be Vietnam Pro",sans-serif}
-[data-view=lesson] #places,body:not([data-view=lesson]) :is(#back,#where,#tools,#say,footer){display:none}
+[data-view=lesson] #places,#tocheck#tocheck[hidden],body:not([data-view=lesson]) :is(#back,#where,#tocheck#tocheck,#tools,#say,footer){display:none}
 [data-view=lesson] #place,body:not([data-view=lesson])>#stage{display:none}
 
 /* Home, Songs, Learn and Settings */
@@ -135,7 +135,7 @@ footer{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;
 #upbox[data-view=busy] :is(#upbar,#upsay,.act){display:flex}#upbox[data-view=busy] #upfields:not([hidden]){display:grid}
 #upbox[data-view=fail] .act{display:flex}#upbox[data-view=fail] #upsay{display:block}
 #upbox .act{gap:8px;flex-wrap:wrap;margin-top:18px}#upbox .act button{min-height:52px;flex:1 1 auto}
-#upbox:not([data-view=busy]) :is(#upstop,#upfirst),#upbox:not([data-view=fail]) [data-again]{display:none}
+#upbox[data-view=again] #upreread{display:grid;gap:10px}#upreread p{margin:0}#upreread .loses{padding:10px 12px;background:var(--soft);border-radius:12px;font-weight:600}#upbox:not([data-view=busy]) :is(#upstop,#upfirst),#upbox:not([data-view=fail]) [data-again]{display:none}
 label.drop{position:relative;display:grid;place-items:center;align-content:center;gap:2px;min-height:130px;border:3px dashed var(--ink);border-radius:14px;background:var(--panel);cursor:pointer;text-align:center}
 .drop strong{font-size:20px;font-weight:800}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}.drop:focus-within{outline:3px solid var(--ink);outline-offset:3px}
 @media(hover:none){.mouse{display:none}}
@@ -186,6 +186,11 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 .corner{position:absolute;right:-9px;top:92px;display:flex}#place .corner button{background:none;color:inherit;width:42px;min-height:44px;padding:0}.corner svg{stroke-width:2;width:21px;height:21px}.like[aria-pressed=true] svg{fill:var(--left);stroke:var(--leftLine)}
 @media(hover:hover){.song:hover{box-shadow:none!important}.song:hover .cover{box-shadow:inset 0 0 0 2px #17151c}}
 .editing{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--soft);border-radius:12px}.editing input{flex:1 1 240px;min-height:46px;padding:0 12px;font:600 17px "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--panel);border:0;border-radius:10px}#place .editing button{background:var(--panel)}#place .editing .lead{background:var(--lead);color:#17151c}#place .editing .sure{background:var(--leftChip);color:#fff}
+#holdtip{margin:10px 0 0;font-size:14px;color:var(--quiet)}#gonesongs{margin-top:26px;font-size:15px}#gonesongs button{min-height:44px;text-decoration:underline;color:inherit;font-weight:700}
+.song{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.song .cover{transition:scale .5s cubic-bezier(.3,0,.4,1)}.song.held .cover{scale:.96}@media(prefers-reduced-motion:reduce){.song .cover{transition:none}.song.held .cover{scale:none}}
+#songmenu{position:fixed;margin:0;inset:auto;width:max-content;min-width:216px;max-width:calc(100vw - 16px);padding:8px;border:0;border-radius:18px;background:var(--panel);color:inherit;box-shadow:0 12px 40px #0005,0 0 0 1px #0002}#songmenu::backdrop{background:#17151c40}
+#songmenu p{margin:4px 12px 6px;font-weight:800;font-size:15px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songmenu [role=menu]{display:grid;gap:2px}#songmenu button{--lip:0px;justify-content:flex-start;gap:12px;width:100%;min-height:48px;padding:0 12px;border-radius:12px;background:none;color:inherit;text-align:left;box-shadow:none}#songmenu button:hover,#songmenu button:focus-visible{background:var(--soft)}#songmenu svg{width:21px;height:21px;flex:none}#songmenu .gone{color:var(--leftText)}#songmenu .sure{background:var(--leftChip);color:#fff}
+#tocheck#tocheck{min-height:0;padding:2px 9px;border-radius:9px;background:var(--soft)!important;display:inline-block;color:inherit;font-size:13px;font-weight:700;white-space:nowrap;gap:0;position:relative}#tocheck::before{content:'';position:absolute;inset:-12px 0}#tocheck span{white-space:pre}
 #findall,.item button{scroll-margin:80px 0 110px}
 @media(max-width:620px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.cover{height:80px}.corner{top:80px}.song strong{font-size:16px}.facts{font-size:14px;flex-wrap:wrap;gap:0 8px}#goon .cover{width:110px;height:68px}#goon strong{font-size:18px}.finder{flex-wrap:wrap}#find{flex:1 1 100%}.finder button{flex:1;min-height:46px}#filters .pick button{padding:0 10px}.finder #find{height:46px}}
 

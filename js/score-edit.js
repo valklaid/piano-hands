@@ -71,6 +71,7 @@ function cloneBar(bar, { dropTempo = false } = {}) {
     left: bar.left.map(v => v.map(cloneEvent)),
   };
   if (!dropTempo && bar.tempo !== undefined) out.tempo = bar.tempo;
+  if (!dropTempo && bar.mid) out.mid = bar.mid; // speeds that change inside the bar: [BPM, beat]
   if (bar.pedal) out.pedal = bar.pedal.map(m => [m[0], m[1]]);
   return out;
 }
@@ -291,9 +292,10 @@ function open(raw) {
   const key = raw.key !== undefined ? raw.key : L.keyOf(absNotes);
   const scale = L.scale(key);
 
-  const tempoByBar = new Map();
+  const tempoByBar = new Map(), midByBar = new Map();
   if (Array.isArray(raw.tempo)) {
-    for (const [b, bpm] of raw.tempo) {
+    for (const [b, bpm, beat] of raw.tempo) {
+      if (beat > 0) { if (b >= 1 && b <= barCount) midByBar.set(b, [...(midByBar.get(b) || []), [bpm, beat]]); continue; }
       if (b >= 1 && b <= barCount && !tempoByBar.has(b)) tempoByBar.set(b, bpm);
     }
   } else if (raw.bpm !== undefined) {
@@ -419,6 +421,7 @@ function open(raw) {
       left: buildHand(piecesByBar[i].left),
     };
     if (tempoByBar.has(bNum)) bar.tempo = tempoByBar.get(bNum);
+    if (midByBar.has(bNum)) bar.mid = midByBar.get(bNum);
     if (pedalByBar[i].length) bar.pedal = pedalByBar[i];
     bars.push(bar);
   }
@@ -560,6 +563,7 @@ function close(doc, raw = {}) {
   for (let i = 0; i < doc.bars.length; i++) {
     const b = doc.bars[i];
     if (b.tempo !== undefined) tempo.push([i + 1, b.tempo]);
+    for (const [bpm, beat] of b.mid || []) if (beat < b.size) tempo.push([i + 1, bpm, beat]);
     if (!pulse.length || pulse[pulse.length - 1][1] !== b.pulse) {
       pulse.push([i + 1, b.pulse]);
     }
