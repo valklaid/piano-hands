@@ -13,14 +13,14 @@ const norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l,
 const restTip = f => [(f - 2) * KEY, BIG[f].tip[0], BIG[f].tip[1]];
 
 // Joint positions [base, joint, joint, tip] with the tip on the target.
-function solve(f, target, H = BIG) {
+function solve(f, target, H = BIG, fine = 26) {
   const { base, pole, curl } = H[f];
   const to = sub(target, base), D = Math.hypot(...to), u = norm(to);
   const all = H[f].len.reduce((a, b) => a + b), over = Math.max(1, D / all), len = H[f].len.map(l => l * over); // out of reach: still point at the key; the lesson warns
   const v = norm(add(pole, u, -dot(pole, u)));
   const end = t => [len[0] + len[1] * Math.cos(t) + len[2] * Math.cos(t * (1 + curl)), -len[1] * Math.sin(t) - len[2] * Math.sin(t * (1 + curl))];
   let lo = 0, hi = 1.75;
-  for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; Math.hypot(...end(m)) > D ? lo = m : hi = m; }
+  for (let i = 0; i < fine; i++) { const m = (lo + hi) / 2; Math.hypot(...end(m)) > D ? lo = m : hi = m; }
   const t = lo, e = end(t), lift = Math.atan2(-e[1], e[0]);
   const joints = [base];
   [lift, lift - t, lift - t * (1 + curl)].forEach((a, i) => {

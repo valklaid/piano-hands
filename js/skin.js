@@ -33,15 +33,13 @@ const FRAGMENT = `
   void main() {
     float solid = show * (1. - smoothstep(cut.x, cut.y, vFar)); if (solid < .004) discard;
     vec2 at = vec2(vLaid.x * .5, vLaid.y), gx = dFdx(at), gy = dFdy(at); at.x += vLaid.z < 0. ? .5 : 0.; // the two halves of the picture: back of the hand, and palm
-    float nail = smoothstep(.42, .58, texture2DGradEXT(nails, at, gx, gy).r), shade = 1., facing = dot(normalize(vN), normalize(-vView)); vec3 N = normalize(vN), L = viewMatrix[1].xyz;
+    float nail = smoothstep(.42, .58, texture2DGradEXT(nails, at, gx, gy).r), facing = dot(normalize(vN), normalize(-vView)); vec3 N = normalize(vN), L = viewMatrix[1].xyz;
     #if NUM_DIR_LIGHTS > 0
       L = directionalLights[0].direction;
     #endif
-    #ifdef USE_SHADOWMAP
-      shade = getShadowMask();
-    #endif
     vec3 light = mix(tone * mix(vec3(1.04, .83, .76), vec3(1.), plain), color, vGlow * .14 * (1. - plain)), dark = light * mix(vec3(.80, .62, .62), vec3(.62), plain);
-    vec3 paint = mix(dark, light, smoothstep(.27, .33, dot(N, L)) * smoothstep(.35, .65, shade));
+    // The dark side of each finger comes from its shape alone: shadows that fingers throw on each other looked like stains.
+    vec3 paint = mix(dark, light, smoothstep(.27, .33, dot(N, L)));
     paint = mix(paint, vec3(1., mix(vec2(.80, .78), vec2(1.), plain)), nail * mix(.52 * sqrt(dot(tone, vec3(.3, .6, .1))), .22, plain)); // paler than the skin around it, in light and in shadow
     float wide = clamp(fwidth(facing) * 1.6, .02, .22); paint = mix(light * vec3(.36, .20, .22), paint, smoothstep(wide * .6, wide * 1.3, facing)); // the line round it
     gl_FragColor = vec4(paint, solid);
