@@ -11,6 +11,7 @@ const refit = id => { const rec = recs.get(id); if (rec && rec.hand !== App.hand
 async function start() {
   let all = []; try { all = await Library.all(); } catch (e) { console.error(e); }
   for (const rec of all.sort((a, b) => b.added - a.added)) { recs.set(rec.id, rec); if (rec.stale) try { Library.make(rec, App.hand()); delete rec.stale; Library.put(rec).catch(() => {}); } catch (e) { console.error(e); } try { App.put(songOf(rec)); } catch (e) { console.error(e); } }
+  setTimeout(mend, 1500);
 }
 async function remove(id) { if (job?.rec.id === id) { stop(); $('upbox').close(); } recs.delete(id); App.drop(id); try { await Library.remove(id); } catch (e) { console.error(e); } }
 
@@ -51,6 +52,17 @@ async function look(rec) {
 // Speeds in the order of the bars, one for each bar, starting at the first.
 function tidy(list) { const out = []; for (const [b, v, ...t] of [...list].sort((p, q) => p[0] - q[0])) if (!out.length) out.push([1, v]); else if (out.at(-1)[1] !== v) out.at(-1)[0] === b && !t.length ? out.at(-1)[1] = v : out.push([b, v, ...t]); return out; }
 
+// PDFs that an earlier version read with a fault are read again by themselves. A sheet the learner has changed is left alone.
+async function mend() {
+  for (const rec of [...recs.values()]) if (rec.exact && rec.v < READER && rec.file?.pages && !rec.sheet) try {
+    const free = async () => { while (recs.get(rec.id) === rec && (job || filing || Editor.isOpen() || App.playing())) await new Promise(ok => setTimeout(ok, 500)); return recs.get(rec.id) === rec && !rec.sheet; }; if (!await free()) continue;
+    const p = await Pdf.open(new File([rec.file.blob], rec.file.name)); let got, pages = []; try { for (const i of rec.file.pages) pages.push(await p.pages[i].marks()); got = PdfScore.read(pages); } finally { p.close(); } if (!got?.notes.length || !await free()) continue;
+    const used = [...new Set(got.notes.map(n => n.at[2]))].sort((a, b) => a - b); if (used.length !== rec.pages.length) continue; const old = rec.raw, k = pages.map(q => 1800 / Math.max(q.w, q.h)); for (const n of got.notes) { const i = n.at[2]; n.at = [Math.round(n.at[0] * k[i]), Math.round(n.at[1] * k[i]), used.indexOf(i)]; }
+    const list = got.tempo.length ? tidy(got.tempo) : old.tempo, own = old.paced && !rec.speed ? old.tempo[0][1] / list[0][1] : 1; got.tempo = list.map(([b, v, ...t]) => [b, Math.max(20, Math.min(300, Math.round(v * own))), ...t]);
+    rec.raw = { ...MusicXML.build({ ...got, title: old.title }), doubt: got.doubt, over: got.over, paced: old.paced }; rec.v = READER; await keep(Library.make(rec, App.hand())); App.redraw();
+  } catch (e) { console.error(e); }
+}
+
 /* ---------- reading ---------- */
 const nameOf = f => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'My sheet music';
 const isXml = f => /\.(musicxml|mxl|xml)$/i.test(f.name) || /musicxml/.test(f.type), isPicture = f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name);
@@ -70,7 +82,8 @@ async function take(files) {
   } catch (e) { shut(); return fail(e.message); } finally { filing = false; }
   if (list.length > 1) return order(list, title); readPictures(list, title);
 }
-const fresh = title => ({ id: over?.id || 'my-' + Date.now().toString(36), added: over?.added || Date.now(), v: 2, pages: [], raw: { title }, ok: false }); // ok: false until the learner has said the sheet is right
+const READER = 3; // goes up when a fault in the PDF reader is fixed: see mend
+const fresh = title => ({ id: over?.id || 'my-' + Date.now().toString(36), added: over?.added || Date.now(), v: READER, pages: [], raw: { title }, ok: false }); // ok: false until the learner has said the sheet is right
 // Reading a song again (over is that song): its name and a speed the learner typed stay, everything else is fresh.
 let over = null;
 function swap(rec) {

@@ -70,7 +70,7 @@ function collect(ops, { OPS, view, w, h, fontOf, names = {} }) {
     else if (f === O.paintFormXObjectBegin) { push(); if (a[0]) m = mul(m, a[0]); } else if (f === O.paintFormXObjectEnd) pop();
     else if (f === O.setLineWidth) width = a[0]; else if (f === O.setGState) { for (const [k, v] of a[0]) if (k === 'LW') width = v; else if (k === 'Font') { font = fontOf(v[0]); size = v[1]; } }
     else if (f === O.beginText) { tm = [1, 0, 0, 1, 0, 0]; x = y = tx = ty = 0; } else if (f === O.setFont) { font = fontOf(a[0]); size = a[1]; } else if (f === O.setTextMatrix) { tm = [...(a.length === 1 ? a[0] : a)]; x = y = tx = ty = 0; }
-    else if (f === O.moveText) move(a[0], a[1]); else if (f === O.setLeadingMoveText) { lead = -a[1]; move(a[0], a[1]); } else if (f === O.nextLine) move(0, -lead); else if (f === O.setLeading) lead = -a[0];
+    else if (f === O.moveText) move(a[0], a[1]); else if (f === O.setLeadingMoveText) { lead = -a[1]; move(a[0], a[1]); } else if (f === O.nextLine) move(0, -lead); else if (f === O.setLeading) lead = a[0];
     else if (f === O.setCharSpacing) gapC = a[0]; else if (f === O.setWordSpacing) gapW = a[0]; else if (f === O.setHScale) across = a[0] / 100; else if (f === O.setTextRise) rise = a[0]; else if (f === O.setTextRenderingMode) shown = a[0];
     else if (f === O.showText || f === O.showSpacedText) show(a[0]); else if (f === O.constructPath) path(a[0], a[1]?.[0]);
     else if (f === O.paintImageXObject || f === O.paintInlineImageXObject || f === O.paintImageMaskXObject) out.pictures++;
