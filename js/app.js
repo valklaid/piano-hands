@@ -469,17 +469,16 @@ function aim(t, p, early, due = () => Math.max(0, strike)) {
     const path = placesOf(p, hand, steps), round = cur && next && next.t <= cur.t, wait = next ? due(next.t, round) : 9, gap = early || !next ? 0.4 : !cur ? 1 : wait - due(cur.t);
     // The hand leaves in time to glide there: while the last note still sounds if its fingers can stay down, or a little before the end of it for a jump.
     const to = path[steps.indexOf(next)], go = cur && next ? Math.abs(to - path[k]) : 0, stays = go < 0.1 || [...cur.held, ...cur.notes].every(n => { const [a, b] = HandPath.reach(n, saved.hand); return to > a - 0.8 && to < b + 0.8; });
-    const breath = !early && next && !round && gap > 1.6 && wait < 0.8 && !cur.held.length && !next.held.length && song && pedalOn() && L.pedalSpan(p, t)?.[1] >= next.t - 1e-6; // at the end of a long note the hand breathes, as players do, while the pedal keeps the sound
-    const over = breath || !cur || cur.t + cur.notes[0].d <= t || !early && next && !round && (cur.t + cur.notes[0].d - Math.min(0.35, cur.notes[0].d * 0.25) <= t || wait < (!stays && go > 3 && song && pedalOn() && L.pedalSpan(p, t) ? Math.min(gap * 0.65, 0.65 + go * 0.03) : Math.min(gap * (stays ? 0.65 : 0.45), 0.42 + go * 0.03))); // the pedal keeps the sound, so before a far jump the hand leaves early and waits over the next keys
-    const s = over && next || cur || next, i = steps.indexOf(s), rest = t < 0 && early, sit = rest ? L.anchor(s.notes) : path[i]; // before the start: five fingers on five keys, as the text says
-    const turning = !over && next && next.cross && (early || t > cur.t + cur.notes[0].d * 0.35);
+    // As real players do: the hand rests where it was, then goes once, and is there a little before the note. The pedal keeps the sound, so before a far jump it may let go sooner.
+    const rings = !stays && go > 3 && song && pedalOn() && L.pedalSpan(p, t), trip = !early && cur && next && !round && go >= 0.1 ? HandPath.timing(go, gap, stays || !!rings) : null, moved = !trip || wait <= trip.leave;
+    const over = !cur || cur.t + cur.notes[0].d <= t || !early && next && !round && (cur.t + cur.notes[0].d - Math.min(0.35, cur.notes[0].d * 0.25) <= t || wait <= (trip ? trip.leave : Math.min(gap * 0.65, 0.42)));
+    const s = over && moved && next || cur || next, i = steps.indexOf(s), rest = t < 0 && early, sit = rest ? L.anchor(s.notes) : path[i]; // before the start: five fingers on five keys, as the text says
+    const turning = !(over && moved) && next && next.cross && (early || t > cur.t + cur.notes[0].d * 0.35);
     if (turning) want.ready.push(...next.notes);
     want.anchors[hand] = turning ? sit + Math.max(-0.5, Math.min(0.5, path[steps.indexOf(next)] - sit)) : sit;
     if (over && next && !rest || early && strike > 0 && cur) want.ready.push(...s.notes); // between notes, the next fingers are already over their keys
     if (!turning && !rest) want.wait.push(...HandPath.waiting(steps, path, i));
-    // Where the notes lie from the middle of the hand as it sits, in white keys: the ones that sound and the ones to come. In the middle when the lesson waits or the hand has finished.
-    const off = s => { const ns = [...s.notes, ...s.held]; return ns.reduce((q, n) => q + L.keyPos(n.midi), 0) / ns.length - sit; }, on = !early && cur && next && !round, now = on ? off(s) : 0;
-    want.time[hand] = { now, then: on ? off(next) : 0, lift: on, due: wait, gap, t: early ? cur?.t > t - 1e-6 ? cur.t : -9 : next?.t, leave: over && !stays || !!breath, breath: !!breath, first: !cur }; // t: the step that is due. While the lesson waits, only the note on screen is. leave: the fingers on the last note go with the hand
+    want.time[hand] = { due: wait, gap, take: trip && moved ? Math.min(trip.take, Math.max(0.05, wait)) : undefined, t: early ? cur?.t > t - 1e-6 ? cur.t : -9 : next?.t, leave: over && moved && !stays, first: !cur }; // t: the step that is due. While the lesson waits, only the note on screen is. leave: the fingers on the last note go with the hand
   }
 }
 const marks = t => { if (song) sheet.at(t < 0 && !offset() ? t : Math.max(0, t) + offset()); }; // the notes to play now

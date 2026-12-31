@@ -1,7 +1,7 @@
 // Where each hand sits through a part: it stays still while the fingers can reach, and travels as little as it can when they can't.
 // Places are where finger 3 rests, in white keys (Lesson.keyPos). See hand-movement/RESEARCH.md.
 {
-const L = Lesson, GRID = 0.25;
+const L = Lesson, GRID = 0.25, MOVE = 2.5, STRETCH = 1.2, EASE = 0.002, TINY = 1e4;
 // How many white keys each finger can open away from its resting key, thumb first, while the palm stays still.
 // The outer fingers' limits were read off the 3D hands (Pose.place); fingers 2 to 4 are held to a comfortable part of that, scaled by the hand's stretch.
 // These four hands were measured. Every other one gets its limits from its own stretch, between or beyond them, so only size counts and never whose hand it is.
@@ -13,6 +13,8 @@ function limit(table, type, f) {
   return table[a][f] + (table[b][f] - table[a][f]) * (x - spanOf(a)) / (spanOf(b) - spanOf(a));
 }
 const limitsOf = type => { const { id } = HandTypes.typeOf(type); return limits[id] ||= { out: OPEN.large.map((_, f) => limit(OPEN, id, f)), back: CLOSE.large.map((_, f) => limit(CLOSE, id, f)) }; };
+// Extra soft reach past a finger's comfortable limit when it opens outwards, never when it folds in (the thumb would meet finger 2): 0.5 key for a large adult, less for smaller hands.
+const give = type => Math.max(0.1, 0.25 + 0.25 * (spanOf(type) - spanOf('young')) / (spanOf('large') - spanOf('young')));
 // The places from which this finger reaches this key without moving the hand: [lowest, highest].
 function reach(n, type) {
   const f = n.finger - 1, out = limitsOf(type).out[f], back = limitsOf(type).back[f], c = L.anchor([n]);
@@ -25,17 +27,39 @@ function zone(notes, type) {
 }
 // One place for each of a hand's steps, looking ahead through the whole part.
 function plan(steps, type) {
-  let last = null; const rows = [];
+  let last = null; const rows = [], extra = give(type);
   steps.forEach((s, i) => {
-    const notes = [...s.held, ...s.notes], [lo, hi] = zone(notes, type), ease = Math.max(lo, Math.min(hi, L.anchor(notes))), before = steps[i - 1], spots = [];
-    for (let x = Math.ceil(lo / GRID) * GRID; x <= hi + 1e-9; x += GRID) spots.push(x); if (!spots.length) spots.push(Math.round((lo + hi) / 2 / GRID) * GRID);
-    const rest = before && Math.max(...before.notes.map(n => n.t + n.d)) < s.t - 1e-6, wide = Math.max(0.5, (hi - lo) / 2);
-    // A finger that plays two different keys in a row takes the hand with it.
-    const same = before && before.notes.length === 1 && s.notes.length === 1 && before.notes[0].finger === s.notes[0].finger ? L.keyPos(s.notes[0].midi) - L.keyPos(before.notes[0].midi) : 0;
+    const notes = [...s.held, ...s.notes];
+    // Soft reach lets a finger stretch a little past its limit, unless HandTypes.fit says the chord is too wide.
+    const g = notes.length > 1 && HandTypes.fit(notes, type) === 'wide' ? 0 : extra;
+    let rawLo = -Infinity, rawHi = Infinity, softLo = -Infinity, softHi = Infinity;
+    for (const n of notes) {
+      const [a, b] = reach(n, type), up = n.finger < 3 === (n.hand === 'right'); // up: this finger opens when the hand sits higher
+      rawLo = Math.max(rawLo, a); rawHi = Math.min(rawHi, b); softLo = Math.max(softLo, up ? a : a - g); softHi = Math.min(softHi, up ? b + g : b);
+    }
+    const [lo, hi] = rawLo > rawHi ? [(rawLo + rawHi) / 2, (rawLo + rawHi) / 2] : [rawLo, rawHi];
+    const ease = Math.max(lo, Math.min(hi, L.anchor(notes))), spots = [];
+    if (softLo <= softHi) for (let x = Math.ceil((softLo - 1e-6) / GRID) * GRID; x <= softHi + 1e-6; x += GRID) spots.push(x);
+    if (!spots.length) spots.push(Math.round((rawLo + rawHi) / 2 / GRID) * GRID);
+    const spotSet = new Set(spots), before = steps[i - 1], wide = Math.max(0.5, (hi - lo) / 2);
+    const rest = before && !s.held.length && Math.max(...[...before.held, ...before.notes].map(n => n.t + n.d)) < s.t - 1e-6;
     const row = spots.map(x => {
       let cost = 0, from = -1;
-      if (last) { cost = Infinity; last.forEach((p, j) => { const d = Math.abs(x - p.x), c = p.cost + (d > 1e-6 ? 0.35 + d + Math.max(0, d - 3) * 0.5 : 0) * (rest ? 0.7 : 1) + (same ? Math.abs(x - p.x - same) * 0.6 : 0); if (c < cost) { cost = c; from = j; } }); }
-      return { x, from, cost: cost + 0.12 * ((x - ease) / wide) ** 2 };
+      if (last) {
+        cost = Infinity;
+        last.forEach((p, j) => {
+          if (!Number.isFinite(p.cost)) return;
+          const d = Math.abs(x - p.x), serves = spotSet.has(p.x) && p.x >= lo - 1e-6 && p.x <= hi + 1e-6;
+          // Stay put while the old place still serves, except in a rest when moving saves a later move.
+          if (!rest && serves && d > 1e-6) return;
+          const move = d > 1e-6 ? MOVE * (rest ? 0.7 : 1) + d + (d <= 0.5 + 1e-6 ? TINY : 0) : 0;
+          const c = p.cost + move;
+          if (c < cost) { cost = c; from = j; }
+        });
+      }
+      const over = g > 0 && softLo <= softHi ? Math.max(0, rawLo - x, x - rawHi) : 0;
+      const stretch = over > 0 ? STRETCH * (Math.min(over, g) / g) ** 2 : 0;
+      return { x, from, cost: cost + stretch + EASE * ((x - ease) / wide) ** 2 };
     });
     rows.push(row); last = row;
   });
@@ -50,5 +74,15 @@ function waiting(steps, places, i) {
   };
   look(1); look(-1); return out;
 }
-globalThis.HandPath = { spanOf, reach, zone, plan, waiting, OPEN, CLOSE };
+// Smooth minimum of two positive numbers, always strictly below both.
+const smin = (a, b) => { const m = Math.min(a, b), M = Math.max(a, b); return m / (1 + (m / M) ** 8) ** 0.125; };
+// When a hand move starts (leave seconds before the next note) and how long it glides (take).
+// Keeps the hand on its old key long enough for a learner to see it, more so when the fingers cannot hold on.
+function timing(go, gap, stays) {
+  if (!(gap > 0)) return { leave: 0, take: 0 };
+  const t0 = 0.34 + 0.13 * Math.tanh(Math.abs(go) / 9), cap = (stays ? 0.8 : 0.6) * gap;
+  const leave = smin(t0 + 0.31, cap), take = smin(t0, leave * 0.88);
+  return { leave, take };
+}
+globalThis.HandPath = { spanOf, reach, zone, plan, waiting, timing, OPEN, CLOSE };
 }

@@ -32,12 +32,12 @@ function solve(f, target, H = BIG, fine = 26) {
 // Works out where the hand and its fingertips go for a set of keys.
 // keys: [{ f: 0 to 4, x: key centre in cm from finger 3's spot, thumb side negative, black }]
 // Returns how far the hand moves sideways (x) and in towards the fallboard (z, negative), and five fingertip targets, measured from the resting hand.
-function place(all, H = BIG) {
+function place(all, H = BIG, depth = 0) {
   let keys = all.filter(k => !k.idle); const idle = all.filter(k => k.idle);
   const tips = H.map((_, f) => restTip(f)), black = all.filter(k => k.black); // a hand that will need a black key from this place is already in, so it doesn't slide in and out
   // Black keys start further back, so the whole hand slides in to them, most of all for the thumb.
   const spot = f => f === 0 || f === 4 ? -7.1 : -7.6;
-  const lead = Math.min(0, ...black.map(k => (spot(k.f) - tips[k.f][2]) * (k.f === 0 ? 0.95 : 0.75)));
+  const lead = Math.min(depth, ...black.map(k => (spot(k.f) - tips[k.f][2]) * (k.f === 0 ? 0.95 : 0.75)));
   for (const t of tips) t[2] += lead * 0.6;
   for (const k of keys) { tips[k.f][0] = k.x; if (k.black) { tips[k.f][1] += 1.2; tips[k.f][2] = spot(k.f); } }
   // Fingers 2 to 4 land further along their keys, rather than folding up, when the hand moves in.
@@ -57,7 +57,14 @@ function place(all, H = BIG) {
   const { x } = best, near = best.z - 1.2; let { z } = best;
   // Idle fingers wait over the keys they reach from there. They never pull the hand sideways, and move it in by a centimetre at most.
   for (const k of idle) { const t = [k.x, tips[k.f][1] + (k.black ? 1.2 : 0), k.black ? spot(k.f) : tips[k.f][2]], left = room(k, t, x); const need = left < 0 ? -99 : t[2] + Math.sqrt(left) - H[k.f].base[2]; if (need >= near) { z = Math.min(z, need); tips[k.f] = t; keys = [...keys, k]; } }
-  tips.forEach((t, f) => { t[2] = deep(f, z); const k = keys.find(k => k.f === f); if (!k) t[0] += x; if ((!k || k.idle && !k.black) && t[2] < -5.6) t[1] += 1.4; }); // idle fingers clear the black keys
+  tips.forEach((t, f) => {
+    const k = keys.find(k => k.f === f);
+    // Going further along a key must not spend more reach than settle left.
+    const limit = k ? z + H[f].base[2] - Math.sqrt(Math.max(0, room(k, t, x))) : -Infinity;
+    t[2] = Math.min(t[2], Math.max(limit, deep(f, z)));
+    if (!k) t[0] += x;
+    if ((!k || k.idle && !k.black) && t[2] < -5.6) t[1] += 1.4;
+  });
   spread(tips, keys.map(k => k.f));
   // A finger with its knuckle almost above the key plays further in instead of curling into the palm.
   for (const k of keys) if (!k.black) {
@@ -85,6 +92,22 @@ function turn({ x, z, tips }, keys, by, H = BIG) {
     const lost = keys.some(k => k.f === f), [qx, qz] = lost ? go(a, restTip(f)[0] + x, restTip(f)[2] + z * 0.6) : go(a, t[0], t[2]); return [qx, restTip(f)[1] + (qz < -5.6 ? 1.4 : 0), qz]; });
   spread(out, stay); for (let f = 1; f < 5; f++) if (!stay.includes(f)) { const g = stay.find(g => g > f), top = g ? out[g][0] - KEY * 0.25 * (g - f) : Infinity; out[f][0] = Math.min(top, Math.max(out[f][0], out[f - 1][0] + KEY * 0.4)); }
   return { x: nx, z: nz, tips: out, turn: a, far: Math.max(0, ...on.map(k => far(a, k.f))) }; // far: how stretched the longest reach is, 1 is straight
+}
+// Plan once for the whole place, including the keys the other fingers wait over.
+// Keep those constraints when a note ends. A new key can require more depth
+// or less turn, but releasing it never sends the wrist back out.
+function position(out, use, H, previous) {
+  const last = previous?.out === out && previous.H === H ? previous : null;
+  const same = (k, p) => p.f === k.f && p.x === k.x && p.black === k.black, apart = p => use.every(k => (k.x - p.x) * (k.f - p.f) > 0);
+  // A finger that let go of a key on the far side of one now playing has to come back, so its old key no longer counts.
+  if (last && use.every(k => last.keys.some(p => same(k, p))) && last.keys.every(p => use.some(k => same(k, p)) || apart(p))) return last;
+  const keys = use.map(({ f, x, black }) => ({ f, x, black }));
+  if (last) {
+    for (const p of last.keys) if (keys.every(k => (k.x - p.x) * (k.f - p.f) > 0)) keys.push(p);
+  }
+  const flat = place(keys, H, last?.depth);
+  const plan = turn(flat, keys, last?.plan.turn ?? lean(out, []), H);
+  return { out, H, keys, depth: flat.z, plan };
 }
 // Does a finger hide this spot on the keys? The learner looks down at about 58 degrees, so something 1 cm up hides what is 0.6 cm behind it.
 function covers(fingers, [x, y, z], wide = 0.95) {
@@ -119,12 +142,46 @@ function follow(s, goal, time, dt) {
   if (!time) { s.x = goal; s.v = 0; return goal; }
   const w = 2 * Math.PI / time, e = Math.exp(-w * dt), d = s.x - goal, c = s.v + w * d; s.x = goal + (d + c * dt) * e; s.v = (s.v - w * c * dt) * e; return s.x;
 }
-// A hand with time to spare comes off the keys, as at the end of a phrase. rest: seconds until its next note, gap: seconds from its last note to the next. 0: stay, 1: the full lift.
+// rest: total time off the keys, gap: seconds between the two attacks.
 // The short gap between two notes that belong together is no rest, however slow the song is.
-const air = (rest, gap) => Math.max(0, Math.min(1, (rest - 0.4) / 0.6)) * (gap > 0 ? Math.max(0, Math.min(1, (rest / gap - 0.3) / 0.15)) : 1);
+const air = (rest, gap) => Math.max(0, Math.min(1, (rest - 1) / 0.5)) * (gap > 0 ? Math.max(0, Math.min(1, (rest / gap - 0.3) / 0.15)) : 1);
 // How much of the lift is left while the hand comes down: none once a finger starts to fall, hit seconds before its note.
 function landing(due, hit, rest) { const s = Math.max(0, Math.min(1, (due - hit) / Math.max(0.25, Math.min(0.6, rest * 0.4)))); return s * s * (3 - 2 * s); }
 // On the way the arm goes first and the fingers point back a little. speed: cm a second; returns the turn in radians, against the way it goes.
-const trail = (speed, gap) => 0.38 * Math.tanh(speed / 70) * Math.max(0, Math.min(1, gap / 0.7));
-globalThis.Pose = { air, landing, trail, follow, glide, still, covers, place, lean, turn, KEY, lengths, solve, restTip, sub, add, dot, norm };
+const trail = (speed, gap) => (4 * Math.PI / 180) * Math.tanh(speed / 70) * Math.max(0, Math.min(1, gap / 0.7));
+
+const PRESS = 0.8, HOVER = 0.15;
+// A late cue also needs room to rise. Keep the same deadlines for its
+// entire approach, even as the time remaining runs down.
+function stroke(gap, notice = Infinity) {
+  const peak = Math.min(0.2, gap * 0.4, notice * 0.6);
+  return { start: peak + Math.min(0.15, gap * 0.2), peak,
+    lift: Math.max(0.4, 1.7 * peak / 0.2), hit: Math.min(0.08, gap * 0.3, notice * 0.3) };
+}
+// due is time remaining at the END of this frame. Split frames spanning
+// a deadline so neither the top of the lift nor contact costs a frame.
+function press(g, top, held, due, timing, dt, snap = false, returnTime = 0.12) {
+  const low = top + HOVER, bottom = top - PRESS;
+  if (due <= 0) return glide(g, bottom, 0, dt);
+  if (held) return glide(g, bottom, snap ? 0 : 0.08, dt);
+  const { start, peak, lift, hit } = timing;
+  if (due >= start) return glide(g, low, snap ? 0 : returnTime, dt);
+  const before = due + dt;
+  function until(goal, from, end) {
+    const left = Math.min(before, from) - end;
+    if (left <= 0) return;
+    if (g.left && g.goal === goal) g.left = left;
+    glide(g, goal, snap ? 0 : left, left - Math.max(0, due - end));
+  }
+  until(low + lift, start, peak);
+  if (due < peak) until(top, peak, hit);
+  if (due < hit) until(bottom, hit, 0);
+  return g.x;
+}
+function shift(distance, due, take, rest, timed) {
+  if (take > 0 && Number.isFinite(take)) return take;
+  const time = Math.max(0.24 + distance * 0.012, rest ? Math.min(0.9, due * 0.6) : 0);
+  return timed ? Math.max(0.08, Math.min(time, due * 0.92)) : time;
+}
+globalThis.Pose = { position, PRESS, HOVER, stroke, press, shift, air, landing, trail, follow, glide, still, covers, place, lean, turn, KEY, lengths, solve, restTip, sub, add, dot, norm };
 }
