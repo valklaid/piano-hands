@@ -38,7 +38,7 @@
 }
 @media(max-width:640px){
   .scoretop{padding:8px 12px 6px;gap:6px}#scoretitle{font-size:18px}#scoresum{font-size:13px}.scoretop button{min-height:42px;padding:0 12px}#scoreorig span:last-child{display:none}.scoremain{padding:0 8px;gap:8px}.scoreconfirm{padding:8px 12px 10px}.scoreconfirm .act{flex-wrap:wrap}.scoreconfirm .act button{min-height:48px;padding:0 14px}#scoreyes{flex-basis:100%!important;order:-1}
-  .scoreedit{padding:6px 10px 8px;grid-template-columns:minmax(0,1fr);gap:6px}.scorestate,.scoretools{grid-column:1}.scoreutil button{flex:1;min-width:0;min-height:44px}.scoretabs{max-width:none}.scoretabs button{font-size:14px;padding:0 2px}
+  .scoreedit{padding:6px 10px 8px;grid-template-columns:minmax(0,1fr);gap:6px}.scorestate,.scoretools{grid-column:1}.scoreutil button{flex:1;min-width:0;min-height:44px}.scoretabs{max-width:none}#scoresum{white-space:normal;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}.scoretabs button{font-size:14px;padding:0 2px}
   .toolset{gap:6px}.toolrow{width:100%;flex-wrap:nowrap}.toolrow button{flex:1 1 0;min-width:0;padding:0 4px;min-height:46px;font-size:14px}#sp-pitch .toolrow:last-child button{font-size:20px}.scoretools{min-height:98px}.toolname{font-size:14px;padding:0 2px}
   .toolrow:has(.scorefield){flex-wrap:wrap}.scorefield{width:100%;justify-content:space-between;font-size:14px}.scorefield :is(input:not([type=number]),select){flex:1;max-width:230px;min-height:44px}#sp-bars .toolrow .scorefield{width:auto;flex:1 1 40%}#sp-bars .scorefield input{width:70px}#sp-song{max-height:150px;overflow:auto}#sp-bars{max-height:154px;overflow:auto}#sp-length .toolrow:first-child button{flex-direction:column;gap:0;font-size:12px}#sp-length .ico svg{width:20px;height:20px}
 }

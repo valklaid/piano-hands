@@ -2219,4 +2219,6 @@
 "Treble staff: {0}":"Portée en clé de sol: {0}",
 "Bass staff: {0}":"Portée en clé de fa: {0}",
 "{0} has {1}":"{0} contient {1}",
-"C major scale":"Gamme de do majeur"}
+"C major scale":"Gamme de do majeur",
+"on the top staff":"sur la portée du haut",
+"on the bottom staff":"sur la portée du bas"}

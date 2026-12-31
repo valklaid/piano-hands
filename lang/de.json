@@ -2219,4 +2219,6 @@
 "Treble staff: {0}":"Notensystem im Violinschlüssel: {0}",
 "Bass staff: {0}":"Notensystem im Bassschlüssel: {0}",
 "{0} has {1}":"{0} besteht aus {1}",
-"C major scale":"C-Dur-Tonleiter"}
+"C major scale":"C-Dur-Tonleiter",
+"on the top staff":"im oberen Notensystem",
+"on the bottom staff":"im unteren Notensystem"}

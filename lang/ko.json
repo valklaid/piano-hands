@@ -2219,4 +2219,6 @@
 "Treble staff: {0}":"높은음자리표 보표: {0}",
 "Bass staff: {0}":"낮은음자리표 보표: {0}",
 "{0} has {1}":"{0}: {1}",
-"C major scale":"다장조 음계"}
+"C major scale":"다장조 음계",
+"on the top staff":"위쪽 보표",
+"on the bottom staff":"아래쪽 보표"}

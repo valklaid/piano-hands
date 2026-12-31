@@ -1,10 +1,10 @@
 // Which language the app speaks. The words are in lang/<code>.json; js/tongue.js puts them on the page. To add one: a line here, a table made from lang/en.json, and node --test test/lang.test.js.
 {
 // Each language by its own name, so everyone finds theirs whatever the app speaks now.
-const LIST = [['en', 'English'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'], ['hi', 'हिन्दी'], ['id', 'Bahasa Indonesia'], ['ja', '日本語'], ['ko', '한국어'], ['pt', 'Português'], ['ru', 'Русский'], ['ur', 'اردو'], ['vi', 'Tiếng Việt'], ['zh', '中文']];
+const LIST = [['en', 'English'], ['ar', 'العربية'], ['de', 'Deutsch'], ['es', 'Español'], ['tl', 'Filipino'], ['fr', 'Français'], ['id', 'Bahasa Indonesia'], ['it', 'Italiano'], ['ja', '日本語'], ['ko', '한국어'], ['pt', 'Português'], ['th', 'ไทย'], ['tr', 'Türkçe'], ['vi', 'Tiếng Việt'], ['zh', '中文']];
 const known = code => LIST.some(([c]) => c === code);
 // The first language of the device that the app speaks.
-const device = () => { for (const l of navigator.languages || [navigator.language || 'en']) { const c = String(l).toLowerCase().split('-')[0].replace(/^in$/, 'id'); if (known(c)) return c; } return 'en'; };
+const device = () => { for (const l of navigator.languages || [navigator.language || 'en']) { const c = String(l).toLowerCase().split('-')[0].replace(/^in$/, 'id').replace(/^fil$/, 'tl'); if (known(c)) return c; } return 'en'; };
 let wish = 0;
 // Fetches the words and shows them. Gives the language now shown: the old one when the words can't be fetched.
 async function use(code) {

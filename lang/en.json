@@ -2220,5 +2220,7 @@
 {"en":"Treble staff: {0}","where":["lang/more.json"]},
 {"en":"Bass staff: {0}","where":["lang/more.json"]},
 {"en":"{0} has {1}","where":["lang/more.json"]},
-{"en":"C major scale","where":["lang/more.json"]}
+{"en":"C major scale","where":["lang/more.json"]},
+{"en":"on the top staff","where":["lang/more.json"]},
+{"en":"on the bottom staff","where":["lang/more.json"]}
 ]

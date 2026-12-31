@@ -6,7 +6,7 @@ const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT']), SPLITS = [/(?
 let now = 'en', rough = 0, known = new Map(), cache = new Map(), style = '', roots = [];
 const missed = new Set(), NUMBER = { no: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 },
   letters = t => /\p{L}{2}/u.test(t), wordsOf = t => t.match(/\p{L}[\p{L}’']*/gu) || [];
-const STOP = { ja: '。', zh: '。', hi: '।', bn: '।', ur: '۔' };
+const STOP = { ja: '。', zh: '。', th: ' ' };
 const names = () => globalThis.Names, plain = t => t.replace(NOTE, '$1$2');
 // The same text as it stands on the page when the learner reads Do Re Mi.
 function inDo(t) { const n = names(); if (!n) return t; const was = n.style; n.set('do'); try { return n.say(t); } finally { n.set(was); } }
@@ -25,7 +25,7 @@ function load(code, table) {
       let re; try { re = new RegExp(`^${parts.join('')}$`, 'u'); } catch { re = new RegExp(`^${parts.join('')}$`); }
       // The longest word that stands free: one that touches a hole can be longer on the page.
       const free = wordsOf(key.replace(/[\p{L}’']*\{\d+\}[\p{L}’']*/gu, ' ')), word = free.sort((a, b) => b.length - a.length)[0] || '';
-      if (!found.has(word)) found.set(word, []); found.get(word).push({ re, order, to, open: /^\{\d/.test(key), size: key.replace(HOLE, '').length, fixed: fixed.length, tail: /[.!?] \{\d+\}$/.test(key), note: /^(very low|very high|low|high|deepest) \{0\}$/.test(key) });
+      if (!found.has(word)) found.set(word, []); found.get(word).push({ re, order, to, open: /^\{\d/.test(key), size: key.replace(HOLE, '').length, fixed: fixed.length, place: key === 'on {0}', tail: /[.!?] \{\d+\}$/.test(key), note: /^(very low|very high|low|high|deepest) \{0\}$/.test(key) });
     }
   }
   for (const l of found.values()) l.sort((a, b) => b.size - a.size);
@@ -35,7 +35,7 @@ const noted = v => v.split(/[\s,]+/).every(w => /^(?:[A-G]|Do|Re|Mi|Fa|Sol|La|Si
 const fill = (to, values) => { const n = names(); return to.replace(NOTE, (_, l, sign) => (n ? n.note(l) : l) + sign).replace(HOLE, (_, i) => values?.[i] ?? ''); };
 function look(t, deep) { if (/^[:;,] \p{L}/u.test(t)) { const whole = tables[now].whole.get(t), rest = whole === undefined && !/^, \{?(?:then|and|finger|tied)/.test(t) ? part(t.slice(2), deep + 1) : null; if (rest !== null) return t.slice(0, 2) + rest; }
   const to = find(t, deep); if (to !== null || !/^\p{L}/u.test(t)) return to; // "easy" for "Easy"
-  const up = t[0].toUpperCase(), other = (up === t[0] ? t[0].toLowerCase() : up) + t.slice(1), s = find(other, deep); if (s === null) return null; return up === t[0] ? s[0].toUpperCase() + s.slice(1) : now === 'de' ? s : s[0].toLowerCase() + s.slice(1);
+  const up = t[0].toUpperCase(), other = (up === t[0] ? t[0].toLowerCase() : up) + t.slice(1), s = find(other, deep); if (s === null) return null; return up === t[0] ? s[0].toLocaleUpperCase(now) + s.slice(1) : now === 'de' ? s : s[0].toLocaleLowerCase(now) + s.slice(1);
 }
 function find(t, deep) { // the translation of one text without outer spaces, or null
   const table = tables[now]; const to = table.whole.get(t); if (to !== undefined) return fill(to);
@@ -50,7 +50,7 @@ function find(t, deep) { // the translation of one text without outer spaces, or
     const to = t.split(/(, then | and )/).map((x, i) => i % 2 ? (x[0] === ',' ? part(', then', deep + 1) || x.trimEnd() : ' ' + (part('and', deep + 1) || 'and')) + ' ' : part(x, deep + 1) ?? (rough++, x)).join(''); if (clean(to)) return to; }
   const holes = strict => { for (const p of l) {
     const m = p.re.exec(t); if (!m) continue; const values = {}; let good = true;
-    p.order.forEach((k, i) => { const v = m[i + 1]; values[k] = v; if (strict && !(p.tail && i === p.order.length - 1) && /[.?!:]\s+\S| · |[^.][.;?!:]$/.test(v)) good = false; if (p.note && !noted(v)) good = false; if (!letters(v) || !good) return; if (Object.hasOwn(NUMBER, v)) { values[k] = NUMBER[v]; return; } const to = deep < 10 ? part(v, deep + 1) : null; if (to !== null) values[k] = to; else if (noted(v)) return; else if (rough++, strict && v.includes(', ') || p.fixed < 2 && (p.open || wordsOf(v).length > 4)) good = false; });
+    p.order.forEach((k, i) => { const v = m[i + 1]; values[k] = v; if (strict && !(p.tail && i === p.order.length - 1) && /[.?!:]\s+\S| · |[^.][.;?!:]$/.test(v)) good = false; if (p.note && !noted(v) || p.place && v.includes(',')) good = false; if (!letters(v) || !good) return; if (Object.hasOwn(NUMBER, v)) { values[k] = NUMBER[v]; return; } const to = deep < 10 ? part(v, deep + 1) : null; if (to !== null) values[k] = to; else if (noted(v)) return; else if (rough++, strict && v.includes(', ') || p.fixed < 2 && (p.open || wordsOf(v).length > 4)) good = false; });
     const to = good ? fill(p.to, values) : null; if (clean(to)) return to; if (!good) rough = start;
   } return null; };
   const first = holes(true); if (first !== null) return first; // a changing part never runs over the end of a sentence, unless nothing else fits
@@ -105,5 +105,5 @@ function watch(root) {
 }
 const busy = new WeakSet(); // pages that have been in another language: their English must be kept up to date
 function again() { cache.clear(); for (const r of roots) { if (now !== 'en') busy.add(r); if (!outside(r)) tree(r); } }
-globalThis.Tongue = { load, say, watch, missed, get said() { return [...cache]; }, has: code => code === 'en' || !!tables[code], set: code => { now = code === 'en' || tables[code] ? code : 'en'; again(); return now; }, get now() { return now; }, get rtl() { return now === 'ar' || now === 'ur'; } };
+globalThis.Tongue = { load, say, watch, missed, get said() { return [...cache]; }, has: code => code === 'en' || !!tables[code], set: code => { now = code === 'en' || tables[code] ? code : 'en'; again(); return now; }, get now() { return now; }, get rtl() { return now === 'ar'; } };
 }

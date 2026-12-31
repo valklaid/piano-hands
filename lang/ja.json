@@ -2219,4 +2219,6 @@
 "Treble staff: {0}":"ト音記号の五線: {0}",
 "Bass staff: {0}":"ヘ音記号の五線: {0}",
 "{0} has {1}":"{0}は{1}",
-"C major scale":"ハ長調の音階"}
+"C major scale":"ハ長調の音階",
+"on the top staff":"上の五線",
+"on the bottom staff":"下の五線"}

@@ -2219,4 +2219,6 @@
 "Treble staff: {0}":"Pentagrama en clave de sol: {0}",
 "Bass staff: {0}":"Pentagrama en clave de fa: {0}",
 "{0} has {1}":"{0} tiene {1}",
-"C major scale":"Escala de do mayor"}
+"C major scale":"Escala de do mayor",
+"on the top staff":"en el pentagrama de arriba",
+"on the bottom staff":"en el pentagrama de abajo"}
