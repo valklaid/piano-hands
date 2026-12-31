@@ -199,7 +199,7 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 .sheetpage{position:relative;cursor:pointer}.sheetpage.oneline{padding-bottom:20px}.sheetpage .paper{position:relative}.sheetpage svg{width:auto;height:auto;fill:initial;stroke:initial;stroke-width:initial;stroke-linecap:initial;stroke-linejoin:initial;display:block;flex:initial}
 .sheet .paper text{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-weight:700}
 .sheetbar{position:absolute;left:0;top:0;width:30px;border-radius:9px;background:#ffd95a;pointer-events:none}
-.sheet :is(.letters,.nums){text-anchor:middle;pointer-events:none}.sheet .nums text{fill:#17151c;stroke:none!important;font-weight:800}.sheet .nums .right.now{fill:var(--rightText)}.sheet .nums .left.now{fill:var(--leftText)}.sheet .letter text{fill:#fff;stroke:none;font-weight:800}.sheet .letter.open text{fill:#17151c}.sheet .letter.open ellipse{fill:var(--paper);stroke:#17151c;stroke-width:1.500}
+.sheet :is(.letters,.nums){text-anchor:middle;pointer-events:none}.sheet .nums text{fill:#17151c;stroke:var(--paper)!important;stroke-width:3;stroke-linejoin:round;paint-order:stroke;font-weight:800}.sheet .halo{fill:var(--paper);stroke:none}.sheet .nums .right.now{fill:var(--rightText)}.sheet .nums .left.now{fill:var(--leftText)}.sheet .letter text{fill:#fff;stroke:none;font-weight:800}.sheet .letter.open text{fill:#17151c}.sheet .letter.open ellipse{fill:var(--paper);stroke:#17151c;stroke-width:1.500}.sheet .letter.low.open ellipse{stroke-width:1}
 [data-letters=off] .letter text{display:none}
 /* Do Re Mi: a longer name may reach past its note, so it carries the note's colour around it */
 .sheet .letter{--head:#17151c}.sheet .letter.right.now{--head:var(--rightChip)}.sheet .letter.left.now{--head:var(--leftChip)}.sheet .letter.right-note{--head:#0b6b34}.sheet .letter.wrong-note{--head:#c01818}.sheet .letter.long.open{--head:var(--paper)}.sheet#sheet .letter.long text{stroke:var(--head);stroke-width:3;stroke-linejoin:round;paint-order:stroke}
@@ -211,7 +211,7 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 .sheetsides{position:sticky;left:5px;width:0;height:0;z-index:1}.sheetsides b{position:absolute;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:#fff;font-size:14px;font-weight:800}.sheetsides .r{background:var(--rightChip)}.sheetsides .l{background:var(--leftChip)}
 .sheetnote{padding:18px;font-weight:600}
 /* Sheet music in a lesson */
-#sheetbox{position:relative;flex:none;height:clamp(178px,var(--want,0px),36vh);margin:0 var(--r) 0 var(--l)}#sheet{height:100%}
+#sheetbox{position:relative;flex:none;height:clamp(178px,var(--want,0px),40vh);margin:0 var(--r) 0 var(--l)}#sheet{height:100%}
 #views button{padding:0 9px;flex:1}#sheetbox :is(#sheetbtn,#listen){width:auto}#sheetbox #sheetbtn{position:absolute;right:8px;bottom:8px;z-index:2;background:#17151c;color:#fff;box-shadow:0 0 0 2px #fff}
 [data-sheet=only] :is(#say,#stage){display:none!important}[data-sheet=only] #sheetbox{flex:1;height:auto;min-height:0;margin-bottom:4px}
 @media(max-width:640px){#sheetbox{height:clamp(170px,var(--want,0px),30vh)}h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}@media(max-height:700px){#sheetbox{height:clamp(150px,var(--want,0px),30vh)}}

@@ -77,7 +77,7 @@ const PAD = 8, FOOT = 20, LIB = 'vendor/opensheetmusicdisplay.min.js', KEEP = 4,
 let lib = null; // the library is big, so it is fetched the first time sheet music is opened
 const load = () => lib ||= globalThis.opensheetmusicdisplay ? Promise.resolve() : new Promise((ok, no) => { const s = el('script', { src: LIB, onload: ok, onerror: () => { lib = null; s.remove(); no(new Error('The sheet music could not be loaded. Check your connection and try again.')); } }); document.head.append(s); });
 const SIGN = { right: '✓', wrong: '✕', missed: '✕', unsure: '?' }, SAY = { right: 'right', wrong: 'wrong', missed: 'missed', unsure: 'not sure' }, LOOK = { right: 'ok', wrong: 'bad', missed: 'bad', unsure: 'maybe' };
-const HEAD = 56; // how big note heads are drawn, so a letter fits inside; the library's own size is 39
+const HEAD = 50; // how big note heads are drawn, so a letter fits inside (56 on a sideways phone, where everything is smaller); the library's own size is 39. Notes a third apart touch from 39 up: loosen() makes room between them
 const STEP = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' }, svg = (tag, props, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in props) e.setAttribute(k, props[k]); if (text) e.textContent = text; return e; };
 
 // createSheet(box): box is an empty element with a size. Set .onpick = beat => … to hear about clicks on a note.
@@ -104,12 +104,12 @@ function createSheet(box) {
     const old = [...box.children]; for (const c of old) c.style.display = 'none'; box.append(root); let osmd, want = 0;
     try {
       osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(paper, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawMetronomeMarks: false, drawMeasureNumbers: !line, drawMeasureNumbersOnlyAtSystemStart: true, disableCursor: true, autoBeam: true, renderSingleHorizontalStaffline: line, fingeringPosition: 'aboveorbelow', defaultColorMusic: '#17151c', drawingParameters: 'compacttight' });
-      Object.assign(osmd.EngravingRules, { VexFlowDefaultNotationFontScale: HEAD, FingeringTextSize: 1.9, FingeringPaddingY: 0.3, PageTopMargin: line ? 0.5 : 4, PageBottomMargin: line ? 0.5 : 3.5, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: 5, VoiceSpacingAddendVexflow: 4, MinSkyBottomDistBetweenSystems: 4 });
+      Object.assign(osmd.EngravingRules, { VexFlowDefaultNotationFontScale: innerHeight <= 480 ? 56 : HEAD, FingeringTextSize: 1.9, FingeringPaddingY: 0.3, PageTopMargin: line ? 0.5 : 4, PageBottomMargin: line ? 0.5 : 3.5, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: innerHeight <= 480 ? 3.5 : 5, VoiceSpacingAddendVexflow: innerWidth <= 640 ? 4 : 6, MinSkyBottomDistBetweenSystems: 4 });
       osmd.zoom = scale; await osmd.load(text); if (stale()) { root.remove(); return null; } osmd.zoom = scale; osmd.render(); if (line) stretch(osmd, paper, width);
     } catch (e) { root.remove(); for (const c of old) c.style.display = ''; throw e; }
     const page = { root, paper, bar, signs, feet, part, line, heads: [], lit: new Set() }, art = paper.querySelector('svg'), whole = art.getBBox(), room = [0, 0];
     for (let k = 0; k < 4; k++) { // numbers of chords may stand above or below everything else: then the page gets taller, so they are never cut off
-      if (line) want = fit(art, whole, room); for (const e of art.querySelectorAll('.letters,.nums')) e.remove();
+      if (line) want = fit(art, whole, room); for (const e of art.querySelectorAll('.letters,.nums,.halo')) e.remove();
       Object.assign(page, places(paper, part, osmd)); const z = page.z, over = [-page.reach[0] / z, page.reach[1] / z - (whole.height + 8 + room[0] + room[1])]; if (!line || over.every(o => o < 0.5)) break; over.forEach((o, i) => { if (o > 0) room[i] += o + 2; });
     }
     page.want = want;
@@ -129,12 +129,13 @@ function createSheet(box) {
   // One line of music fills the height it is given: cut off the empty paper above and below, then make it bigger or smaller.
   // The box may grow a little for tall music (--want in app.css sets how much).
   function fit(page, b, [above, below]) {
-    const w = b.x + b.width + 24, h = b.height + 8 + above + below, rim = innerHeight <= 480 ? 3 + 3 + 14 : 2 * PAD + FOOT, want = Math.ceil(h * 1.08 + rim); // the edges of the box and the pedal line; phone.css makes them slim on a sideways phone
-    box.parentElement.style.setProperty('--want', `${want}px`); const tall = Math.max(80, box.clientHeight - rim), k = Math.max(innerHeight <= 480 || innerWidth <= 640 ? 0.41 : 0.75, Math.min(1.8, tall / h)), side = 30 / k; page.setAttribute('viewBox', `${-side} ${b.y - 4 - above} ${w + side} ${h}`); page.setAttribute('width', (w + side) * k); page.setAttribute('height', h * k); page.style.width = `${(w + side) * k}px`; page.style.height = `${h * k}px`; return want;
+    const w = b.x + b.width + 24, h = b.height + 8 + above + below, rim = innerHeight <= 480 ? 3 + 3 + 14 : 2 * PAD + FOOT, want = Math.ceil(h * 1.3 + rim); // the edges of the box and the pedal line; phone.css makes them slim on a sideways phone
+    box.parentElement.style.setProperty('--want', `${want}px`); const tall = Math.max(80, box.clientHeight - rim), k = Math.max(innerHeight <= 480 || innerWidth <= 640 ? 0.38 : 0.75, Math.min(1.8, tall / h)), side = 30 / k; page.setAttribute('viewBox', `${-side} ${b.y - 4 - above} ${w + side} ${h}`); page.setAttribute('width', (w + side) * k); page.setAttribute('height', h * k); page.style.width = `${(w + side) * k}px`; page.style.height = `${h * k}px`; return want;
   }
 
   // Where every note sits on the paper, in pixels, and which of our notes it is.
   function places(paper, part, osmd) {
+    for (const e of paper.querySelectorAll('[data-moved]')) { e.removeAttribute('transform'); delete e.dataset.moved; } // measured again from where the library put them
     const heads = [], systems = [], frame = paper.getBoundingClientRect(), bars = barsOf(part), seen = new Map();
     for (const o of part.notes) { const k = `${o.hand}:${o.midi}`; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(o); }
     osmd.GraphicSheet.MeasureList.forEach((staves, i) => staves.forEach((m, h) => { if (!m || !bars[i]) return; for (const se of m.staffEntries) for (const ve of se.graphicalVoiceEntries) for (const g of ve.notes) {
@@ -158,23 +159,42 @@ function createSheet(box) {
       const k = systems.reduce((b, s, i) => Math.abs((s.top + s.bottom) / 2 - y) < Math.abs((systems[b].top + systems[b].bottom) / 2 - y) ? i : b, 0), mine = heads.filter(h => h.sys === k); if (!mine.length || x < Math.min(...mine.map(h => h.x)) - 12 * z) continue;
       e.classList.add('bit', y < (systems[k].top + systems[k].bottom) / 2 ? 'right' : 'left');
     }
-    name(page, heads, z); const reach = fingers(page, heads, z, frame, systems);
+    loosen(page, heads, z, frame); name(page, heads, z); const reach = fingers(page, heads, z, frame, systems);
     const spots = [...new Set(heads.map(h => h.t))].sort((a, b) => a - b).map(t => { const on = heads.filter(h => h.t === t); return { t, x: Math.min(...on.map(h => h.x)), w: Math.max(...on.map(h => h.w)), sys: on[0].sys }; });
     return { heads, systems, spots, staves, z, reach };
+  }
+
+  // Close chords: notes a third apart would melt into one blob. Each head becomes a little lower with a thin line of paper around it,
+  // and sharps, flats, naturals and dots move a little away from the heads.
+  function loosen(page, heads, z, frame) {
+    const vx = page.viewBox.baseVal?.x || 0, vy = page.viewBox.baseVal?.y || 0, chords = new Map();
+    for (const h of heads) { const g = h.el.closest('.vf-stavenote'), k = `${h.n.hand}:${round(h.t)}`; if (!chords.has(k)) chords.set(k, { heads: [], notes: new Set() }); const c = chords.get(k); c.heads.push(h); if (g) c.notes.add(g); }
+    for (const { heads: own, notes } of chords.values()) {
+      const tall = own.map(h => { const gap = Math.min(...own.filter(o => o !== h && Math.abs(o.x - h.x) < h.w * 0.6 && Math.abs(o.y - h.y) > z).map(o => Math.abs(o.y - h.y))); return gap < h.h + z ? Math.max(8 * z, gap - Math.max(0.7, 0.7 * z)) : 0; });
+      own.forEach((h, i) => {
+        if (!tall[i]) return; const s = Math.min(1, tall[i] / h.h), cy = h.y / z + vy; h.el.setAttribute('transform', `translate(0 ${cy * (1 - s)}) scale(1 ${s})`); h.el.dataset.moved = ''; h.h *= s; h.low = true;
+        ([...notes][0] || h.el).before(svg('ellipse', { class: 'halo', cx: h.x / z + vx, cy, rx: h.w / z / 2 - 0.5, ry: h.h / z / 2 + 1 }));
+      });
+      const l = Math.min(...own.map(h => h.x - h.w / 2)), r = Math.max(...own.map(h => h.x + h.w / 2));
+      for (const g of notes) for (const e of g.querySelectorAll('.vf-modifiers path')) {
+        const b = e.getBoundingClientRect(), a = b.left - frame.left, c = b.right - frame.left, far = Math.max(1.5 / z, 2.5), dx = c < l + 3 * z ? -far : a > r - 3 * z ? 1.5 : 0;
+        if (dx) { e.setAttribute('transform', `translate(${dx} 0)`); e.dataset.moved = ''; }
+      }
+    }
   }
 
   // Writes each note's letter inside its head. An open head gets a clean middle first, so the letter can be read.
   function name(page, heads, z) {
     const all = svg('g', { class: 'letters', transform: `translate(${page.viewBox.baseVal?.x || 0} ${page.viewBox.baseVal?.y || 0})` }), words = [];
     for (const h of heads) {
-      const word = Names.note(h.letter), big = [0.86, 0.76, 0.68][word.length - 1], g = svg('g', { class: `letter ${h.n.hand}${h.open ? ' open' : ''}${word.length > 1 ? ' long' : ''}`, transform: `translate(${h.x / z} ${h.y / z})` }), tall = h.h / z;
+      const word = Names.note(h.letter), big = [0.86, 0.76, 0.68][word.length - 1] * (h.low ? h.open ? 1.2 : 1.28 : 1), g = svg('g', { class: `letter ${h.n.hand}${h.open ? ' open' : ''}${word.length > 1 ? ' long' : ''}${h.low ? ' low' : ''}`, transform: `translate(${h.x / z} ${h.y / z})` }), tall = h.h / z;
       if (h.open) g.append(svg('ellipse', { rx: Math.max(h.w / z / 2, tall * 0.62) - 0.7, ry: tall / 2 - 0.2 }));
       const top = g.cloneNode(); top.append(svg('text', { 'font-size': tall * big, y: tall * big * 0.355 }, word)); words.push(top); all.append(g); h.bits.push(g, top);
     }
     all.append(...words); page.append(all); // letters on top, so a chord can't cover them
   }
 
-  // Finger numbers of chords: each beside its own note, or, when notes sit too close for that, in one short row like 1 2 3 5
+  // Finger numbers of chords: each beside its own note, or, when notes sit too close to write them big enough to read, in one short row like 1 2 3 5
   // (above for the right hand, below for the left). They keep clear of notes, stems and other numbers. Returns the highest and lowest point used.
   function fingers(page, heads, z, frame, systems) {
     const all = svg('g', { class: 'nums', transform: `translate(${page.viewBox.baseVal?.x || 0} ${page.viewBox.baseVal?.y || 0})` }), chords = new Map(), reach = [0, 0];
@@ -207,13 +227,13 @@ function createSheet(box) {
     const write = (h, x, y, size) => { const e = svg('text', { class: `num bit ${h.n.hand}`, x: x / z, y: (y + size * 0.36) / z, 'font-size': size / z }, String(h.n.finger)); all.append(e); h.bits.push(e); };
     const OFFSETS = [0, 0.4, 0.8, 1.2, -0.4];
     for (const g of groups) {
-      g.sort((a, b) => a.n.midi - b.n.midi); const size = Math.max(9, 12.5 * z), cap = size * 0.72, wide = size * 0.62;
+      g.sort((a, b) => a.n.midi - b.n.midi); const gap = Math.min(...g.slice(1).map((h, i) => g[i].y - h.y)), size = Math.min(Math.max(12, 14 * z), (gap - 2) / 0.72), cap = size * 0.72, wide = size * 0.62, off = Math.max(2.5, 3 * z);
       const left = Math.min(...g.map(h => h.x - h.w / 2)), yLo = Math.min(g[0].y, g.at(-1).y), yHi = Math.max(g[0].y, g.at(-1).y);
       const signs = nearBox(marks, left - 26 * z, left + 3, yLo - 12 * z, yHi + 12 * z).filter(m => m.r < left + 3 && m.r > left - 26 * z && m.b > g.at(-1).y - 12 * z && m.t < g[0].y + 12 * z);
       const short = nearBox(ledgers, left, left, yLo - cap / 2 - 1, yHi + cap / 2 + 1).filter(m => m.l < left && m.r > left && g.some(h => Math.abs(h.y - (m.t + m.b) / 2) < cap / 2 + 1));
-      const x = Math.min(left, ...signs.map(m => m.l), ...short.map(m => m.l)) - wide / 2 - 1.5, beside = g.map(h => ({ l: x - wide / 2, r: x + wide / 2, t: h.y - cap / 2, b: h.y + cap / 2 }));
-      if (g.every((h, i) => !i || g[i - 1].y - h.y > cap + 0.5) && !beside.some(b => blocked(taken, b, 0.5))) { g.forEach((h, i) => { write(h, x, h.y, size); put(taken, beside[i]); reach[0] = Math.min(reach[0], beside[i].t); reach[1] = Math.max(reach[1], beside[i].b); }); continue; }
-      const up = g[0].n.hand === 'right', big = Math.max(9, 14.5 * z), high = big * 0.72, step = big * 0.84, half = (g.length * step) / 2, mid = (Math.min(...g.map(h => h.x)) + Math.max(...g.map(h => h.x))) / 2, row = (y, dx) => ({ l: mid + dx - half, r: mid + dx + half, t: y - high / 2, b: y + high / 2 });
+      const x = Math.min(left, ...signs.map(m => m.l), ...short.map(m => m.l)) - wide / 2 - off, beside = g.map(h => ({ l: x - wide / 2, r: x + wide / 2, t: h.y - cap / 2, b: h.y + cap / 2 }));
+      if (cap > 7.9 && !beside.some(b => blocked(taken, b, 0.5))) { g.forEach((h, i) => { write(h, x, h.y, size); put(taken, beside[i]); reach[0] = Math.min(reach[0], beside[i].t); reach[1] = Math.max(reach[1], beside[i].b); }); continue; }
+      const up = g[0].n.hand === 'right', big = Math.max(11.5, 17 * z), high = big * 0.72, step = big * 0.84, half = (g.length * step) / 2, mid = (Math.min(...g.map(h => h.x)) + Math.max(...g.map(h => h.x))) / 2, row = (y, dx) => ({ l: mid + dx - half, r: mid + dx + half, t: y - high / 2, b: y + high / 2 });
       let y = up ? Math.min(...g.map(h => h.y - h.h / 2)) - high * 0.8 : Math.max(...g.map(h => h.y + h.h / 2)) + high * 0.8, dx = 0;
       for (let k = 0; k < 60; k++) {
         let hit = false;
