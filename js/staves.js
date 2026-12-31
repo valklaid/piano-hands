@@ -24,60 +24,318 @@ function turn(img, angle, fan = [0, 0]) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x - cx, dy = (y + dx * (fan[0] - fan[1] / 2)) / (1 - dx * fan[1] / h) - cy; d[y * w + x] = at(img, cx + dx * c - dy * s, cy + dx * s + dy * c); }
   return { w, h, d };
 }
-// The tilt at which rows of ink line up best: staff lines are the longest straight things on the page.
-function tilt(b, w, h) {
-  const pts = []; const step = Math.max(1, Math.round(w * h / 1.5e6)); for (let i = 0, n = 0; i < b.length; i++) if (b[i] && n++ % step === 0) pts.push(i);
-  const score = a => { const t = Math.tan(a), row = new Float64Array(h * 2); for (const i of pts) row[Math.round((i / w | 0) - (i % w - w / 2) * t + h / 2)]++; let s = 0; for (const v of row) s += v * v; return s; };
-  let best = 0, top = score(0) * 1.01;
-  for (const [range, unit] of [[0.12, 0.006], [0.006, 0.001], [0.001, 0.0003]]) { const mid = best; for (let a = mid - range; a <= mid + range; a += unit) { const s = score(a); if (s > top) { top = s; best = a; } } }
-  return best;
-}
-// How the tilt changes from the top of the page to the bottom, after it was turned straight.
-function spread(b, w, h) {
-  const pts = []; let all = 0; for (let i = 0; i < b.length; i++) all += b[i]; const step = Math.max(1, Math.round(all / 1.5e5)); for (let i = 0, n = 0; i < b.length; i++) if (b[i] && n++ % step === 0) pts.push(i % w - w / 2, i / w | 0);
-  const score = (a, q) => { const row = new Float64Array(h * 2); for (let i = 0; i < pts.length; i += 2) row[Math.round(pts[i + 1] - pts[i] * (a + q * (pts[i + 1] / h - 0.5)) + h / 2)]++; let s = 0; for (let y = 1; y < row.length; y++) s += (row[y] + row[y - 1]) ** 2; return s; };
-  let best = [0, 0], top = score(0, 0) * 1.05; for (const [ra, rq, ua, uq] of [[0.024, 0.09, 0.004, 0.01], [0.004, 0.01, 0.001, 0.0025], [0.001, 0.0025, 0.0005, 0.0008]]) { const [ma, mq] = best; for (let a = ma - ra; a <= ma + ra + 1e-9; a += ua) for (let q = mq - rq; q <= mq + rq + 1e-9; q += uq) { const s = score(a, q); if (s > top) { top = s; best = [a, q]; } } }
-  return best;
-}
-// Rows in columns x0 to x1 that hold a long horizontal line.
-function rows(b, w, h, x0, x1) {
-  const out = new Float64Array(h), need = Math.max(12, (x1 - x0) * 0.12);
-  for (let y = 0; y < h; y++) { let run = 0, gap = 0; for (let x = x0; x <= x1; x++) { if (x < x1 && b[y * w + x]) { run += gap + 1; gap = 0; } else if (x < x1 && gap < 2 && run) gap++; else { if (run >= need) out[y] += run; run = gap = 0; } } }
-  return out;
-}
-function find(img) {
-  let b = ink(img); const a = tilt(b, img.w, img.h); const flat = img; if (Math.abs(a) > 0.0008) { img = turn(img, a); b = ink(img); }
-  const fan = spread(b, img.w, img.h); if (Math.abs(fan[1]) > 0.004) { img = turn(flat, a, fan); b = ink(img); }
-  const { w, h } = img, seen = [];
-  // Look for five evenly spaced lines in several upright bands, because pages curve and last lines can be short.
-  const bands = Array.from({ length: 7 }, (_, k) => { const x0 = Math.round(w * (0.05 + k * 0.11)), x1 = Math.round(x0 + w * 0.2), r = rows(b, w, h, x0, x1).map(v => v / (x1 - x0)); return { x: (x0 + x1) / 2, r, near: r.map((v, y) => Math.max(v, r[y - 1] || 0, r[y + 1] || 0)) }; });
-  const comb = ({ r, near }, mid, u) => { // five lines there, clear gaps between them, and no sixth line
-    let on = 0, low = 1, gap = 0; for (let l = -2; l <= 2; l++) { const v = near[Math.round(mid + l * u)] || 0; on += v; low = Math.min(low, v); if (l < 2) gap += r[Math.round(mid + (l + 0.5) * u)] || 0; }
-    return low < 0.4 ? 0 : on / 5 - gap / 4 - 0.25 * Math.max(near[Math.round(mid - 3 * u)] || 0, near[Math.round(mid + 3 * u)] || 0);
-  };
-  let unit = 0, top = 0; // the line spacing that explains the page best
-  for (let u = 4; u < Math.min(60, h / 6); u += u < 12 ? 0.2 : 0.4) { let sum = 0; for (const bd of bands) for (let y = Math.ceil(u * 2); y < h - u * 2; y++) if (bd.near[y] > 0.4) { const v = comb(bd, y, u); if (v > 0.45) sum += v; } sum *= u ** 0.25; if (sum > top) { top = sum; unit = u; } }
-  if (unit) for (const bd of bands) {
-    const hits = []; for (let y = Math.ceil(unit * 2); y < h - unit * 2; y++) { let v = 0, u = 0, n = 0; for (let q = 0.93; q <= 1.07; q += 0.01) { const c = comb(bd, y, unit * q); if (c > v + 0.01) { v = c; u = n = 0; } if (c > v - 0.01) { u += unit * q; n++; } } u /= n; if (v > 0.45) hits.push({ v, y, u }); }
-    hits.sort((p, q) => q.v - p.v); const taken = [];
-    for (const { v, y, u } of hits) { if (taken.some(t => Math.abs(t - y) < unit * 4.5)) continue; taken.push(y); const old = seen.find(s => Math.abs(s.mid - y) < unit * 2.5); if (!old) seen.push({ x: bd.x, mid: y, u, v }); else if (v > old.v) Object.assign(old, { x: bd.x, mid: y, u, v }); }
+// Project narrow strips at trial slopes. Keep separate scores down the page:
+// perspective changes the slope, but it changes it smoothly.
+function straighten(img) {
+  const { w, h, d } = img, count = Math.min(w, 48), zones = 12;
+  const strips = [], step = Math.max(1, Math.round(w / 450));
+  for (let i = 0; i < count; i++) {
+    const row = new Float32Array(h), a = Math.round(i * w / count), b = Math.round((i + 1) * w / count);
+    for (let y = 0; y < h; y++) {
+      let sum = 0;
+      for (let x = a; x < b; x++) sum += d[y * w + x];
+      row[y] = sum / (b - a);
+    }
+    // Differences suppress shadows and large blocks of text.
+    for (let y = 0; y < h - step; y++) row[y] -= row[y + step];
+    row.fill(0, h - step);
+    strips.push(row);
   }
-  if (!seen.length) return { img, staves: [], b };
-  const us = seen.map(s => s.u).sort((p, q) => p - q), mu = us[us.length >> 1];
-  const staves = seen.filter(s => Math.abs(s.u / mu - 1) < 0.25).sort((p, q) => p.mid - q.mid).map(s => trace(b, w, h, s)).filter(s => s.x1 - s.x0 > mu * 12);
+  const limit = Math.ceil(w * 0.13 / step), scores = [], proj = new Float32Array(h);
+  for (let i = -limit; i <= limit; i++) {
+    proj.fill(0);
+    for (let j = 0; j < count; j++) {
+      const shift = Math.round(((j + 0.5) / count - 0.5) * i * step), r = strips[j];
+      const end = Math.min(h, h - shift);
+      for (let y = Math.max(0, -shift); y < end; y++) proj[y] += r[y + shift];
+    }
+    const score = new Float64Array(zones);
+    for (let y = 0; y < h; y++) score[Math.floor(y * zones / h)] += proj[y] * proj[y];
+    scores.push(score);
+  }
+  let best = 0, tilt = 0, fan = 0;
+  for (let q = -limit; q <= limit; q++) for (let a = -limit; a <= limit; a++) {
+    let sum = 0;
+    for (let j = 0; j < zones; j++) {
+      const i = Math.round(a + q * ((j + 0.5) / zones - 0.5));
+      if (Math.abs(i) <= limit) sum += scores[i + limit][j];
+    }
+    if (!a && !q) sum *= 1.05;
+    if (sum > best) { best = sum; tilt = a; fan = q; }
+  }
+  return tilt || Math.abs(fan) > 1 ? turn(img, Math.atan(tilt * step / w), [0, fan * step / w]) : img;
+}
+
+// A note or bar darkens only part of a row. Trim the darkest pixels and
+// the lightest gaps so that even faint lines spanning a band stand out.
+function profile({ w, h, d }, x0, x1, y0 = 0, y1 = h) {
+  const r = new Float32Array(y1 - y0), hist = new Uint32Array(256);
+  const skip = Math.floor((x1 - x0) * 0.25), need = Math.ceil((x1 - x0) * 0.7);
+  for (let y = y0; y < y1; y++) {
+    hist.fill(0);
+    for (let x = x0; x < x1; x++) hist[d[y * w + x]]++;
+    let sum = 0, n = 0;
+    for (let value = 255; n < need; value--) {
+      const end = n + hist[value];
+      if (end > skip) sum += (Math.min(need, end) - Math.max(n, skip)) * (255 - value);
+      n = end;
+    }
+    r[y - y0] = sum / (need - skip);
+  }
+  return r;
+}
+
+function peak(r, i) {
+  const l = r[i] - r[i - 1], h = r[i] - r[i + 1];
+  return i + (l + h > 0 ? (l - h) / (2 * (l + h)) : 0);
+}
+
+// Start at two outer lines, check the intervening peaks and valleys, then
+// fit all five centres. This avoids rounding each gap to an integer.
+function seeds(r, x, maxU) {
+  const peaks = [], hits = [];
+  for (let i = 1; i < r.length - 1; i++) {
+    if (r[i] < 6 || r[i] <= r[i - 1] || r[i] < r[i + 1]) continue;
+    // Ignore tiny fluctuations in paper brightness before pairing peaks.
+    let l = i, h = i;
+    while (l > 0 && r[l] > r[i] - 5 && r[l] <= r[i]) l--;
+    while (h < r.length - 1 && r[h] > r[i] - 5 && r[h] <= r[i]) h++;
+    if (r[l] <= r[i] - 5 && r[h] <= r[i] - 5) peaks.push(i);
+  }
+  // Allow up to two stray peaks per space. Don't enumerate every possible
+  // pair in a patch of dense print or grain.
+  for (let a = 0; a < peaks.length; a++) for (let b = a + 4; b < peaks.length && b <= a + 12; b++) {
+    const first = peaks[a], last = peaks[b], u = (last - first) / 4;
+    if (u > maxU) break;
+    if (u < 3) continue;
+    const lines = [first];
+    for (let k = 1; k <= 3; k++) {
+      const pos = first + k * u, radius = Math.max(1, u * 0.2);
+      let p = Math.round(pos);
+      for (let i = Math.ceil(pos - radius); i <= pos + radius; i++) if (r[i] > r[p]) p = i;
+      if (r[p] < r[p - 1] || r[p] < r[p + 1]) break;
+      lines.push(p);
+    }
+    if (lines.length < 4) continue;
+    lines.push(last);
+    let mid = 0, pitch = 0, low = 255, total = 0;
+    for (let k = 0; k < 5; k++) {
+      const p = lines[k], y = peak(r, p);
+      mid += y / 5;
+      pitch += (k - 2) * y / 10;
+      if (k) {
+        const prev = lines[k - 1];
+        let gap = 255;
+        for (let i = prev + 1; i < p; i++) gap = Math.min(gap, r[i]);
+        const v = Math.min(r[prev], r[p]) - gap;
+        low = Math.min(low, v);
+        total += v;
+      }
+    }
+    if (low < 5 || total < 56) continue;
+    // Reject multiples of the real spacing spanning more than one staff.
+    let error = 0, extra = 0;
+    for (let k = 0; k < 5; k++) {
+      error = Math.max(error, Math.abs(peak(r, lines[k]) - mid - (k - 2) * pitch));
+      for (let j = Math.ceil(lines[k] + 0.3 * u); j <= lines[k] + 0.7 * u; j++) {
+        if (r[j] > r[j - 1] && r[j] >= r[j + 1] && r[j] > total / 8) extra++;
+      }
+    }
+    if (error <= Math.max(0.8, pitch * 0.12) && extra <= 1)
+      hits.push({ x, mid, u: pitch, score: low + total / 4 });
+  }
+  return hits;
+}
+
+// Evenly spaced rows of text can look like peaks in a projection. Check
+// that several thin lines actually coincide in the same columns.
+function supported({ w, d }, { x, mid, u }) {
+  const a = Math.max(0, Math.round(x - w / 16)), b = Math.min(w, Math.round(x + w / 16));
+  const gap = Math.max(2, Math.round(0.3 * u)), counts = new Uint8Array(b - a);
+  let good = 0;
+  for (let k = -2; k <= 2; k++) {
+    const pos = mid + k * u, row = Math.floor(pos), frac = pos - row;
+    const value = i => d[i] * (1 - frac) + d[i + w] * frac;
+    for (let i = a; i < b; i++) {
+      const p = row * w + i;
+      if (value(p) + 5 < Math.min(value(p - gap * w), value(p + gap * w)) && ++counts[i - a] === 3) good++;
+    }
+  }
+  return good >= (b - a) / 2;
+}
+
+function find(img) {
+  img = straighten(img);
+  const { w, h } = img, b = ink(img), staves = [], hits = [], maxU = Math.min(60, w / 12);
+  // Overlapping bands also cover indented and short final systems.
+  for (let i = 0; i <= 14; i++) {
+    const x0 = Math.round(w * i / 16), x1 = Math.round(w * (i + 2) / 16);
+    for (const hit of seeds(profile(img, x0, x1), (x0 + x1) / 2, maxU))
+      if (supported(img, hit)) hits.push(hit);
+  }
+  if (!hits.length) return { img, staves, b };
+  // Vote within 10% of the measured pitch, in quarter-pixel bins.
+  const votes = new Float64Array(Math.ceil(4 * (maxU + 1)));
+  for (const { u, score } of hits) {
+    const centre = 4 * u, radius = centre * 0.1;
+    for (let j = Math.ceil(centre - radius); j <= centre + radius && j < votes.length; j++)
+      votes[j] += score * (1 - Math.abs(j - centre) / radius);
+  }
+  const unit = votes.indexOf(Math.max(...votes)) / 4;
+  // A ledger line can mimic an outer staff line in one band. Prefer the
+  // alignment that agrees across several bands.
+  const candidates = hits.filter(s => Math.abs(s.u - unit) < unit * 0.25);
+  for (const hit of candidates) {
+    hit.weight = hit.score;
+    for (const s of candidates) if (Math.abs(hit.mid - s.mid) < hit.u * 0.45) hit.weight += s.score;
+  }
+  for (const hit of candidates.sort((a, b) => b.weight - a.weight)) {
+    if (staves.some(s => Math.abs(s.y(hit.x) - hit.mid) < 5.5 * s.u)) continue;
+    const s = trace(img, hit);
+    if (s && s.x1 - s.x0 > 12 * s.u) staves.push(s);
+  }
+  if (staves.length) {
+    const u = median(staves.map(s => s.u));
+    // Pixel rounding is most visible at small sizes. Pool nearby estimates
+    // without forcing a different print size to match the rest of the page.
+    for (const s of staves) {
+      if (Math.abs(s.u - u) < Math.min(0.5, u * 0.1)) s.u = (s.u + u) / 2;
+      if (s.x1 - s.x0 < 32 * s.u) s.u = localSpacing(img, s);
+    }
+    recover(img, b, staves, u);
+    staves.sort((a, b) => a.y(w / 2) - b.y(w / 2));
+  }
   return { img, staves, b };
 }
-// Follow the five lines left and right from where they were found, allowing for gentle curves.
-function trace(b, w, h, s) {
-  const u = s.u, col = Math.max(4, Math.round(u * 1.5)), curve = new Map();
-  const fit = (x, mid) => { let best = -1, y = mid; for (let o = -u * 0.45; o <= u * 0.45; o += 0.25) { let n = 0; for (let l = -2; l <= 2; l++) { const yy = Math.round(mid + o + l * u); if (yy >= 0 && yy < h) for (let i = x; i < Math.min(w, x + col); i++) n += b[yy * w + i]; } n -= Math.abs(o) * 0.05 * col; if (n > best) { best = n; y = mid + o; } } return [y, best / (5 * col)]; };
-  const start = Math.round(s.x / col); curve.set(start, s.mid); let ends = [start, start];
-  for (const dir of [-1, 1]) { let mid = s.mid, miss = 0; for (let c = start + (dir > 0 ? 0 : -1); c * col >= 0 && c * col < w; c += dir) { const [y, q] = fit(c * col, mid); if (q > 0.55) { mid += (y - mid) * 0.6; miss = 0; ends[dir > 0 ? 1 : 0] = c; } else if (++miss * col > u * 5) break; curve.set(c, mid); } }
-  const y = x => { const f = clamp(x / col - 0.5, ends[0], ends[1]), i = Math.floor(f), p = curve.get(i) ?? s.mid, q = curve.get(i + 1) ?? p; return p + (q - p) * (f - i); };
-  // exact ends, by single columns
-  const lined = x => { let n = 0; for (let l = -2; l <= 2; l++) { const yy = Math.round(y(x) + l * u); for (let o = -1; o <= 1; o++) if (b[(yy + o) * w + x]) { n++; break; } } return n >= 4; };
-  let x0 = Math.max(0, ends[0] * col), x1 = Math.min(w - 1, (ends[1] + 1) * col); while (x0 > 0 && lined(x0 - 1)) x0--; while (x0 < x1 && !lined(x0)) x0++; while (x1 < w - 1 && lined(x1 + 1)) x1++; while (x1 > x0 && !lined(x1)) x1--;
-  return { u, y, x0, x1 };
+
+// A short system can have just a few unobstructed windows. Measure the
+// repeating pattern directly in its columns, including partly visible lines.
+// Subtract each column's mean so the vertical bars don't dominate the fit.
+function localSpacing({ w, h, d }, { x0, x1, y, u }) {
+  const lag = Math.round(u), corr = new Float64Array(5);
+  for (let x = x0; x <= x1; x++) {
+    const mid = y(x), a = Math.round(mid - 2.25 * u), b = Math.round(mid + 2.25 * u);
+    if (a < 0 || b >= h) continue;
+    let mean = 0;
+    for (let j = a; j <= b; j++) mean += d[j * w + x];
+    mean /= b - a + 1;
+    for (let k = -2; k <= 2; k++) {
+      const offset = lag + k;
+      for (let j = a; j <= b - offset; j++)
+        corr[k + 2] += (d[j * w + x] - mean) * (d[(j + offset) * w + x] - mean);
+    }
+  }
+  const i = corr.indexOf(Math.max(...corr));
+  if (!i || i === 4 || corr[i] <= 0) return u;
+  const estimate = lag + peak(corr, i) - 2;
+  // Keep the outer lines within a tenth of a space of the traced peaks.
+  return clamp(estimate, 0.95 * u, 1.05 * u);
+}
+
+// Downsampling can erase entire horizontal lines. Look for repeated vertical
+// bars with matching ends, then verify surviving rulings across their span.
+function recover(img, b, staves, u) {
+  const { w, h } = img, groups = [], near = new Map(), cell = top => Math.floor(2 * top / u);
+  for (let x = 0; x < w; x++) {
+    let start = 0;
+    for (let y = 0; y <= h; y++) {
+      if (y < h && b[y * w + x]) continue;
+      const length = (y - start) / u;
+      if (length > 10 && length < 30) {
+        const c = cell(start), match = [c - 1, c, c + 1].flatMap(k => near.get(k) || []).find(g => Math.abs(g.top - start) < u / 2 && Math.abs(g.bottom - y + 1) < u / 2);
+        if (match) match.x1 = x;
+        else { const g = { top: start, bottom: y - 1, x0: x, x1: x }; groups.push(g); if (!near.has(c)) near.set(c, []); near.get(c).push(g); }
+      }
+      start = y + 1;
+    }
+  }
+  const end = median(staves.map(s => s.x1));
+  for (const { top, bottom, x0, x1 } of groups) {
+    if (x1 - x0 < 12 * u) continue;
+    for (const mid of [top + 2 * u, bottom - 2 * u]) {
+      const staff = staves.find(s => Math.abs(s.y(x0) - mid) < 5.5 * u);
+      if (staff) {
+        // A bar reaching the outer rule is also evidence for a hidden end.
+        if (Math.abs(staff.y(x0) - mid) < u && x0 < staff.x1 && x1 > staff.x0) {
+          staff.x0 = Math.min(x0, staff.x0);
+          staff.x1 = Math.max(x1, staff.x1);
+        }
+        continue;
+      }
+      const y0 = Math.floor(mid - 2.6 * u), y1 = Math.ceil(mid + 2.6 * u);
+      if (y0 < 0 || y1 > h) continue;
+      const r = profile(img, x0, x1, y0, y1);
+      let lines = 0;
+      for (let k = -2; k <= 2; k++) {
+        const p = Math.round(mid - y0 + k * u), gap = Math.round(u / 2);
+        if (Math.max(r[p - 1], r[p], r[p + 1]) - Math.max(r[p - gap], r[p + gap]) > 8) lines++;
+      }
+      if (lines >= 2) staves.push({ u, y: () => mid, x0, x1: end > x1 && end - x1 < 4 * u ? end : x1 });
+    }
+  }
+}
+
+// Follow the peaks in short overlapping windows. A window hidden by notes
+// doesn't end the staff, and doesn't get a vote on its spacing.
+function trace(img, seed) {
+  const { w, h } = img, { u } = seed, step = clamp(Math.round(u * 1.5), 4, 12);
+  const start = Math.floor(seed.x / step), count = Math.ceil(w / step);
+  const curve = new Float64Array(count), pitches = [], strengths = [];
+  let left = count, right = -1;
+  for (const dir of [-1, 1]) {
+    let mid = seed.mid;
+    for (let j = dir < 0 ? start - 1 : start; j >= 0 && j < count; j += dir) {
+      const x = Math.round((j + 0.5) * step);
+      const y0 = Math.max(0, Math.floor(mid - 3 * u)), y1 = Math.min(h, Math.ceil(mid + 3 * u));
+      const r = profile(img, Math.max(0, x - step), Math.min(w, x + step), y0, y1);
+      let sum = 0, pitch = 0, n = 0, strength = 0;
+      for (let k = -2; k <= 2; k++) {
+        const target = mid - y0 + k * u;
+        let p = Math.round(target);
+        for (let i = Math.ceil(target - 0.38 * u); i <= target + 0.38 * u; i++) if (r[i] > r[p]) p = i;
+        const gap = Math.round(u / 2), v = r[p] - (r[p - gap] + r[p + gap]) / 2;
+        if (v >= 6 && r[p] >= r[p - 1] && r[p] >= r[p + 1]) {
+          const off = peak(r, p) - target;
+          sum += off;
+          pitch += k * off;
+          strength += v;
+          n++;
+        }
+      }
+      if (n >= 4 && strength > 60) {
+        mid += sum / n;
+        if (n === 5) pitches.push(u + pitch / 10);
+        strengths.push(strength / n);
+        left = Math.min(left, j);
+        right = Math.max(right, j);
+      }
+      curve[j] = mid;
+    }
+  }
+  if (strengths.length < 5 || strengths.length < (right - left) * 0.45) return null;
+  const y = x => {
+    const f = clamp(x / step - 0.5, left, right), i = Math.floor(f);
+    return curve[i] + ((curve[i + 1] ?? curve[i]) - curve[i]) * (f - i);
+  };
+  const space = pitches.length ? median(pitches) : u;
+  const threshold = median(strengths) * 0.25;
+  function lined(x) {
+    let n = 0;
+    for (let k = -2; k <= 2; k++) {
+      const p = Math.round(y(x) + k * space) * w + x, g = Math.round(space / 2) * w;
+      if ((img.d[p - g] + img.d[p + g]) / 2 - Math.min(img.d[p], img.d[p - w], img.d[p + w]) > threshold) n++;
+    }
+    return n >= 3;
+  }
+  let x0 = Math.max(0, (left - 1) * step), x1 = Math.min(w - 1, (right + 2) * step);
+  while (x0 < x1 && !lined(x0)) x0++;
+  while (x1 > x0 && !lined(x1)) x1--;
+  return { u: space, y, x0, x1 };
+}
+
+function median(values) {
+  values.sort((a, b) => a - b);
+  return values[values.length >> 1];
 }
 // How many bar lines run on from one staff into the next. Piano hands share them all; a singer shares only the first.
 function shared(b, w, s, t) {

@@ -7,6 +7,10 @@ function create(ort, vocab) {
   const best = t => { // the likeliest token and how sure the model is of it
     const d = t.data; let k = 0; for (let i = 1; i < d.length; i++) if (d[i] > d[k]) k = i; let s = 0; for (let i = 0; i < d.length; i++) s += Math.exp(d[i] - d[k]); return [k, 1 / s];
   };
+  const others = (t, k, sure) => { // what else the length could be, with how likely it is: used when a bar doesn't add up
+    if (sure > 0.9995) return; const d = t.data, list = []; for (let i = 0; i < d.length; i++) if (i !== k && /^(note|rest)_\d+\.*$/.test(vocab.rhythm[i])) { const p = Math.exp(d[i] - d[k]) * sure; if (p > 0.0005) list.push([vocab.rhythm[i], +p.toFixed(4)]); }
+    return list.length ? list.sort((a, b) => b[1] - a[1]).slice(0, 4) : undefined;
+  };
   return {
     async load(encoder, decoder) { const o = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }; enc = await ort.InferenceSession.create(encoder, o); dec = await ort.InferenceSession.create(decoder, o); },
     async read(image, tick) {
@@ -20,7 +24,7 @@ function create(ort, vocab) {
         const r = await dec.run(feed); cache = cache.map((_, i) => r[`cache_out${i}`]);
         const [rh, pr] = best(r.out_rhythms), [pi, pp] = best(r.out_pitchs), [li, pl] = best(r.out_lifts), [po] = best(r.out_positions), [ar] = best(r.out_articulations), [sl, ps] = best(r.out_slurs);
         if (rh === 2) break;
-        out.push({ r: vocab.rhythm[rh], p: vocab.pitch[pi], l: vocab.lift[li], pos: vocab.position[po], s: vocab.slur[sl], sure: [pr, pp, pl, ps].map(v => +v.toFixed(3)), at: [...r.attention.data] });
+        out.push({ r: vocab.rhythm[rh], p: vocab.pitch[pi], l: vocab.lift[li], pos: vocab.position[po], s: vocab.slur[sl], sure: [pr, pp, pl, ps].map(v => +v.toFixed(3)), alt: /^(note|rest)/.test(vocab.rhythm[rh]) ? others(r.out_rhythms, rh, pr) : undefined, at: [...r.attention.data] });
         last = { rhythms: rh, pitchs: pi, lifts: li, articulations: ar, slurs: sl }; tick?.(step);
       }
       return out;

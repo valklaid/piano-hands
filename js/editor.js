@@ -27,8 +27,9 @@ function build() {
   ui.main = el('div', { className: 'scoremain' }, el('div', { className: 'pane origpane' }, el('h3', { textContent: 'Your sheet' }), ui.pages), el('div', { className: 'pane' }, el('h3', { textContent: 'What the app read' }), ui.score));
   // confirming
   ui.ask = el('p', { id: 'scoreask' }); ui.more = el('ul', { id: 'scorenotes' }); ui.playbig = el('button', { id: 'scoreplay', onclick: () => play() });
+  ui.look = el('button', { id: 'scorelook', textContent: 'Ask Claude to look again', onclick: look }); ui.lookword = el('span', { role: 'status' }); ui.second = el('p', { id: 'scoresecond', hidden: true }, ui.lookword, ' ', ui.look);
   ui.fix = el('button', { id: 'scorefix', textContent: 'Something’s off, fix it', onclick: () => { firstFault(); setMode('edit'); } }); ui.yes = el('button', { id: 'scoreyes', className: 'lead', textContent: 'Looks right, start learning', onclick: () => { now.done = true; box.close(); } });
-  ui.confirm = el('div', { className: 'scoreconfirm' }, el('div', { className: 'scoresaid' }, ui.ask, ui.more), el('div', { className: 'act' }, ui.playbig, ui.fix, ui.yes));
+  ui.confirm = el('div', { className: 'scoreconfirm' }, el('div', { className: 'scoresaid' }, ui.ask, ui.second, ui.more), el('div', { className: 'act' }, ui.playbig, ui.fix, ui.yes));
   // editing
   ui.said = el('p', { id: 'scoresaid', role: 'status' }); ui.warn = el('p', { id: 'scorewarn', role: 'status' }); ui.help = el('button', { id: 'scorehelp', hidden: true }); ui.doubt = el('button', { id: 'scoredoubt' });
   const tool = (name, label, d, fn, key) => { const b = el('button', { ariaLabel: label, title: key ? `${label} (${key})` : label, onclick: fn }, icon(d)); b.dataset.do = name; ui[name] = b; return b; };
@@ -38,7 +39,7 @@ function build() {
   ui.edit = el('div', { className: 'scoreedit' }, el('div', { className: 'scorestate' }, el('div', {}, ui.said, ui.warn), ui.help, ui.doubt), ui.bar, ui.tabs, ui.tools);
   ui.top.insertBefore(ui.finish, ui.close); box.append(ui.top, ui.main, ui.confirm, ui.edit); document.body.append(box);
   view = createScoreView(ui.score); view.onpick = s => pick(s); view.onbar = i => { if (now.mode !== 'edit') return; const [a, b] = now.bars; now.bars = now.tab === 'bars' && a === b && i > a ? [a, i] : [i, i]; const e = first(i); now.sel = e; tab('bars'); };
-  box.addEventListener('close', closed); box.addEventListener('keydown', keys); wide.addEventListener('change', () => { if (now) { frame(); place(); } });
+  box.addEventListener('close', () => { if (again) again = false; else closed(); }); box.addEventListener('keydown', keys); wide.addEventListener('change', () => { if (now) { frame(); place(); } });
 }
 // Tools by tab. Every button is made once and only changes state, so it keeps the focus and its movement.
 let states = [], typing = null; // typing: a box with words that are not used yet
@@ -94,6 +95,13 @@ function did(r, sound = false) {
 }
 function delBars() { const [a, b] = now.bars, r = S().removeBars(doc(), a, b); did(r); if (!r.say) { now.bars = [now.sel.bar, now.sel.bar]; draw(false); say(`${a === b ? `Bar ${a + 1} is` : `Bars ${a + 1} to ${b + 1} are`} gone. Undo brings ${a === b ? 'it' : 'them'} back.`); } }
 function back(which) { if (!now.h[which === 'undo' ? 'canUndo' : 'canRedo']) return; halt(); now.h[which](); now.sel = now.h.sel || first(0); now.bars = [now.sel.bar, now.sel.bar]; now.words = ''; now.changed = true; later(); draw(true); place(); }
+// Claude's second look at the doubtful bars. Nothing is sent before this button is pressed.
+const lookSays = n => `Claude can check the ${n === 1 ? 'doubtful bar' : `${n} doubtful bars`}. This sends ${n === 1 ? 'its picture' : 'their pictures'} to Claude and uses your own Claude limit.`;
+async function look() {
+  const mine = now, job = mine.job, stop = mine.stop = new AbortController(); halt(); ui.look.disabled = true; ui.lookword.textContent = 'Claude is looking…';
+  try { await job.second.run((done, all) => { if (now === mine) ui.lookword.textContent = `Claude has looked at ${done} of ${plural(all, 'bar')}…`; }, stop.signal); }
+  catch (e) { if (now !== mine) return; console.error(e); mine.stop = null; ui.look.disabled = false; ui.lookword.textContent = e?.code === 'not_granted' ? 'Claude wasn’t allowed to look, so nothing was sent.' : e?.code === 'rate_limited' ? 'Your Claude limit is used up for now. Try again later.' : 'Claude couldn’t check the bars. Try again.'; }
+}
 let timer = 0; // saved a moment after the last change, and when the screen closes
 const later = () => { clearTimeout(timer); timer = setTimeout(store, 500); };
 function store() { clearTimeout(timer); timer = 0; if (now?.changed) { const mine = now; now.job.save(doc(), ok => { if (mine.lost === !ok) return; mine.lost = !ok; if (now === mine) draw(false); }); } }
@@ -111,6 +119,7 @@ function draw(changed) {
   box.dataset.lost = now.lost ? 'yes' : 'no'; ui.sum.textContent = now.mode === 'confirm' ? `${titled(d.title)}: ${plural(d.bars.length, 'bar')}, ${t ? t[0] + ', ' : ''}${signs}, ${d.bars[0].tempo || 100} BPM` : now.lost ? 'Not saved: this browser won’t store it, or is out of space' : now.changed ? 'Changes are saved as you go' : now.job.builtIn ? 'Your changes make your own copy' : 'Tap a note to change it';
   if (now.mode === 'confirm') {
     const wrong = [...new Set(bad.map(q => q.bar + 1))], some = wrong.slice(0, 4).join(', '); ui.ask.textContent = [now.job.pages.length ? 'Compare it with your original.' : 'Look it over, or press Play to hear it.', doubts.length ? `${plural(doubts.length, 'note')} marked ? may be wrong.` : '', wrong.length ? `The beats don’t add up in ${wrong.length === 1 ? `bar ${some}` : `bars ${some}${wrong.length > 4 ? ` and ${wrong.length - 4} more` : ''}`}.` : ''].filter(Boolean).join(' ');
+    ui.second.hidden = !now.job.second || now.changed; if (now.job.second && !now.stop) { ui.look.disabled = false; ui.lookword.textContent = lookSays(now.job.second.bars); }
     ui.more.replaceChildren(...now.job.notes.map(textContent => el('li', { textContent }))); return;
   }
   const { event, note } = S().at(d, now.sel), hand = `${now.sel.hand} hand`, mine = bad.filter(q => q.bar === now.sel.bar), q = mine.find(q => q.hand === now.sel.hand && q.voice === now.sel.voice) || mine.find(q => q.hand === now.sel.hand) || mine[0];
@@ -162,11 +171,12 @@ const size = d => { const e = S().at(doc(), now.sel).event, l = e && S().lengthO
 /* ---------- opening and closing ---------- */
 // job: { raw, sheet, first, pages, notes, edited, builtIn, ours (a copy of a built-in song), save(doc), closed({ changed, done, doc }) }. spot: { bar, hand, t } counted from 0, where the editor opens.
 function open(job, mode = 'confirm', at = null) {
-  if (!box) build(); if (box.open) box.close(); const d = job.sheet || S().open(job.raw); now = { job, mode, h: S().history(d), sel: first(0, d), bars: [0, 0], tab: 'pitch', follow: true, showOrig: true, first: mode === 'confirm', changed: false, words: '', lost: false }; typing = null;
+  if (!box) build(); if (box.open) { again = true; box.close(); closed(); } const d = job.sheet || S().open(job.raw); now = { job, mode, h: S().history(d), sel: first(0, d), bars: [0, 0], tab: 'pitch', follow: true, showOrig: true, first: mode === 'confirm', changed: false, words: '', lost: false }; typing = null;
   if (at) { const v = d.bars[at.bar]?.[at.hand]?.[0]; let t = 0, k = -1; v?.forEach((e, i) => { if (t <= at.t + 1e-3) k = i; t += e.d; }); now.sel = k < 0 ? first(Math.min(at.bar, d.bars.length - 1), d) : { bar: at.bar, hand: at.hand, voice: 0, event: k, note: v[k].notes.length ? 0 : -1 }; now.bars = [now.sel.bar, now.sel.bar]; }
   if (innerHeight <= 480 && innerWidth >= 560) now.showOrig = mode === 'confirm'; view.clear(); box.showModal(); pages(); face(); setMode(mode); box.focus();
 }
-function closed() { const n = now; if (!n) return; typed(); halt(); store(); now = null; view.clear(); for (const u of urls) URL.revokeObjectURL(u); urls = []; ui.pages.replaceChildren(); n.job.closed({ changed: n.changed, done: !!n.done, doc: n.h.now, sel: n.sel }); }
+let again = false; // the screen was closed only to show another sheet
+function closed() { const n = now; if (!n) return; n.stop?.abort(); typed(); halt(); store(); now = null; view.clear(); for (const u of urls) URL.revokeObjectURL(u); urls = []; ui.pages.replaceChildren(); n.job.closed({ changed: n.changed, done: !!n.done, doc: n.h.now, sel: n.sel }); }
 addEventListener('pagehide', () => { if (now) typed(); if (now && timer) store(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && now) { halt(); if (timer) store(); } });
 globalThis.Editor = { open, isOpen: () => !!now };
 }

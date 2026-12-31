@@ -134,7 +134,7 @@ async function readPictures(files, title) {
     for (const [n, f] of files.entries()) {
       const page = await picture(f); if (me.stop) return;
       const p = Staves.find(page), sys = Staves.systems(p); if (!sys.length) { blank++; continue; } const at = rec.pages.length, shot = await photo(p.img); for (const m of TempoMark.find(p)) tempos.push({ ...m, page: at }); if (me.stop) return; rec.pages.push(shot);
-      for (const s of sys) lines.push({ jobs: ['right', 'left'].filter(h => s[h]).map(h => { const c = Staves.cut(p.img, p.staves, s[h]); return { hand: h, data: c.data, strip: Staves.strip(p.img, s[h], c), at, page: (x, y) => [...c.toPage(x, y), at] }; }), alone: !s.left });
+      for (const s of sys) lines.push({ view: { img: p.img, right: s.right, left: s.left }, jobs: ['right', 'left'].filter(h => s[h]).map(h => { const c = Staves.cut(p.img, p.staves, s[h]); return { hand: h, data: c.data, strip: Staves.strip(p.img, s[h], c), at, page: (x, y) => [...c.toPage(x, y), at] }; }), alone: !s.left });
       say(`Looking for the lines of music on page ${n + 1}…`, 0.02); await paint(); if (me.stop) return;
     }
     if (!lines.length) throw new Error(pdf ? 'No lines of music were found in that PDF. Check that it holds printed sheet music, or add a sharper picture of the page.' : 'No lines of music were found in that picture. Use a sharp picture of the whole page, taken straight from above in good light.');
@@ -148,7 +148,7 @@ async function readPictures(files, title) {
     const report = () => { const left = all - todo.length - 1, sofar = performance.now() - ready, each = left > 1 ? sofar / left : 0, s = Math.round(each * (all - left) / 1000); say(`Reading line ${Math.min(me.read + 1, me.total)} of ${me.total}${each ? `, about ${s > 75 ? Math.ceil(s / 60) + ' minutes' : Math.max(5, Math.ceil(s / 5) * 5) + ' seconds'} left` : '…'}`, 0.15 + 0.83 * left / all); };
     const grow = async () => {
       let n = 0; while (n < lines.length && lines[n].right && (lines[n].alone || lines[n].left)) n++; if (n <= me.read) return report(); me.read = n;
-      const song = PictureSong.song(lines.slice(0, n), { title: $('upname').value.trim() || rec.raw.title, bpm: speed() }); if (!song.notes.length) return report(); if (paper) { paper = { ...paper, list: tidy(pace(song.notes)) }; if (!paper.list.length) paper.list = [[1, tempos[0].bpm]]; song.tempo = speeds(); }
+      const song = PictureSong.song(lines.slice(0, n), { title: $('upname').value.trim() || rec.raw.title, bpm: speed() }); if (!song.notes.length) return report(); if (paper) { paper = { ...paper, list: tidy(pace(song.notes)) }; if (!paper.list.length) paper.list = [[1, tempos[0].bpm]]; song.tempo = speeds(); } me.places = song.places;
       rec.raw = { ...MusicXML.build(song), doubt: song.doubt, over: song.over, paced: typed || !!found || !!paper }; rec.speed = source(); rec.partial = n < lines.length ? [n, lines.length] : null; Library.make(rec, App.hand()); if (over) return report(); await keep(rec); if (me.stop) return; report();
       $('upfirst').hidden = !(rec.raw.bars >= 4 || !rec.partial);
     };
@@ -156,6 +156,8 @@ async function readPictures(files, title) {
     await work(() => { if (many) second = work().catch(e => { if (!me.stop) console.error(e); }); }).catch(e => { if (!second) throw e; if (!me.stop) console.error(e); }); await second; // if one of the two fails, the other goes on
     if (todo.length && !me.stop) await work(); if (me.stop) return; if (todo.length || me.read < lines.length) throw stopped('stopped early');
     if (!rec.raw.notes?.length) throw new Error('No notes were found on that page.');
+    const spaces = lines.map(l => l.view.right.u).sort((a, b) => a - b); rec.tiny = spaces[spaces.length >> 1] < 5.5 || undefined;
+    if (me.places && await SecondLook.ready()) { const looks = await SecondLook.pictures(rec.raw, me.places, lines.map(l => l.view)); if (looks.length) rec.looks = looks; if (me.stop) return; }
     done(rec);
   } catch (e) {
     shut(); if (me.stop) return; me.stop = true; console.error(e); for (const w of me.workers) w.terminate();
@@ -191,7 +193,10 @@ function view(v) {
 function say(text, part) { words = text; $('upsay').textContent = text; $('upbar').value = part; App.redraw(); }
 function fail(text) { job = null; view('fail'); $('upsay').textContent = text; $('upbox').querySelector('[data-again]').focus(); }
 // Never hide it when a sheet was hard to read.
-function hard(raw) { const n = raw.notes.length, bad = raw.notes.filter(q => q.unsure).length; return bad >= 8 && bad > n * 0.2 ? [`This sheet was hard to read: ${bad} of its ${n} notes may be wrong. A sharper picture, a PDF from a music program or a MusicXML file works better.`] : []; }
+function hard(raw, tiny) {
+  const n = raw.notes.length, bad = raw.notes.filter(q => q.unsure).length, much = bad >= 8 && bad > n * 0.2; if (!much && !(tiny && bad >= 4)) return [];
+  return [`${tiny ? 'This picture is very small, so the notes are blurry' : 'This sheet was hard to read'}: ${bad} of its ${n} notes may be wrong. ${tiny ? 'Open the picture at its full size and save that one, or take one picture of each half of the page.' : 'A sharper picture, a PDF from a music program or a MusicXML file works better.'}`];
+}
 function done(rec) {
   if (job) { rec.raw.title = $('upname').value.trim() || rec.raw.title; if (found && asked !== rec.raw.title) { found = null; $('upbpm').value = 100; } rec.raw.tempo = typed || paper ? speeds() : [[1, speed()]]; rec.raw.paced = typed || !!found || !!paper; rec.speed = source(); if (asked === rec.raw.title && ['none', 'found'].includes(state)) rec.sought = asked; rec.nosearch = state === 'off'; rec.partial = null; swap(rec); Library.make(rec, App.hand()); keep(rec); }
   if (job?.blank) rec.blank = job.blank; const was = job; job = null; view('done'); if (was && !$('upbox').open) return App.redraw(); // the learner has started already: the sheet is shown the next time they open the song
@@ -220,7 +225,8 @@ function copyOf(song) {
 // mode: 'confirm' or 'edit'. at: { bar, hand, t }, where to begin. after(id, result) says where to go when the screen closes.
 function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
-  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.byEye ? ['This PDF holds pictures of the music, not the notes themselves, so the app read it by eye.'] : []), ...(rec && !rec.sheet ? hard(raw) : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs and choose Read again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
+  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.second && !rec.sheet ? [rec.second] : []), ...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.byEye ? ['This PDF holds pictures of the music, not the notes themselves, so the app read it by eye.'] : []), ...(rec && !rec.sheet ? hard(raw, rec.tiny) : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs and choose Read again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
+    second: rec?.looks?.length && !rec.sheet ? { bars: rec.looks.length, run: (told, signal) => again2(rec, told, signal) } : null,
     save(doc, told) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }
@@ -228,6 +234,13 @@ function sheet(id, mode, at, after, song) {
     },
     closed(r) { if (rec) { if (r.done || r.changed) rec.ok = true; if (rec.stale || !rec.made) Library.make(rec, App.hand()); delete rec.stale; if (r.changed || r.done) keep(rec); } after?.(rec?.id || id, r); },
   }, mode, at);
+}
+// Claude has looked at the doubtful bars (js/second-look.js): keep what came out, and show the sheet again.
+async function again2(rec, told, signal) {
+  const r = await SecondLook.run(rec.raw, rec.looks, told, signal); if (signal.aborted) return;
+  rec.raw = { ...rec.raw, notes: MusicXML.build({ ...rec.raw, bars: SecondLook.sizes(rec.raw), notes: r.notes }).notes }; if (!r.stopped) delete rec.looks;
+  const left = rec.raw.notes.filter(n => n.unsure).length; rec.second = `Claude looked at ${plural(r.seen, 'doubtful bar')}${r.stopped ? ' and had to stop early' : ''}: ${plural(r.same, 'note')} confirmed${r.used ? `, ${plural(r.used, 'note')} changed` : ''}, ${left} still marked ?.`;
+  Library.make(rec, App.hand()); await keep(rec); if (Editor.isOpen()) confirm(rec.id);
 }
 const confirm = id => sheet(id, 'confirm', null, (id, r) => { if (r.done) App.go(id); });
 // From a lesson: at the note on screen, and back to the same place afterwards.
