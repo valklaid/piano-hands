@@ -73,5 +73,17 @@
 "stressed",
 "together",
 "Screen {0} of {1}",
-"On"
+"On",
+"low {0}",
+"high {0}",
+"deepest {0}",
+"(treble) {0}",
+"(bass) {0}",
+"Finger {0} on {1}",
+"{0} with {1}",
+"{0} on {1}",
+"Treble staff: {0}",
+"Bass staff: {0}",
+"{0} has {1}",
+"C major scale"
 ]

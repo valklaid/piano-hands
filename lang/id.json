@@ -2207,4 +2207,16 @@
 "stressed":"ditekankan",
 "together":"bersama",
 "Screen {0} of {1}":"Layar {0} dari {1}",
-"On":"Nyala"}
+"On":"Nyala",
+"low {0}":"{0} rendah",
+"high {0}":"{0} tinggi",
+"deepest {0}":"{0} paling rendah",
+"(treble) {0}":"(kunci G) {0}",
+"(bass) {0}":"(kunci F) {0}",
+"Finger {0} on {1}":"Jari {0} di {1}",
+"{0} with {1}":"{0} bersama {1}",
+"{0} on {1}":"{0} di {1}",
+"Treble staff: {0}":"Garis paranada kunci G: {0}",
+"Bass staff: {0}":"Garis paranada kunci F: {0}",
+"{0} has {1}":"{0} terdiri dari {1}",
+"C major scale":"Tangga nada C mayor"}

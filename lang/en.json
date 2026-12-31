@@ -2208,5 +2208,17 @@
 {"en":"stressed","where":["lang/more.json"]},
 {"en":"together","where":["lang/more.json"]},
 {"en":"Screen {0} of {1}","where":["lang/more.json"]},
-{"en":"On","where":["lang/more.json"]}
+{"en":"On","where":["lang/more.json"]},
+{"en":"low {0}","where":["lang/more.json"]},
+{"en":"high {0}","where":["lang/more.json"]},
+{"en":"deepest {0}","where":["lang/more.json"]},
+{"en":"(treble) {0}","where":["lang/more.json"]},
+{"en":"(bass) {0}","where":["lang/more.json"]},
+{"en":"Finger {0} on {1}","where":["lang/more.json"]},
+{"en":"{0} with {1}","where":["lang/more.json"]},
+{"en":"{0} on {1}","where":["lang/more.json"]},
+{"en":"Treble staff: {0}","where":["lang/more.json"]},
+{"en":"Bass staff: {0}","where":["lang/more.json"]},
+{"en":"{0} has {1}","where":["lang/more.json"]},
+{"en":"C major scale","where":["lang/more.json"]}
 ]

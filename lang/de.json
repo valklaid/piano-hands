@@ -2207,4 +2207,16 @@
 "stressed":"betont",
 "together":"zusammen",
 "Screen {0} of {1}":"Bildschirm {0} von {1}",
-"On":"An"}
+"On":"An",
+"low {0}":"tiefes {0}",
+"high {0}":"hohes {0}",
+"deepest {0}":"tiefstes {0}",
+"(treble) {0}":"(Violinschlüssel) {0}",
+"(bass) {0}":"(Bassschlüssel) {0}",
+"Finger {0} on {1}":"Finger {0} auf {1}",
+"{0} with {1}":"{0} zusammen mit {1}",
+"{0} on {1}":"{0} auf {1}",
+"Treble staff: {0}":"Notensystem im Violinschlüssel: {0}",
+"Bass staff: {0}":"Notensystem im Bassschlüssel: {0}",
+"{0} has {1}":"{0} besteht aus {1}",
+"C major scale":"C-Dur-Tonleiter"}

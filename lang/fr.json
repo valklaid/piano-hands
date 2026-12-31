@@ -2207,4 +2207,16 @@
 "stressed":"accentué",
 "together":"ensemble",
 "Screen {0} of {1}":"Écran {0} sur {1}",
-"On":"Oui"}
+"On":"Oui",
+"low {0}":"{0} grave",
+"high {0}":"{0} aigu",
+"deepest {0}":"{0} le plus grave",
+"(treble) {0}":"(clé de sol) {0}",
+"(bass) {0}":"(clé de fa) {0}",
+"Finger {0} on {1}":"Doigt {0} sur {1}",
+"{0} with {1}":"{0} avec {1}",
+"{0} on {1}":"{0} sur {1}",
+"Treble staff: {0}":"Portée en clé de sol: {0}",
+"Bass staff: {0}":"Portée en clé de fa: {0}",
+"{0} has {1}":"{0} contient {1}",
+"C major scale":"Gamme de do majeur"}
