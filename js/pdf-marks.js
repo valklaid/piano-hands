@@ -12,7 +12,7 @@ add('E1D2', 'noteWhole', 'noteHalf', 'noteHalf', 'noteQuarter', 'noteQuarter', '
 for (let i = 0; i < 8; i++) add((0xE240 + i * 2).toString(16), `flagUp${i + 1}`, `flagDown${i + 1}`);
 add('E260', 'flat', 'natural', 'sharp', 'sharp2', 'flat2', 'sharp3', 'flat3', 'naturalFlat', 'naturalSharp', 'sharpSharp'); add('E26A', 'parenLeft', 'parenRight');
 add('E4A0', 'accent', 'accent', 'staccato', 'staccato', 'tenuto', 'tenuto', 'staccatissimo', 'staccatissimo', 'staccatissimo', 'staccatissimo', 'staccatissimo', 'staccatissimo', 'marcato', 'marcato', 'marcatoStaccato', 'marcatoStaccato', 'accentStaccato', 'accentStaccato', 'tenutoStaccato', 'tenutoStaccato', 'tenutoAccent', 'tenutoAccent'); add('E4C0', ...Array(8).fill('fermata'));
-add('E4E2', 'restDouble', 'restWhole', 'restHalf', 'rest4', 'rest8', 'rest16', 'rest32', 'rest64', 'rest128'); add('E4EE', 'restMany', 'restMany', 'restMany', 'restMany', 'restMany', 'restDouble', 'restWhole', 'restHalf');
+add('E4E2', 'restDouble', 'restWhole', 'restHalf', 'rest4', 'rest8', 'rest16', 'rest32', 'rest64', 'rest128', 'rest256', 'rest512', 'rest1024'); add('E4EE', 'restMany', 'restMany', 'restMany', 'restMany', 'restMany', 'restDouble', 'restWhole', 'restHalf');
 add('E510', '8va', '8va', '8va', '8vb', '15ma', '15ma', '15ma', '15mb'); add('E51C', '8vb', '15mb'); add('E650', 'pedal', 'pedal'); add('E655', 'pedalUp'); add('E659', 'pedalUp');
 add('E880', ...Array.from({ length: 10 }, (_, i) => `tuplet${i}`)); add('ED10', ...Array.from({ length: 6 }, (_, i) => `finger${i}`));
 add('E520', 'dynP', 'dynM', 'dynF', 'dynR', 'dynS', 'dynZ', 'dynN'); for (let i = 0xE527; i <= 0xE54D; i++) SIGNS.set(i, 'dyn');
@@ -143,6 +143,7 @@ function settle(out) {
   }
   for (const m of out.marks) { // a small note before "= 96" is a speed, not a note to play
     if (!/^head(Black|Half|Whole)$/.test(m.n)) continue; const sp = m.s / 4, eq = out.words.find(w => /^\s*=\s*(c|ca|circa)?\.?\s*\d/.test(w.t) && Math.abs(w.y - m.y) < sp * 2 && w.x > m.x && w.x - m.x < sp * 6); if (!eq) continue;
+    if (out.marks.some(o => o !== m && /^note(Whole|Half|Quarter|8|16)$/.test(o.n) && o.x < eq.x && eq.x - o.x < sp * 6 && Math.abs(o.y - eq.y) < sp * 2.5)) continue; // the speed has its own small note: this one is a high note beside it
     const flag = out.marks.find(f => /^flagUp/.test(f.n) && f.x >= m.x && f.x < eq.x && Math.abs(f.y - m.y) < sp * 6); m.n = m.n === 'headHalf' ? 'noteHalf' : m.n === 'headWhole' ? 'noteWhole' : flag ? flag.n === 'flagUp1' ? 'note8' : 'note16' : 'noteQuarter'; if (flag) flag.n = 'sign';
   }
   const seen = new Set(); out.marks = out.marks.filter(m => { const k = [m.n, Math.round(m.x * 2), Math.round(m.y * 2)].join(); return seen.has(k) ? false : seen.add(k); });

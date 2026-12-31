@@ -119,26 +119,28 @@ function goTo(n) {
   if (n >= 0 && !playing) { if (!ears) sound(list[n]); if (at.mode === 'step' && n === list.length - 1 && !ears) learned(); }
   judged = ''; draw();
 }
+const hues = (text, [right, left]) => { const l = text.toLowerCase(), out = []; let at = 0; for (;;) { const [i, w, side] = [[right, 'r'], [left, 'l']].map(([w, s]) => [l.indexOf(w.toLowerCase(), at), w, s]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0])[0] || []; if (i === undefined) break; out.push(text.slice(at, i), el('b', { className: side, textContent: text.slice(i, i + w.length) })); at = i + w.length; } out.push(text.slice(at)); return out.filter(Boolean); };
 const jump = t => goTo(Math.max(0, L.stepAt(list, t)));
 function demo() { song = null; at = { part: 0, stage: 'both', mode: 'loop' }; pos = still.matches ? 0.1 : -1; frameKeys(); }
 const current = () => song || songs.find(s => s.id === 'ode-to-joy');
 
 /* ---------- drawing the controls ---------- */
+const named = () => { Names.page(); Tongue.set(Tongue.now); };
 function drawPlace() {
-  if (Names.style !== saved.names) { Names.set(saved.names); Names.page(); }
+  if (Names.style !== saved.names) { Names.set(saved.names); named(); }
   const last = songs.find(s => s.id === saved.last);
   const info = { keyAt: stage3d?.keyAt, flat: !stage3d, dock: () => { const slot = $('place').querySelector('.slot'); slot ? slot.append(stageBox) : park(); stage3d?.snap(); },
     songs: [...songs].sort((a, b) => L.LEVELS.indexOf(a.level) - L.LEVELS.indexOf(b.level) || !!b.mine - !!a.mine || (a.mine ? (a.id < b.id) - (a.id > b.id) : 0)), last, now: new Date(), warmups: songs.filter(s => s.warmup), handName: HandTypes.typeOf(saved.hand).name, saved,
     resume: last ? L.resumeText(saved, last) : '', started: s => !!saved.at[s.id], doneIn: s => L.partsDone(saved, s), partDone: (s, p) => L.partDone(saved, s, p),
   }, redo = () => { save(); drawPlace(); }, go = {
-    redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, names: v => { Welcome.put(saved, 'names', v); save(); Names.page(); drawPlace(); }, keep: k => { save(); if (k === 'names') Names.page(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
+    redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, names: v => { Welcome.put(saved, 'names', v); save(); named(); drawPlace(); }, language: async code => { if (await Languages.use(code) !== code) return false; saved.lang = code; save(); drawPlace(); document.getElementById('language')?.focus({ preventScroll: true }); return true; }, keep: k => { save(); if (k === 'names') named(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
     note: m => { const mine = ++noted, since = performance.now(); Sound.start(); Sound.load(Welcome.HEAR).then(() => { if (mine === noted && place === 'welcome' && !song && performance.now() - since < 700) Sound.play(m, null, { key: 0.6, ring: 0.6 }); }); }, // a recording that comes too late stays silent
     mute: () => { saved.mute = !saved.mute; Sound.mute(saved.mute); redo(); }, volume: (k, v) => { const e = document.querySelector(`#soundbox [data-vol=${k}]`); e.value = v; e.oninput(); },
     open: (id, to) => { Sound.start(); autoplay = !!songs.find(s => s.id === id)?.demo; if (to) saved.at[id] = { part: to.part, stage: to.stage, mode: to.mode }; location.hash = id; }, to: id => { location.hash = id; }, upload: () => Uploads.show(), hands: openHands, help: openHelp, 
     // From the menu on a song card. A song that comes with the app is only taken off the list, and can be brought back.
     remove: id => { if (songs.find(s => s.id === id)?.mine) return Uploads.remove(id); saved.hidden[id] = 1; if (saved.last === id) saved.last = ''; redo(); }, unhide: () => { saved.hidden = {}; redo(); },
     rename: (id, name) => { if (songs.find(s => s.id === id)?.mine) return Uploads.rename(id, name); if (name.trim()) saved.titles[id] = name.replace(/\s+/g, ' ').trim().slice(0, 80); else delete saved.titles[id]; retitle(id); redo(); },
-    edit: id => { const s = songs.find(s => s.id === id); if (s) Uploads.edit(s, true); }, again: id => Uploads.again(id),
+    edit: id => { const s = songs.find(s => s.id === id); if (s) Uploads.edit(s, true); }, again: id => Uploads.again(id), fix: id => Uploads.fix(id),
     like: id => { if (saved.likes[id]) delete saved.likes[id]; else saved.likes[id] = 1; redo(); },
     look: v => { saved.look = v; save(); dress(); drawPlace(); }, safe: v => { Colours.setSafe(saved, v); save(); dress(); drawPlace(); },
     lesson: id => { location.hash = `learn-${id}`; }, learn: () => { location.hash = 'learn'; }, done: id => { saved.course[id] = 'done'; save(); }, skip: id => { saved.course[id] = 'skipped'; course ? save() : redo(); },
@@ -226,7 +228,8 @@ function draw() {
   if (loaded < 1 && !waiting && i >= 0 && !saved.mute && !reach) tip = 'The piano sound is still loading.';
   if (missing && !saved.mute) tip = 'Some piano recordings didn\'t load. Check your connection, then reload the page.';
   $('caption').parentElement.ariaLive = playing ? 'off' : 'polite'; // a screen reader must not talk over the music
-  if ($('caption').textContent !== text) $('caption').replaceChildren(...text.split(/((?:right|left)(?= fingers? | \w+ ?\w* \()|\b(?:right|left)(?= ?:)|\b(?:right|left) hand\b)/i).map((s, k) => k % 2 ? el('b', { className: s[0].toLowerCase(), textContent: s }) : s));
+  const spoken = Tongue.say(text), sides = Tongue.now !== 'en' && ['right hand', 'left hand'].map(w => Tongue.say(w)); // the words for a hand are in its colour
+  if ($('caption').textContent !== spoken) $('caption').replaceChildren(...(sides ? hues(spoken, sides) : text.split(/((?:right|left)(?= fingers? | \w+ ?\w* \()|\b(?:right|left)(?= ?:)|\b(?:right|left) hand\b)/i).map((s, k) => k % 2 ? el('b', { className: s[0].toLowerCase(), textContent: s }) : s)));
   if ($('tip').textContent !== tip) $('tip').textContent = tip; $('tip').hidden = !tip;
   const say = $('say'); if (here() < 0) roomy(); else if (say.offsetHeight > tall) say.style.minHeight = (tall = say.offsetHeight) + 'px'; // the words keep the room they once needed, so the hands below don't jump from note to note
 
@@ -364,7 +367,8 @@ function openHands() {
   if (!preview && stage3d) try { preview = createHandShow($('handview')); } catch (e) { console.error(e); }
   palms(false); hue(); $('handsaid').textContent = ''; listHands(HandTypes.sexOf(saved.about)); choose(HandTypes.swap(saved.hand, sex)); $('types').querySelector('[aria-checked=true]').focus();
 }
-function palms(on) { $('palms').textContent = on ? 'Show backs' : 'Show palms'; $('handview').setAttribute('aria-label', `Your left and right hand, open, seen from the ${on ? 'palm' : 'back'}`); preview?.turn(on); }
+let palm = false; // the palms are shown
+function palms(on) { palm = on; $('palms').textContent = on ? 'Show backs' : 'Show palms'; $('handview').setAttribute('aria-label', `Your left and right hand, open, seen from the ${on ? 'palm' : 'back'}`); preview?.turn(on); }
 function hue() { // the chosen hand colour, on the hands and by name
   const c = Colours.of(saved.paint); preview?.setSkin(c); stage3d?.setSkin(c); $('paintname').replaceChildren(el('i', { style: `background:linear-gradient(90deg,${c.skin || c.left} 50%,${c.skin || c.right} 50%)` }), c.name);
 }
@@ -583,7 +587,7 @@ $('types').onkeydown = e => {
   const ids = HandTypes.forSex(sex).map(t => t.id), d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
   e.preventDefault(); choose(ids[(ids.indexOf(chosen) + d + ids.length) % ids.length]); $('types').querySelector('[aria-checked=true]').focus();
 };
-$('paintprev').onclick = () => recolour(-1); $('paintnext').onclick = () => recolour(1); $('palms').onclick = e => palms(e.target.textContent === 'Show palms');
+$('paintprev').onclick = () => recolour(-1); $('paintnext').onclick = () => recolour(1); $('palms').onclick = () => palms(!palm);
 $('hands').onclick = openHands; $('handno').onclick = () => $('handbox').close();
 $('handyes').onclick = () => {
   saved.hand = chosen; if (sex) saved.about.gender = sex; else delete saved.about.gender; save(); stage3d?.setHand(chosen); stage3d?.snap(); handBtn(); $('handbox').close(); if (song?.mine) Uploads.refit(song.id); if (!song) drawPlace();
@@ -640,7 +644,7 @@ const route = () => show(location.hash.slice(1));
 // Dark or light, and the pair of colours for the two hands. With nothing chosen, the page follows the device.
 function dress() {
   const root = document.documentElement, pair = Colours.pairFor(saved); if (saved.look === 'device') delete root.dataset.look; else root.dataset.look = saved.look;
-  root.dataset.pair = pair; for (const e of document.querySelectorAll('[data-colour]')) e.textContent = Colours.PAIRS[pair][e.dataset.colour]; paint();
+  root.dataset.pair = pair; paint();
 }
 addEventListener('hashchange', route);
 addEventListener('resize', () => { roomy(); if (song) draw(); });
@@ -676,7 +680,8 @@ function backTo(id, spot, r) {
   if (!r.changed) return loadPiano(); const p = part(), k = spot.bar + 1 - p.from; if (spot.began && at.mode === 'step' && k >= 0 && k < p.bars.length && list.length) { i = Math.max(0, L.stepAt(list, p.bars[k] + spot.t)); pos = list[i].t; } draw();
 }
 async function start() {
-  Names.page(); Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); // don't wait for ever if the browser won't open its store
+  Names.page(); Tongue.watch(document.documentElement); await Promise.race([Languages.use(saved.lang || (saved.welcome || saved.last ? 'en' : Languages.device())), new Promise(r => setTimeout(r, 4000))]);
+  Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); // don't wait for ever if the browser won't open its store
   setTimeout(() => Sheet.load().catch(() => {}), 1200); // fetched early, so a song opens at once
   let before = performance.now(), skip = false; const loop = t => {
     requestAnimationFrame(loop); const rests = song && !playing && strike < -1.5 && !$('handbox').open; if (stage3d) stage3d.want.rests = !!rests;

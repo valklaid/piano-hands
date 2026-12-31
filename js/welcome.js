@@ -55,7 +55,7 @@ const keys = (label, list) => el('div', { className: 'answers', role: 'group', a
 
 let deep = null; // the key last played on the first note screen
 const SCREENS = {
-  open: (info, go, to) => [el('div', { className: 'slot' }), el('div', { className: 'words' }, head('Learn songs one finger at a time'), el('p', { textContent: 'Answer a few quick questions to get a first lesson and songs that fit. It takes about a minute.' })),
+  open: (info, go, to) => [el('label', { className: 'langpick' }, el('span', { textContent: 'Language' }), Languages.menu(Tongue.now, go.language)), el('div', { className: 'slot' }), el('div', { className: 'words' }, head('Learn songs one finger at a time'), el('p', { textContent: 'Answer a few quick questions to get a first lesson and songs that fit. It takes about a minute.' })),
     el('div', { className: 'foot' }, lead('getstarted', 'Get started', () => { go.ready(); to(1); }), quiet('skipall', 'Skip', () => go.finish('home')))],
   ask(info, go, to) {
     const s = info.saved, a = s.about, list = asked(a), q = list[step - 1], next = () => to(step + 1), on = v => String(has(s, q.k, v));
@@ -73,7 +73,7 @@ const SCREENS = {
     const s = info.saved, way = Path.look(info.songs, s), titles = way.next.slice(1, 4).map(x => titleOf(info, x)), row = (small, text, more) => el('li', {}, el('small', { textContent: small }), el('strong', { textContent: text }), more && el('small', { textContent: more })), back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK;
     const days = el('div', { className: 'pick', role: 'group', ariaLabel: 'Days of practice a week' }, ...[1, 2, 3, 4, 5, 6, 7].map(n => { const b = el('button', { id: `day-${n}`, textContent: n, ariaLabel: n === 1 ? '1 day a week' : `${n} days a week`, onclick: () => { put(s, 'goal', String(n), info.now); go.keep('goal'); [...days.children].forEach((e, i) => e.setAttribute('aria-pressed', i + 1 === n)); } }); b.setAttribute('aria-pressed', n === s.goal); return b; }));
     return [el('div', { className: 'asktop' }, back), el('div', { className: 'words' }, head('Your plan'), el('p', { textContent: `${way.level.name}. ${way.level.note}` })),
-      el('ul', { className: 'plan' }, way.now && row('Start with', titleOf(info, way.now), way.now.why), titles.length && row('Then', titles.join(', ')), el('li', {}, el('small', { textContent: 'Days a week' }), days, el('small', { textContent: 'One minute is enough for a day to count' }))),
+      el('ul', { className: 'plan' }, way.now && row('Start with', titleOf(info, way.now), way.now.why), titles.length && row('Then', titles.join(' · ')), el('li', {}, el('small', { textContent: 'Days a week' }), days, el('small', { textContent: 'One minute is enough for a day to count' }))),
       el('div', { className: 'tips' }, ...tips(s.about).map(t => el('p', { textContent: t }))), el('div', { className: 'foot' }, lead('firstnote', 'Play your first note', () => { go.ready(); to(step + 1); }), quiet('gohome', 'Go to Home', () => go.finish('home')))];
   },
   note(info, go, to) {

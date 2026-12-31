@@ -118,7 +118,7 @@ function fill({ head, say, got, body, paper, scene, info, finish }, s, trying) {
     };
   }
   if (s.pick) {
-    const { options, answer, hint } = s.pick, bs = options.map(o => el('button', { className: 'choice', textContent: o, onclick: () => { const ok = o === answer; bs.forEach(b => b.setAttribute('aria-pressed', ok && b.textContent === o)); if (ok) finish(); tell(ok, ok ? `Yes: ${answer}.` : `Not quite. ${hint}`); } }));
+    const { options, answer, hint } = s.pick, bs = options.map(o => el('button', { className: 'choice', textContent: o, said: o, onclick: () => { const ok = o === answer; bs.forEach(b => b.setAttribute('aria-pressed', ok && b.said === o)); if (ok) finish(); tell(ok, ok ? `Yes: ${answer}.` : `Not quite. ${hint}`); } }));
     body.append(el('div', { className: `choices${options.some(o => o.length > 12) ? ' long' : ''}`, role: 'group', ariaLabel: s.pick.ask }, ...bs));
   }
   if (s.beat) beatStep(paper, body, tell, finish, s.beat, sounds);
@@ -153,16 +153,16 @@ const blocks = list => el('div', { className: 'blocks', style: `--wide:${Math.ma
 // Clicks and lights count one bar, then two or more bars to tap along with. Works without sound too, from the lights.
 function beatStep(paper, body, tell, finish, { bar, on, bpm }, sounds) {
   sounds.add(60); const halves = on.some(x => !Number.isInteger(x)), dots = Array.from({ length: bar }, (_, i) => el('i', { textContent: i + 1, className: on.includes(i + 1) ? 'tap' : '' }, ...halves ? [el('b', { textContent: 'and', className: on.includes(i + 1.5) ? 'tap' : '' })] : [])), count = el('p', { className: 'ask', role: 'status', textContent: 'Press Start, then tap the big button.' }); paper.append(el('div', { className: 'beats', ariaHidden: 'true' }, ...dots), count);
-  const ms = 60000 / bpm, total = Math.max(8, bar * 4), want = Array.from({ length: total / bar }, (_, k) => on.map(x => k * bar + x - 1)).flat(); let zero = 0, taps = [], running = false;
+  const ms = 60000 / bpm, total = Math.max(8, bar * 4), want = Array.from({ length: total / bar }, (_, k) => on.map(x => k * bar + x - 1)).flat(); let zero = 0, taps = [], running = false, counting = false;
   const tap = e => { if (e.type === 'keydown') { if (e.repeat || e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); } else if (e.type === 'click' && e.detail) return; // the click that ends a press is not a second tap
     const now = performance.now(); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90); const b = (now - zero) / ms; if (running && b > -0.5 && b < total) taps.push(b); };
   const pad = el('button', { id: 'beatpad', textContent: 'Tap here', onpointerdown: tap, onkeydown: tap, onclick: tap }), start = el('button', { id: 'beatstart', textContent: 'Start', onclick: async () => {
-    quiet(); const mine = timers; running = false; taps = []; tell(true, ''); count.textContent = 'Get ready…'; pad.focus({ preventScroll: true }); await ready(); if (mine !== timers) return;
-    const a = Sound.now(), lead = 150; zero = performance.now() + lead + bar * ms; running = true;
+    quiet(); const mine = timers; running = false; taps = []; tell(true, ''); counting = true; count.textContent = 'Get ready…'; pad.focus({ preventScroll: true }); await ready(); if (mine !== timers) return;
+    const a = Sound.now(), lead = 150; zero = performance.now() + lead + bar * ms; running = true; counting = false;
     for (let i = -bar; i < total; i++) { const k = (i + bar) % bar, t = lead + (i + bar) * ms; if (a !== null) Sound.click(!k, a + t / 1000); later(() => { dots.forEach((d, j) => d.classList.toggle('on', j === k)); if (i === -bar) count.textContent = 'Listen…'; if (i === 0) count.textContent = on.join() === dots.map((_, j) => j + 1).join() ? 'Now tap every beat.' : `Now tap on ${on.map(x => Number.isInteger(x) ? x : `the “and” after ${Math.floor(x)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`; }, t); }
     later(() => { running = false; dots.forEach(d => d.classList.remove('on')); const r = C.timing(taps, want); count.textContent = 'Finished.'; tell(r.good, r.text); if (r.good) finish(); start.textContent = 'Start again'; }, lead + (bar + total) * ms);
   } });
-  halt = () => { if (!running && count.textContent !== 'Get ready…') return; running = false; dots.forEach(d => d.classList.remove('on')); count.textContent = 'Press Start, then tap the big button.'; };
+  halt = () => { if (!running && !counting) return; counting = false; running = false; dots.forEach(d => d.classList.remove('on')); count.textContent = 'Press Start, then tap the big button.'; };
   body.append(start, pad);
 }
 

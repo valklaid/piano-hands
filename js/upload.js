@@ -82,7 +82,7 @@ async function take(files) {
   } catch (e) { shut(); return fail(e.message); } finally { filing = false; }
   if (list.length > 1) return order(list, title); readPictures(list, title);
 }
-const READER = 4; // goes up when a fault in the PDF reader is fixed: see mend
+const READER = 5; // goes up when a fault in the PDF reader is fixed: see mend
 const fresh = title => ({ id: over?.id || 'my-' + Date.now().toString(36), added: over?.added || Date.now(), v: READER, pages: [], raw: { title }, ok: false }); // ok: false until the learner has said the sheet is right
 // Reading a song again (over is that song): its name and a speed the learner typed stay, everything else is fresh.
 let over = null;
@@ -225,8 +225,9 @@ function copyOf(song) {
 // mode: 'confirm' or 'edit'. at: { bar, hand, t }, where to begin. after(id, result) says where to go when the screen closes.
 function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
-  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.second && !rec.sheet ? [rec.second] : []), ...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.byEye ? ['This PDF holds pictures of the music, not the notes themselves, so the app read it by eye.'] : []), ...(rec && !rec.sheet ? hard(raw, rec.tiny) : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs and choose Read again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
+  Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.second && !rec.sheet ? [rec.second] : []), ...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.byEye ? ['This PDF holds pictures of the music, not the notes themselves, so the app read it by eye.'] : []), ...(rec && !rec.sheet ? hard(raw, rec.tiny) : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs, choose Fix unsure parts, then Read the whole sheet again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
     second: rec?.looks?.length && !rec.sheet ? { bars: rec.looks.length, run: (told, signal) => again2(rec, told, signal) } : null,
+    fix: rec && rec.pages.length ? (doc, want, onsheet, onclose) => FixParts.run({ rec, doc, want, chosen: true, onsheet, onclose }) : null,
     save(doc, told) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }
@@ -241,6 +242,12 @@ async function again2(rec, told, signal) {
   rec.raw = { ...rec.raw, notes: MusicXML.build({ ...rec.raw, bars: SecondLook.sizes(rec.raw), notes: r.notes }).notes }; if (!r.stopped) delete rec.looks;
   const left = rec.raw.notes.filter(n => n.unsure).length; rec.second = `Claude looked at ${plural(r.seen, 'doubtful bar')}${r.stopped ? ' and had to stop early' : ''}: ${plural(r.same, 'note')} confirmed${r.used ? `, ${plural(r.used, 'note')} changed` : ''}, ${left} still marked ?.`;
   Library.make(rec, App.hand()); await keep(rec); if (Editor.isOpen()) confirm(rec.id);
+}
+// "Fix unsure parts" in the song's menu: only the doubtful bars are read again, never the ones the learner changed.
+function fix(id) {
+  const rec = recs.get(id); if (!rec || job || filing) return job || filing ? show() : undefined; const doc = rec.sheet || ScoreEdit.open(rec.raw);
+  FixParts.run({ rec, doc, want: Reread.unsure(doc, rec.sheet && rec.first ? ScoreEdit.open(rec.first) : null), onwhole: () => again(id), onclaude: rec.looks?.length && !rec.sheet ? () => confirm(id) : null, onsheet: d => {
+    rec.raw = ScoreEdit.close(d, rec.raw); if (rec.sheet) rec.sheet = d; else if (rec.looks) { const left = new Set(Reread.unsure(d).map(w => w.bar + 1)); rec.looks = rec.looks.filter(l => left.has(l.bar)); if (!rec.looks.length) delete rec.looks; } keep(Library.make(rec, App.hand())); App.redraw(); } });
 }
 const confirm = id => sheet(id, 'confirm', null, (id, r) => { if (r.done) App.go(id); });
 // From a lesson: at the note on screen, and back to the same place afterwards.
@@ -260,5 +267,5 @@ addEventListener('drop', e => { document.body.classList.remove('drop'); if (stop
 addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length && box.open && !job) take(f); });
 function show() { if (!job) view(mode === 'done' || mode === 'fail' || mode === 'again' ? 'pick' : mode); if (!box.open) box.showModal(); }
 const canAgain = id => { const rec = recs.get(id); return !!rec && !rec.from && !job; };
-globalThis.Uploads = { canAgain, start, show, edit, again, ask, remove, rename, speedOf, setSpeed, seek, refit, status: id => job && (!id || job.rec.id === id) ? { words, id: job.rec.id } : null };
+globalThis.Uploads = { canAgain, start, show, edit, again, fix, ask, remove, rename, speedOf, setSpeed, seek, refit, status: id => job && (!id || job.rec.id === id) ? { words, id: job.rec.id } : null };
 }

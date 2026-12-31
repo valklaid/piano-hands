@@ -364,9 +364,9 @@ function systems({ staves, b, img }) {
   return out;
 }
 // One staff, straightened, on the 1280 by 256 canvas the note reader expects.
-function cut(img, staves, s) {
+function cut(img, staves, s, spare = 0) {
   const i = staves.indexOf(s), up = staves[i - 1], down = staves[i + 1], x = (s.x0 + s.x1) / 2, W = 1280, H = 256, out = new Float32Array(W * H).fill(255);
-  const top = Math.min(6, up ? (s.y(x) - up.y(x) - 2 * up.u) / s.u : 6), low = Math.min(6, down ? (down.y(x) - s.y(x) - 2 * down.u) / s.u : 6), left = s.x0 - 2 * s.u, wide = s.x1 - s.x0 + 4 * s.u, tall = (top + low) * s.u;
+  const top = Math.min(6, up ? (s.y(x) - up.y(x) - 2 * up.u) / s.u : 6), low = Math.min(6, down ? (down.y(x) - s.y(x) - 2 * down.u) / s.u : 6), left = s.x0 - 2 * s.u, wide = Math.max(spare, s.x1 - s.x0 + 4 * s.u), tall = (top + low) * s.u;
   const k = Math.min(W / wide, H / tall), w = Math.floor(wide * k), h = Math.floor(tall * k), oy = (H - h) >> 1, n = Math.max(1, Math.ceil(1 / k));
   for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
     let v = 0; for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) { const sx = left + (xx + (c + 0.5) / n) / k - 0.5, sy = s.y(sx) - top * s.u + (yy + (a + 0.5) / n) / k - 0.5; v += sx < s.x0 - s.u * 0.6 || sx > s.x1 + s.u * 0.8 ? 255 : at(img, sx, sy); }

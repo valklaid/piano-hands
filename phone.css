@@ -8,11 +8,11 @@ button,.btn{min-height:44px;padding:0 13px;border-radius:11px;font-size:15px}.pi
 [data-view=lesson]{overflow:hidden}
 [data-view=lesson] header{gap:4px;padding:3px var(--r) 3px calc(var(--l) - 10px)}
 [data-view=lesson] #back,#tools button{--lip:0px}#tools button[data-down]{translate:0!important;scale:.9}[data-view=lesson] #back{width:40px;min-height:44px;padding:0;background:none}#back span,#prev span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#back svg{width:24px;height:24px}
-[data-view=lesson] #name{display:block}[data-view=lesson] h1{font-size:16px;line-height:1.15}#where{font-size:13px;line-height:1.25}#where{margin-right:7px}#tocheck#tocheck{font-size:11.5px;padding:1px 5px;letter-spacing:-.01em}#tocheck span{display:none}
-#tools{gap:0;margin-right:-6px}#tools button,#tools #listen{position:relative;overflow:visible;width:auto;min-width:54px;min-height:44px;padding:0 3px;display:grid;place-content:center;justify-items:center;gap:1px;font-size:11.500px;line-height:1.2;background:none;border-radius:10px}#tools svg{width:21px;height:21px}
+[data-view=lesson] #name{display:block}[data-view=lesson] h1{font-size:16px;line-height:1.15}#where{font-size:13px;line-height:1.25}#where{margin-inline-end:7px}#tocheck#tocheck{font-size:11.5px;padding:1px 5px;letter-spacing:-.01em}#tocheck span{display:none}
+#tools{gap:0;margin-inline-end:-6px}#tools button,#tools #listen{position:relative;overflow:visible;width:auto;min-width:54px;min-height:44px;padding:0 3px;display:grid;place-content:center;justify-items:center;gap:1px;font-size:11.500px;line-height:1.2;background:none;border-radius:10px}#tools svg{width:21px;height:21px}
 #tools :is(button,#listen)[aria-expanded=true],#tools #listen.lead{background:var(--main);color:var(--mainInk)}#tools #level{height:4px;border-radius:2px}
-#todo{top:-1px;right:2px;min-width:18px;height:18px;font-size:11px;line-height:18px}
-#sheetbox{height:clamp(140px,var(--want,0px),38vh)}#sheetbox #sheetbtn{min-height:40px;font-size:14px}#say #sheetbtn{display:none}#say{position:relative}#say #sheetedit{position:absolute;right:calc(var(--r) - 8px);top:3px;width:44px;padding:0;background:none;--lip:0px}#say:has(#sheetedit:not([hidden])){padding-right:calc(var(--r) + 40px)}#say #sheetedit span{display:none}#sheetbox #heard{bottom:54px}
+#todo{top:-1px;inset-inline-end:2px;min-width:18px;height:18px;font-size:11px;line-height:18px}
+#sheetbox{height:clamp(140px,var(--want,0px),38vh)}#sheetbox #sheetbtn{min-height:40px;font-size:14px}#say #sheetbtn{display:none}#say{position:relative}#say #sheetedit{position:absolute;inset-inline-end:calc(var(--r) - 8px);top:3px;width:44px;padding:0;background:none;--lip:0px}#say:has(#sheetedit:not([hidden])){padding-inline-end:calc(var(--r) + 40px)}#say #sheetedit span{display:none}#sheetbox #heard{bottom:54px}
 #say{display:flex;flex-direction:column;align-items:flex-start;gap:0;flex:0 1 auto;overflow-y:auto;min-height:62px;padding:7px var(--r) 6px var(--l)}#caption{font-size:16px;line-height:1.3}#tip{font-size:14px;line-height:1.35;margin-top:2px}#heard{font-size:15px;margin-top:2px}#heard b{width:21px;height:21px;font-size:13px}
 #stage{min-height:120px}
 footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:8px var(--r) 9px var(--l)}
@@ -56,7 +56,7 @@ footer{position:relative;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;p
 [data-view=lesson] #pedal[aria-pressed=true]{background:var(--panel);color:var(--ink)}#pedal#pedal small{background:none!important;color:inherit!important;padding:0;min-width:0}#pedal#pedal.down small{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 
 /* Short screens: the extra tip gives way to the hands, and the sheet is edited from Practice */
-@media(max-height:600px){#say #sheetedit{display:none}#say:has(#sheetedit:not([hidden])){padding-right:var(--r)}#tip{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#say{min-height:0;padding-block:5px}}
+@media(max-height:600px){#say #sheetedit{display:none}#say:has(#sheetedit:not([hidden])){padding-inline-end:var(--r)}#tip{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#say{min-height:0;padding-block:5px}}
 @media(max-height:480px){#stage{min-height:80px}#sheetbox{height:108px}#caption{font-size:14.500px}}
 
 /* Sideways: every button at the two sides, so the music and the hands get the whole height. The words lie along the bottom of the hands. */

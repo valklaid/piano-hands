@@ -20,7 +20,7 @@ const first = new WeakMap();
 function page(root = document) {
   const put = (node, now, set) => { if (!first.has(node)) first.set(node, now); set(say(first.get(node))); };
   for (const box of root.querySelectorAll('[data-names]')) {
-    const walk = document.createTreeWalker(box, 4); while (walk.nextNode()) put(walk.currentNode, walk.currentNode.data, t => { if (walk.currentNode.data !== t) walk.currentNode.data = t; });
+    const walk = document.createTreeWalker(box, 4); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('[data-say]')) put(walk.currentNode, walk.currentNode.data, t => { if (walk.currentNode.data !== t) walk.currentNode.data = t; });
     for (const e of box.querySelectorAll('[aria-label]')) put(e, e.getAttribute('aria-label'), t => e.setAttribute('aria-label', t));
   }
 }

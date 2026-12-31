@@ -34,8 +34,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.300;stro
 .pick{display:flex;gap:3px;background:var(--soft);border-radius:14px;padding:0}
 .pick button{background:none;white-space:nowrap;padding:0 13px;flex:1 0 auto}
 .switch{justify-content:space-between;width:100%}
-.switch::after{content:'Off';content:'Off'/'';--knob:var(--ink);flex:none;min-width:62px;padding:4px 10px 4px 27px;text-align:right;border-radius:14px;background-image:radial-gradient(circle,var(--knob) 8px,#0000 8.500px)!important;background-size:18px 18px!important;background-repeat:no-repeat!important;background-position:4px 50%!important;background:var(--soft);font-size:14px;font-weight:800}
-.switch[aria-pressed=true]::after{content:'On';content:'On'/'';--knob:var(--mainInk);padding:4px 27px 4px 10px;text-align:left;background-position:calc(100% - 4px) 50%!important;background:var(--main);color:var(--mainInk)}
+.switch::after{content:var(--off,'Off');content:var(--off,'Off')/'';--knob:var(--ink);flex:none;min-width:62px;padding:4px 10px 4px 27px;text-align:right;border-radius:14px;background-image:radial-gradient(circle,var(--knob) 8px,#0000 8.500px)!important;background-size:18px 18px!important;background-repeat:no-repeat!important;background-position:4px 50%!important;background:var(--soft);font-size:14px;font-weight:800}
+.switch[aria-pressed=true]::after{content:var(--on,'On');content:var(--on,'On')/'';--knob:var(--mainInk);padding:4px 27px 4px 10px;text-align:left;background-position:calc(100% - 4px) 50%!important;background:var(--main);color:var(--mainInk)}
 input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--main);display:block}
 input[type=number]{font:800 20px/1 "Be Vietnam Pro",system-ui,sans-serif;text-align:center;color:inherit;background:none;border:0;width:100%;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
 
@@ -46,7 +46,7 @@ h1{font-size:22px;font-weight:800;line-height:1.12;letter-spacing:-.02em;text-wr
 #where{position:relative;font-weight:600;font-size:15px;color:inherit;min-height:0;padding:0 3px 0 0;gap:6px;border-radius:6px;white-space:nowrap}#where::before{content:'';position:absolute;inset:-14px 0}#where::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px}
 #tools{display:flex;gap:8px}#tools button{position:relative}
 #tools button[aria-expanded=true]{background:var(--main);color:var(--mainInk)}
-#todo{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--leftChip);color:#fff;font:800 13px/22px "Be Vietnam Pro",sans-serif}
+#todo{position:absolute;top:-6px;inset-inline-end:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--leftChip);color:#fff;font:800 13px/22px "Be Vietnam Pro",sans-serif}
 [data-view=lesson] #places,#tocheck#tocheck[hidden],body:not([data-view=lesson]) :is(#back,#where,#tocheck#tocheck,#tools,#say,footer){display:none}
 [data-view=lesson] #place,body:not([data-view=lesson])>#stage{display:none}
 
@@ -83,8 +83,8 @@ footer{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;
 #speedbtn{display:none}
 
 /* The two panels: Practice and Sound. Same place every time, under their buttons. */
-.panel{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 66px);right:var(--r);width:min(372px,calc(100vw - 32px));max-height:calc(100dvh - 164px);overflow-y:auto;overscroll-behavior:contain;padding:0 18px 20px;background:var(--panel);border-radius:22px;box-shadow:0 14px 44px #0006;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.panel button{background:var(--soft)}.panel .pick button{background:none}.panel button[aria-pressed=true]:not(.switch){background:var(--main)}.panel .switch{padding-right:8px}.panel .switch::after{background:var(--panel)}.panel .switch[aria-pressed=true]::after{background:var(--main)}
+.panel{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 66px);inset-inline-end:var(--r);width:min(372px,calc(100vw - 32px));max-height:calc(100dvh - 164px);overflow-y:auto;overscroll-behavior:contain;padding:0 18px 20px;background:var(--panel);border-radius:22px;box-shadow:0 14px 44px #0006;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.panel button{background:var(--soft)}.panel .pick button{background:none}.panel button[aria-pressed=true]:not(.switch){background:var(--main)}.panel .switch{padding-inline-end:8px}.panel .switch::after{background:var(--panel)}.panel .switch[aria-pressed=true]::after{background:var(--main)}
 .ptop{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:14px 0 6px;background:var(--panel)}.ptop h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
 .panel h3{font-size:16px;font-weight:800;margin-top:10px}.panel p{font-size:15px}
 #parts{display:flex;flex-wrap:wrap;gap:6px}#parts button{min-width:46px;gap:5px}#parts svg{width:16px;height:16px;stroke-width:3.400}
@@ -101,7 +101,7 @@ footer{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;
 #paints{display:flex;gap:8px;align-items:center;justify-content:center;padding:4px 14px 18px 20px}#paints button{min-width:52px;min-height:52px}#paintname{width:190px;display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;font-size:16px}#paintname i{flex:none;width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
 #sexes{margin:0 20px 8px 14px}#sexes button{flex:1 1 0;min-height:44px;background:none}#sexes button[aria-pressed=true]{background:var(--main)}
 #types{overflow-y:auto;padding:4px 20px 4px 14px;display:flex;flex-direction:column;gap:8px}
-#types button{flex:none;text-align:left;justify-content:start;padding:10px 14px;display:grid;gap:1px;font-weight:500;font-size:15px;line-height:1.35}
+#types button{flex:none;text-align:start;justify-content:start;padding:10px 14px;display:grid;gap:1px;font-weight:500;font-size:15px;line-height:1.35}
 #types strong{font-size:17px;font-weight:800}#types small{font-size:14px}
 #types button[aria-checked=true]{background:var(--ink);color:var(--ground)}
 #handnote{padding:8px 20px 0 14px;font-weight:600;font-size:15px}
@@ -129,7 +129,7 @@ footer{display:grid;grid-template-columns:auto auto auto 1fr;align-items:center;
 #upbox{color:inherit;background:var(--ground);border:0;border-radius:22px;padding:22px;width:min(600px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}
 #upbox::backdrop{background:#17151cb0}
 #upbox h2{margin:0 48px 12px 0;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
-.x{position:absolute;right:12px;top:12px;width:44px;padding:0;background:none}
+.x{position:absolute;inset-inline-end:12px;top:12px;width:44px;padding:0;background:none}
 #upbox>*:not(h2,.x){display:none}
 #upbox[data-view=pick] .pickup{display:grid;gap:14px}#upbox[data-view=order] .pageorder{display:grid;gap:12px}
 #upbox[data-view=busy] :is(#upbar,#upsay,.act){display:flex}#upbox[data-view=busy] #upfields:not([hidden]){display:grid}
@@ -173,23 +173,23 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 #filters{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}#filters:has(+*){}:has(>#findmore[aria-expanded=false])+#filters{display:none}
 #filters .pick{max-width:100%;flex-wrap:wrap}#place #filters .pick button:not([aria-pressed=true]){background:none}#filters .pick button{flex:0 0 auto}
 #findcount{font-weight:600;margin-top:4px}.none{display:grid;gap:12px;justify-items:start;padding-top:18px;font-size:18px}#place .none #findall{background:var(--lead);color:#17151c}
-#place #goon{width:100%;max-width:640px;justify-content:start;gap:18px;text-align:left;margin-top:10px;padding:10px;border-radius:16px}#goon .cover{width:168px;height:76px;flex:none}#goon .words{display:grid;gap:2px;font-weight:500}#goon strong{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+#place #goon{width:100%;max-width:640px;justify-content:start;gap:18px;text-align:start;margin-top:10px;padding:10px;border-radius:16px}#goon .cover{width:168px;height:76px;flex:none}#goon .words{display:grid;gap:2px;font-weight:500}#goon strong{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #found .group{padding-top:30px}#found h2{font-size:23px;margin-bottom:12px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px 20px}
 .item{position:relative;display:grid}
-.song{display:grid;grid-template-rows:auto auto 1fr;justify-content:stretch;width:100%;text-align:left;background:none!important;padding:0;border-radius:14px;gap:0;font-weight:500;align-items:start}
+.song{display:grid;grid-template-rows:auto auto 1fr;justify-content:stretch;width:100%;text-align:start;background:none!important;padding:0;border-radius:14px;gap:0;font-weight:500;align-items:start}
 .cover{position:relative;display:block;height:92px;border-radius:14px;overflow:hidden;background:#fff;color:#17151c}.cover svg{width:100%;height:100%;stroke:none}.cover .ln{stroke:#17151c;stroke-width:1;opacity:.28}.cover .fu{fill:#17151c}.cover .op{fill:#fff;stroke:#17151c;stroke-width:2}.cover .st{stroke:#17151c;stroke-width:1.700}
 .song strong{font-size:17px;font-weight:800;line-height:1.2;letter-spacing:-.015em;overflow-wrap:anywhere;margin-top:9px}
-.item .song strong{padding-right:38px}.mine .song strong{padding-right:78px}.facts{display:flex;gap:0 14px;font-size:15px;margin-top:2px}.got{font-weight:700}
+.item .song strong{padding-inline-end:38px}.mine .song strong{padding-inline-end:78px}.facts{display:flex;gap:0 14px;font-size:15px;margin-top:2px}.got{font-weight:700}
 .far{position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--right);transform-origin:0 0;scale:var(--far) 1}
-.corner{position:absolute;right:-9px;top:92px;display:flex}#place .corner button{background:none;color:inherit;width:42px;min-height:44px;padding:0}.corner svg{stroke-width:2;width:21px;height:21px}.like[aria-pressed=true] svg{fill:var(--left);stroke:var(--leftLine)}
+.corner{position:absolute;inset-inline-end:-9px;top:92px;display:flex}#place .corner button{background:none;color:inherit;width:42px;min-height:44px;padding:0}.corner svg{stroke-width:2;width:21px;height:21px}.like[aria-pressed=true] svg{fill:var(--left);stroke:var(--leftLine)}
 @media(hover:hover){.song:hover{box-shadow:none!important}.song:hover .cover{box-shadow:inset 0 0 0 2px #17151c}}
 .editing{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--soft);border-radius:12px}.editing input{flex:1 1 240px;min-height:46px;padding:0 12px;font:600 17px "Be Vietnam Pro",system-ui,sans-serif;color:inherit;background:var(--panel);border:0;border-radius:10px}#place .editing button{background:var(--panel)}#place .editing .lead{background:var(--lead);color:#17151c}#place .editing .sure{background:var(--leftChip);color:#fff}
 #holdtip{margin:10px 0 0;font-size:14px;color:var(--quiet)}#gonesongs{margin-top:26px;font-size:15px}#gonesongs button{min-height:44px;text-decoration:underline;color:inherit;font-weight:700}
 .song{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.song .cover{transition:scale .5s cubic-bezier(.3,0,.4,1)}.song.held .cover{scale:.96}@media(prefers-reduced-motion:reduce){.song .cover{transition:none}.song.held .cover{scale:none}}
 #songmenu{position:fixed;margin:0;inset:auto;width:max-content;min-width:216px;max-width:calc(100vw - 16px);padding:8px;border:0;border-radius:18px;background:var(--panel);color:inherit;box-shadow:0 12px 40px #0005,0 0 0 1px #0002}#songmenu::backdrop{background:#17151c40}
-#songmenu p{margin:4px 12px 6px;font-weight:800;font-size:15px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songmenu [role=menu]{display:grid;gap:2px}#songmenu button{--lip:0px;justify-content:flex-start;gap:12px;width:100%;min-height:48px;padding:0 12px;border-radius:12px;background:none;color:inherit;text-align:left;box-shadow:none}#songmenu button:hover,#songmenu button:focus-visible{background:var(--soft)}#songmenu svg{width:21px;height:21px;flex:none}#songmenu .gone{color:var(--leftText)}#songmenu .sure{background:var(--leftChip);color:#fff}
+#songmenu p{margin:4px 12px 6px;font-weight:800;font-size:15px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#songmenu [role=menu]{display:grid;gap:2px}#songmenu button{--lip:0px;justify-content:flex-start;gap:12px;width:100%;min-height:48px;padding:0 12px;border-radius:12px;background:none;color:inherit;text-align:start;box-shadow:none}#songmenu button:hover,#songmenu button:focus-visible{background:var(--soft)}#songmenu svg{width:21px;height:21px;flex:none}#songmenu .gone{color:var(--leftText)}#songmenu .sure{background:var(--leftChip);color:#fff}
 #tocheck#tocheck{min-height:0;padding:2px 9px;border-radius:9px;background:var(--soft)!important;display:inline-block;color:inherit;font-size:13px;font-weight:700;white-space:nowrap;gap:0;position:relative}#tocheck::before{content:'';position:absolute;inset:-12px 0}#tocheck span{white-space:pre}
 #findall,.item button{scroll-margin:80px 0 110px}
 @media(max-width:620px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.cover{height:80px}.corner{top:80px}.song strong{font-size:16px}.facts{font-size:14px;flex-wrap:wrap;gap:0 8px}#goon .cover{width:110px;height:68px}#goon strong{font-size:18px}.finder{flex-wrap:wrap}#find{flex:1 1 100%}.finder button{flex:1;min-height:46px}#filters .pick button{padding:0 10px}.finder #find{height:46px}}
@@ -242,11 +242,11 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
   padding:calc(env(safe-area-inset-top,0px) + 14px) var(--r) calc(env(safe-area-inset-bottom,0px) + 16px) var(--l);user-select:none;-webkit-user-select:none}
 .lesson>*{position:relative;z-index:2;flex:none}
 .lessontop{display:flex;gap:10px;align-items:center}#place#place .lessontop button{width:46px;height:46px;min-height:46px;padding:0;flex:none;background:#fff;color:#17151c;--edge:#0003}#place#place #lessonback{background:#ffffff24;color:#fff;--lip:0px}
-.lessontop .far{position:static;flex:1;height:8px;border-radius:4px;background:#ffffff40;overflow:hidden;scale:none;margin-left:4px}.lessontop .far i{display:block;height:100%;border-radius:4px;background:#ffc92e;transform-origin:0 0;scale:var(--far) 1}
+.lessontop .far{position:static;flex:1;height:8px;border-radius:4px;background:#ffffff40;overflow:hidden;scale:none;margin-inline-start:4px}.lessontop .far i{display:block;height:100%;border-radius:4px;background:#ffc92e;transform-origin:0 0;scale:var(--far) 1}
 .lesson button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #place#place #stephead{font-size:clamp(27px,8.200vw,33px);font-weight:800;letter-spacing:-.03em;line-height:1.12;text-wrap:balance;outline:0;margin:4px 0 0;max-width:22ch}
 .lesson .sub{font-size:17px;max-width:44ch;color:#e4dcff}
-.stepnav{display:flex;gap:10px;margin-top:auto;align-items:stretch}#place#place .stepnav button{min-height:56px;border-radius:16px;font-size:18px;padding:0 18px;background:#e6e6ec;color:#17151c;--edge:#0003;flex:none}#place#place .stepnav #lessonhear{padding:0 16px}#place#place .stepnav .lead{background:#ffc92e;flex:1}#place#place .stepnav .pass{background:#ffffff24;color:#fff;--lip:0px;margin-left:auto}
+.stepnav{display:flex;gap:10px;margin-top:auto;align-items:stretch}#place#place .stepnav button{min-height:56px;border-radius:16px;font-size:18px;padding:0 18px;background:#e6e6ec;color:#17151c;--edge:#0003;flex:none}#place#place .stepnav #lessonhear{padding:0 16px}#place#place .stepnav .lead{background:#ffc92e;flex:1}#place#place .stepnav .pass{background:#ffffff24;color:#fff;--lip:0px;margin-inline-start:auto}
 .got{flex:1;align-self:center;text-align:center;font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}
 .stepdo{display:grid;gap:10px}.stepdo:empty{display:none}
 /* The answer lies over the lower part of the piano, so that the keys never move under a finger */
@@ -343,3 +343,12 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 [data-view=lesson]{--main:light-dark(#17151c,#e8e1ff);--mainInk:light-dark(#fff,#17151c)} /* in a song only the next thing to press is yellow */
 #pagepaper#pagepaper:focus-visible{outline:3px solid #fff;outline-offset:3px}#pagebox{transition:none}@starting-style{#pagebox[open]{opacity:1;translate:none}}
 [data-view=lesson] :is(#say,#sheetbox) #listen.lead{background:var(--main);color:var(--mainInk)} /* listening is on: a chosen state, not the next thing to press */
+
+/* Languages that read from right to left: the page mirrors, the music and the piano never do */
+[dir=rtl] :is(.scoreutil,.toolrow,#sheet,#stage,.keybed,.handpic,.paper,.board,.answers.real,#scoreview,#scorepages,.scene,.fix-crop,.fix-choice,.beats,#go,.cover,.pic,svg){direction:ltr}
+[dir=rtl] .far{transform-origin:100% 0}[dir=rtl] :is(#back,#askback,#paintprev,#paintnext,.line>i,.lessontop button) svg{scale:-1 1}
+[dir=rtl] :is(#problem,.tag b){direction:rtl}
+/* Words are often longer than in English: small labels give up some size before they would run over their neighbour */
+html:not([lang=en]) .minehead{flex-wrap:wrap;row-gap:2px}
+@media(max-width:640px){html:not([lang=en]) #places a{font-size:12px;letter-spacing:-.01em}html:not([lang=en]) .scoretabs button{flex:1 1 auto;font-size:12.5px;padding:0 1px;letter-spacing:-.02em}html:not([lang=en]) :is(#slower,#faster){font-size:12.5px;padding-inline:3px}html:not([lang=en]) #stages#stages button{flex:1 1 auto;padding-inline:1px;font-size:12px;letter-spacing:-.02em}[dir=rtl] #tools#tools{margin-inline-end:0}html:is([lang=de]) #places a{font-size:11px}}
+html:not([lang=en]) .bunch .pick{flex-wrap:wrap;height:auto}html:not([lang=en]) #place .line>*{min-width:0;overflow-wrap:anywhere}

@@ -62,7 +62,7 @@ function menu(s, go, redo, from, x, y) {
   const box = el('dialog', { id: name, ariaLabel: `${s.title}: what to do` }, el('p', { textContent: s.title }), el('div', { role: 'menu' },
     item('Edit name', '<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>', then(() => { editing = s.id; draft = null; redo(); const f = document.getElementById('newname'); f?.focus(); f?.select(); })),
     item('Edit sheet', '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', then(() => go.edit(s.id))),
-    s.mine && globalThis.Uploads?.canAgain(s.id) && item('Read again', '<path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/>', then(() => go.again(s.id))), bin));
+    s.mine && globalThis.Uploads?.canAgain(s.id) && item('Fix unsure parts', '<path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/>', then(() => go.fix(s.id))), bin));
   const place = () => { const w = box.offsetWidth, h = box.offsetHeight; box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, x - (x > innerWidth / 2 ? w : 0)))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, y + 6))}px`; };
   box.onclose = () => { box.remove(); shown = null; }; box.addEventListener('cancel', () => setTimeout(back)); box.addEventListener('pointerdown', e => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { box.close(); back(); } } });
   box.addEventListener('keydown', e => { const l = [...box.querySelectorAll('button')], i = l.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); l[to % l.length].focus(); } });

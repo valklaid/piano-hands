@@ -61,8 +61,9 @@ function settle(key, notes) {
   const share = l => { const all = notes.filter(q => q.typed.step === l); return all.length < 4 ? null : all.filter(q => q.typed.alter === alter).length / all.length; }, next = n < 7 ? share(line[n]) : null, last = n ? share(line[n - 1]) : null;
   return next > 0.6 ? alter * (n + 1) : last !== null && last < 0.2 ? alter * (n - 1) || 0 : key;
 }
-function song(lines, { title = 'My sheet music', bpm } = {}) {
-  const notes = [], sizes = [], doubt = [], pulse = [], warnings = []; let size = 4, unit = 4, bar = 0, graces = 0, from = 0; const places = [], held = { right: new Map(), left: new Map() }, curves = { right: 0, left: 0 }, last = { right: null, left: null };
+// size: how long every bar is, when that is known already (js/reread.js).
+function song(lines, { title = 'My sheet music', bpm, size: known } = {}) {
+  const notes = [], sizes = [], doubt = [], pulse = [], warnings = []; let size = known || 4, unit = 4, bar = 0, graces = 0, from = 0; const places = [], held = { right: new Map(), left: new Map() }, curves = { right: 0, left: 0 }, last = { right: null, left: null };
   lines = lines.map((l, line) => ({ line, right: bars(l.right, l.page?.right), left: l.left ? bars(l.left, l.page?.left) : null }));
   // Without joining bar lines, a treble and a bass staff underneath each other are still one pair of hands.
   const joined = []; for (let i = 0; i < lines.length; i++) { const a = lines[i], b = lines[i + 1]; if (!a.left && b && !b.left && /G/.test(a.right.clef) && /F/.test(b.right.clef)) { joined.push({ line: a.line, below: b.line, right: a.right, left: b.right }); i++; } else joined.push(a); }
@@ -75,7 +76,7 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
     right.key = l.right.key; right.clef = l.right.clef; right.u = l.right.u || l.left?.u; l.right = right; if (l.left) { left.key = l.left.key; left.clef = l.left.clef; l.left = left; }
   }
   const most = new Map(); for (const l of joined) for (const b of [...l.right, ...(l.left || [])]) if (!b.groups.every(g => g.whole)) most.set(b.beats, (most.get(b.beats) || 0) + 1);
-  const [common, often] = [...most].sort((p, q) => q[1] - p[1])[0] || [4, 0], even = often > 0.6 * [...most.values()].reduce((a, b) => a + b, 0);
+  const [common, often] = known ? [known, 1e9] : [...most].sort((p, q) => q[1] - p[1])[0] || [4, 0], even = often > 0.6 * [...most.values()].reduce((a, b) => a + b, 0);
   if (globalThis.BarFit) for (const l of joined) if (l.left && l.right.u) { const [r, f] = BarFit.pair(l.right, l.left, common, l.right.u, even); r.key = l.right.key; r.clef = l.right.clef; r.u = l.right.u; f.key = l.left.key; f.clef = l.left.clef; l.right = r; l.left = f; }
   for (const l of joined) for (const h of ['right', 'left']) { let clef = l[h]?.clef; for (const b of l[h] || []) { b.under = clef; clef = b.clef || clef; } }
   let flat = joined.flatMap(l => Array.from({ length: Math.max(l.right.length, l.left?.length || 0) }, (_, i) => ({ line: l.line, below: l.below, from: i ? l.right[i - 1]?.end ?? l.left?.[i - 1]?.end ?? null : 0, right: l.right[i], left: l.left?.[i], uneven: !!l.left && l.left.length !== l.right.length })));
@@ -90,7 +91,7 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
       unit = time || 4; const next = flat.findIndex((q, j) => j > i && (q.right?.time || q.left?.time)), votes = new Map();
       for (const q of flat.slice(i, next < 0 ? undefined : next)) for (const s of played(q)) votes.set(s.beats, (votes.get(s.beats) || 0) + (q.right?.beats === q.left?.beats || slim(q) ? 1.5 : 1));
       if (!time && [...votes].sort((p, q) => q[1] - p[1])[0]?.[0] % 1 === 0.5) unit = 8; // no time signature in sight, and most bars are 9/8 or the like
-      const fits = [...votes].filter(([v]) => v >= 1 && v <= 8 && Math.abs(v * unit / 4 - Math.round(v * unit / 4)) < 1e-6).sort((p, q) => q[1] - p[1]); size = fits[0]?.[0] || size;
+      const fits = [...votes].filter(([v]) => v >= 1 && v <= 8 && Math.abs(v * unit / 4 - Math.round(v * unit / 4)) < 1e-6).sort((p, q) => q[1] - p[1]); size = known || fits[0]?.[0] || size;
     }
     b.size = size; if (time || !i) pulse.push([i + 1, globalThis.MusicXML?.beatOf(size, unit) || 1]);
   });
@@ -103,7 +104,7 @@ function song(lines, { title = 'My sheet music', bpm } = {}) {
       const plain = d => { for (const k of [3, 5, 7]) { const n = 4 / d; if (Math.abs(n % 1) < 1e-6 && n % k === 0) return d * k / 2 ** Math.floor(Math.log2(k)); } return d; };
       const total = s.groups.reduce((t, g) => t + plain(Math.min(...g.ds)), 0); if (Math.abs(total - b.size) < 1e-6) { for (const g of s.groups) { g.ds = g.ds.map(plain); for (const n of g.notes) n.d = plain(n.d); } s.beats = b.size; }
     }
-    const equal = sides.every(([, s]) => s.beats === sides[0][1].beats), pickup = i === 0 && equal && sides[0][1].beats < b.size, len = pickup ? sides[0][1].beats : b.size, step = Math.min(1, ...sides.flatMap(([, s]) => s.groups.flatMap(g => g.ds)));
+    const equal = sides.every(([, s]) => s.beats === sides[0][1].beats), pickup = i === 0 && !known && equal && sides[0][1].beats < b.size, len = pickup ? sides[0][1].beats : b.size, step = Math.min(1, ...sides.flatMap(([, s]) => s.groups.flatMap(g => g.ds)));
     for (const [hand, s] of sides) {
       graces += s.grace; const rest = s.groups.length === 1 && s.groups[0].whole, bad = !rest && Math.abs(s.beats - len) > 1e-3 || s.lost; wrong ||= bad; let t = 0;
       const at = starts(s, len, step), keys = held[hand];

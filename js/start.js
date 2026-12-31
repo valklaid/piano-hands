@@ -35,7 +35,8 @@ const PLACES = {
   learn: (info, go) => [into(Course.draw, info, go)],
   settings(info, go) {
     const s = info.saved, vol = (k, text) => { const out = el('output', { ariaLive: 'off', textContent: `${Math.round(s.vol[k] * 100)}%` }), r = el('input', { id: `vol-${k}`, type: 'range', min: 0, max: 100, value: Math.round(s.vol[k] * 100) }); r.oninput = () => { out.textContent = `${r.value}%`; go.volume(k, r.value); }; return el('label', { className: 'vol' }, text, out, r); }, part = (...kids) => el('div', { className: 'group' }, ...kids), sub = (text, note) => el('h3', {}, text, note && el('small', { textContent: note }));
-    return [bunch('Practice', into(Rewards.settings, info, go), into(Reminder.draw, info, go)),
+    return [bunch('Language', part(sub('Every button, message and lesson'), Languages.menu(Tongue.now, go.language))),
+      bunch('Practice', into(Rewards.settings, info, go), into(Reminder.draw, info, go)),
       bunch('Hands', line('gohands', 'Hand size and colour', info.handName, go.hands)),
       bunch('Notes', part(sub('Note names', 'On the keys, in the sheet music and in every lesson'), pick('Note names', s.names, [['abc', 'C D E'], ['do', 'Do Re Mi']], go.names))),
       bunch('Look', part(sub('Light or dark', 'Sheet music always stays dark on light paper'), pick('Light or dark', s.look, [['device', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], go.look)), part(sub('Colour-blind mode', 'Blue for the right hand and orange for the left'), toggle('safe', 'Use blue and orange', s.safe, go.safe))),

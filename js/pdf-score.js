@@ -21,7 +21,7 @@ const ACC_VAL = {
 const HEAD_DUR = { headDouble: 8, headWhole: 4, headHalf: 2, headBlack: 1 };
 const REST_DUR = {
   restDouble: 8, restWhole: 4, restHalf: 2, rest4: 1,
-  rest8: 0.5, rest16: 0.25, rest32: 0.125, rest64: 0.0625, rest128: 0.03125,
+  rest8: 0.5, rest16: 0.25, rest32: 0.125, rest64: 0.0625, rest128: 0.03125, rest256: 1 / 64, rest512: 1 / 128, rest1024: 1 / 256,
 };
 const NOTE_GLYPH_DUR = { noteWhole: 4, noteHalf: 2, noteQuarter: 1, note8: 0.5, note16: 0.25 };
 const STAC_NAMES = new Set(['staccato', 'staccatissimo', 'marcatoStaccato', 'accentStaccato', 'tenutoStaccato']);
@@ -993,6 +993,29 @@ function lostAndFound(page, systems) {
 }
 const owns = (sys, m) => m.sys ? m.sys === sys : m.y >= Math.max(sys.top, sys.y0 - sys.sp * 11) && m.y <= Math.min(sys.bottom, sys.y1 + sys.sp * 11);
 
+// A flag, dot or sign belongs to the row of its note, also where it stands past the middle between two rows.
+function followTheNote(page, systems) {
+  const marks = page.marks || [], heads = marks.filter(m => HEAD_DUR[m.n]), up = (page.lines || []).filter(l => Math.abs(l.x1 - l.x2) < 0.4 && Math.abs(l.y1 - l.y2) > 3), none = {};
+  const rowOf = m => systems.find(s => owns(s, m)) || none, sp = systems.length ? systems[0].sp : 5;
+  for (const m of marks) {
+    if (m.sys || HEAD_DUR[m.n]) continue; const flag = /^flag/.test(m.n), dot = m.n === 'dot'; if (!flag && !dot && ACC_VAL[m.n] === undefined) continue;
+    let own = null, off = Infinity;
+    if (flag) for (const l of up) { const y0 = Math.min(l.y1, l.y2), y1 = Math.max(l.y1, l.y2), isUp = /^flagUp/.test(m.n); if (Math.abs(l.x1 - m.x) > sp * 0.65 || Math.abs((isUp ? y0 : y1) - m.y) > sp * 1.3) continue;
+      for (const h of heads) { const d = Math.abs(h.y - (isUp ? y1 : y0)); if (d < sp * 0.6 && d < off && Math.min(Math.abs(l.x1 - h.x), Math.abs(l.x1 - h.x - (h.w || sp * 1.2))) < sp * 0.4) { off = d; own = h; } } }
+    else for (const h of heads) { const gap = dot ? m.x - h.x - (h.w || sp * 1.2) : h.x - m.x - (m.w || sp), dy = Math.abs(h.y - m.y); if (dy > sp * (dot ? 0.7 : 0.2) || gap < -sp * 0.2 || gap > sp * 2.2) continue; if (gap + dy < off) { off = gap + dy; own = h; } }
+    if (own) { const row = rowOf(own); if (row !== rowOf(m)) m.sys = row; }
+  }
+}
+
+// A group number can stand far above its row, past the middle to the row before it. It belongs to the row of the note, stem end or rest nearest to it.
+function numberRows(page, systems) {
+  const ends = [], up = (page.lines || []).filter(l => Math.abs(l.x1 - l.x2) < 0.4 && Math.abs(l.y1 - l.y2) > 3), marks = page.marks || [], rows = new Map(), other = { sp: systems[0]?.sp || 5 }; // `other`: the singer's row and the like
+  for (const m of marks) { if (!HEAD_DUR[m.n] && !REST_DUR[m.n]) continue; const sys = systems.find(s => owns(s, m)) || other; const sp = sys.sp, w = m.w || sp; ends.push({ x: m.x + w / 2, y: m.y, sys });
+    if (HEAD_DUR[m.n]) for (const l of up) if (Math.min(Math.abs(l.x1 - m.x), Math.abs(l.x1 - m.x - w)) < sp * 0.36 && Math.min(l.y1, l.y2) < m.y + sp * 0.5 && Math.max(l.y1, l.y2) > m.y - sp * 0.5) { const far = Math.abs(l.y1 - m.y) > Math.abs(l.y2 - m.y) ? l.y1 : l.y2; if (Math.abs(far - m.y) < sp * 16) ends.push({ x: l.x1, y: far, sys }); } }
+  const give = (o, x, y) => { let best = null, off = Infinity; for (const e of ends) { if (Math.abs(e.x - x) > e.sys.sp * 5) continue; const d = Math.abs(e.y - y) + Math.abs(e.x - x) * 0.3; if (d < off) { off = d; best = e.sys; } } if (best && off < best.sp * 14) rows.set(o, best); };
+  for (const w of page.words || []) if (/^\d{1,2}(:\d{1,2})?$/.test((w.t || '').trim())) give(w, (w.x + (w.end ?? w.x)) / 2, w.y); for (const m of marks) if (/^tuplet\d$/.test(m.n)) give(m, m.x + (m.w || 0) / 2, m.y);
+  page.numberRows = rows;
+}
 function assignStaffIndex(y, sys, ledgerLines, xMid) {
   if (!sys.left) return 0;
   const s0 = sys.right, s1 = sys.left, sp = sys.sp;
@@ -1269,16 +1292,16 @@ function findTupletsInBar(page, sys, bar, usedLineIdx, voltaWords) {
     const x0 = Math.min(l.x1, l.x2), x1 = Math.max(l.x1, l.x2);
     const y0 = Math.min(l.y1, l.y2), y1 = Math.max(l.y1, l.y2);
     if (x1 < bar.x0 - sp || x0 > bar.x1 + sp) continue;
-    if (y1 < Math.max(sys.top, sys.y0 - sp * 10) || y0 > Math.min(sys.bottom, sys.y1 + sp * 10)) continue;
+    if (y1 < Math.max(sys.top - sp * 6, sys.y0 - sp * 18) || y0 > Math.min(sys.bottom + sp * 6, sys.y1 + sp * 18)) continue;
     barLines.push({ x0, x1, y0, y1, l, dx: x1 - x0, dy: y1 - y0, idx: i });
   }
 
+  const mine = o => page.numberRows?.has(o) ? page.numberRows.get(o) === sys && o.y >= sys.y0 - sp * 18 && o.y <= sys.y1 + sp * 18 : o.y >= Math.max(sys.top, sys.y0 - sp * 10) && o.y <= Math.min(sys.bottom, sys.y1 + sp * 10);
   // Tuplet numbers: tuplet0..9 marks or italic/bracketed integer words
   const numCandidates = [];
   // Merge multi-digit tuplet marks (e.g. tuplet1 + tuplet3 = 13)
   const tMarks = (page.marks || []).filter(m =>
-    /^tuplet[0-9]$/.test(m.n) && m.x >= bar.x0 - sp * 0.5 && m.x <= bar.x1 + sp * 0.5 &&
-    m.y >= Math.max(sys.top, sys.y0 - sp * 10) && m.y <= Math.min(sys.bottom, sys.y1 + sp * 10)
+    /^tuplet[0-9]$/.test(m.n) && m.x >= bar.x0 - sp * 0.5 && m.x <= bar.x1 + sp * 0.5 && mine(m)
   ).sort((a, b) => a.y - b.y || a.x - b.x);
   for (const tm of tMarks) {
     const prev = numCandidates.find(c => c.fromMark && Math.abs(c.y - tm.y) <= sp * 0.6 && tm.x - c.x1 <= sp * 1.2 && tm.x >= c.x0);
@@ -1304,7 +1327,7 @@ function findTupletsInBar(page, sys, bar, usedLineIdx, voltaWords) {
     const k = parseInt(ratioM[1], 10);
     if (k < 2 || k > 24) continue;
     if (w.x < bar.x0 - sp * 0.5 || w.x > bar.x1 + sp * 0.5) continue;
-    if (w.y < Math.max(sys.top, sys.y0 - sp * 10) || w.y > Math.min(sys.bottom, sys.y1 + sp * 10)) continue;
+    if (!mine(w)) continue;
     // Skip bar numbers at very start of system above top staff
     if (bar.isFirstInSystem && w.x <= sys.x0 + sp * 2.0 && w.y < sys.right.y0 - sp * 0.5) continue;
     const x1 = w.end ?? (w.x + w.s * 0.6 * t.length);
@@ -1521,8 +1544,9 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
   for (const st of stems) {
     for (const fl of rawFlags) {
       if (Math.abs(fl.x - st.x) > sp * 0.65) continue;
-      if (fl.dir === 'up' && Math.abs(fl.y - st.y0) <= sp * 1.3) st.flags.push(fl);
-      else if (fl.dir === 'down' && Math.abs(fl.y - st.y1) <= sp * 1.3) st.flags.push(fl);
+      const far = sp * (1.3 + Math.max(0, fl.count - 3) * 0.6); // the stem runs on past its flag when there are many
+      if (fl.dir === 'up' && Math.abs(fl.y - st.y0) <= far) st.flags.push(fl);
+      else if (fl.dir === 'down' && Math.abs(fl.y - st.y1) <= far) st.flags.push(fl);
     }
     for (let bi = 0; bi < beams.length; bi++) {
       const bm = beams[bi];
@@ -1533,7 +1557,7 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
       }
     }
     if (st.flags.length) {
-      st.dir = st.flags[0].dir;
+      st.dir = st.flags[0].dir; st.beams = []; // a note with a flag has no beam: what crosses it belongs to another voice
     } else if (st.beams.length) {
       const minBy = Math.min(...st.beams.map(b => b.by));
       const maxBy = Math.max(...st.beams.map(b => b.by));
@@ -1542,7 +1566,16 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
       st.dir = distTop <= distBot ? 'up' : 'down';
       // Keep only beams near the free end (within 4.5 sp of tip) to avoid crossing beams from another voice
       st.beams = st.beams.filter(b => st.dir === 'up' ? (b.by - st.y0 <= sp * 4.5) : (st.y1 - b.by <= sp * 4.5));
+      const deep = b => st.dir === 'up' ? b.by - st.y0 : st.y1 - b.by, row = st.beams.slice().sort((a, b) => deep(a) - deep(b)); // its own beams lie close together, from the tip on
+      if (deep(row[0]) < sp * 0.7) { let end = 1; while (end < row.length && deep(row[end]) - deep(row[end - 1]) < sp * 1.05) end++; st.beams = row.slice(0, end); }
+      st.row = row; const side = st.side = b => beams[b.bi].x1 < st.x + sp * 0.3 ? 'left' : beams[b.bi].x0 > st.x - sp * 0.3 ? 'right' : '', main = side(row[0]); if (main) st.beams = st.beams.filter(b => side(b) === main); // where one group ends another can begin, on a second stem in the same place
     }
+  }
+
+  // Two stems in the same place, one group ending where the next begins: the shorter stem is the one of the next group.
+  for (const a of stems) for (const b of stems) {
+    if (a === b || !a.row || !b.row || a.dir !== b.dir || Math.abs(a.x - b.x) > sp * 0.15 || (a.dir === 'up' ? b.y0 - a.y0 : a.y1 - b.y1) < sp * 0.3) continue; const own = a.beams[0] && a.side(a.beams[0]); if (!own || !b.beams.length || b.side(b.beams[0]) !== own) continue;
+    const other = b.row.filter(q => b.side(q) && b.side(q) !== own && !a.beams.some(o => o.bi === q.bi)); if (other.length) b.beams = other;
   }
 
   // Attach stemmed heads (headBlack, headHalf) to stems
@@ -1736,23 +1769,37 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
     chords.push(chord);
   }
 
+  // A two-note tremolo: strokes that float between two notes of the same length. Both are written at full length, and together they fill it once.
+  const inside = (c, y) => c.stem ? y > c.stem.y0 - sp && y < c.stem.y1 + sp : Math.abs(y - c.yMid) < sp * 5;
+  const edge = (c, side) => c.stem ? c.stem.x : side === 'left' ? c.xMax : c.xMin; const shaken = new Set();
+  for (const bm of beams) {
+    if (bm.x1 - bm.x0 < sp * 0.8) continue;
+    const near = side => chords.filter(c => inside(c, side === 'left' ? bm.yLeft : bm.yRight) && (side === 'left' ? c.x < bm.x0 : c.x > bm.x1 - sp * 1.4)).sort((a, b) => side === 'left' ? edge(b, side) - edge(a, side) : edge(a, side) - edge(b, side))[0];
+    const a = near('left'), b = near('right'); if (!a || !b || a === b || a.d !== b.d || shaken.has(a) || shaken.has(b)) continue;
+    const gapA = bm.x0 - edge(a, 'left'), gapB = edge(b, 'right') - bm.x1; if (gapA < sp * 0.25 || gapB < sp * 0.25 || gapA > sp * 6 || gapB > sp * 6 || Math.abs(gapA - gapB) > sp * 2.5) continue;
+    if (chords.some(c => c !== a && c !== b && c.staffIdx === a.staffIdx && c.x > a.x + sp && c.x < b.x - sp && inside(c, (bm.yLeft + bm.yRight) / 2))) continue;
+    shaken.add(a); shaken.add(b); for (const c of [a, b]) { c.d /= 2; c.baseD /= 2; }
+  }
+
   // Augmentation dots: group into horizontal dot-chains (single/double dots)
   rawDots.sort((a, b) => a.y - b.y || a.x - b.x);
   const dotChains = [];
   for (const dt of rawDots) {
-    const prev = dotChains.find(dc => Math.abs(dc.y - dt.y) <= sp * 0.28 && dt.x - dc.xEnd <= sp * 1.25 && dt.x > dc.xEnd - sp * 0.1);
+    const prev = dotChains.find(dc => Math.abs(dc.y - dt.y) <= sp * 0.28 && dt.x - dc.xEnd <= sp * 1.25 && dt.x - dc.lastX > sp * 0.43); // dots that lie over each other belong to two notes
     if (prev) {
-      prev.count++;
+      prev.count++; prev.lastX = dt.x;
       prev.xEnd = dt.x + dt.w;
     } else {
-      dotChains.push({ x: dt.x, xEnd: dt.x + dt.w, y: dt.y, count: 1, staffIdx: dt.staffIdx });
+      dotChains.push({ x: dt.x, lastX: dt.x, xEnd: dt.x + dt.w, y: dt.y, count: 1, staffIdx: dt.staffIdx });
     }
   }
 
   // Match each dot-chain to the nearest head or rest to its left at matching height
+  const dotSwaps = bar.dotSwaps = [];
   for (const dc of dotChains) {
-    let bestTarget = null, bestScore = Infinity;
+    const others = []; let bestTarget = null, bestScore = Infinity; const taken = i => i.dotX !== undefined && Math.abs(i.dotX - dc.x) > sp * 0.15; // it has its own dot already
     for (const ch of chords) {
+      if (taken(ch)) continue;
       // Allow dot after flagged stem-up note (flag pushes dot further right!)
       const maxGap = ch.hasUpFlag ? sp * 3.1 : sp * 2.1;
       const rightEdge = ch.xMax;
@@ -1768,20 +1815,21 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
       const blocked = chords.some(o => o !== ch && o.staffIdx === ch.staffIdx && !isSameX(o, ch, sp) && o.xMin > rightEdge - sp * 0.2 && o.xMin < dc.x - sp * 0.1 && Math.abs(o.yMid - dc.y) <= sp * 1.5);
       if (blocked) continue;
       const dx = Math.max(0, dc.x - rightEdge);
-      const score = dx + minDy * 1.8;
+      const score = dx + minDy * 1.8; others.push([score, ch]);
       if (score < bestScore) { bestScore = score; bestTarget = ch; }
     }
     for (const r of rawRests) {
+      if (taken(r)) continue;
       const rightEdge = r.x + r.w;
       if (dc.x < r.x + sp * 0.2 || dc.x - rightEdge > sp * 2.0) continue;
       const dy = Math.abs(dc.y - r.y);
       if (dy > sp * 1.2) continue;
       const dx = Math.max(0, dc.x - rightEdge);
-      const score = dx + dy * 1.6 + sp * 0.2;
+      const score = dx + dy * 1.6 + sp * 0.2; others.push([score, r]);
       if (score < bestScore) { bestScore = score; bestTarget = r; }
     }
     if (bestTarget) {
-      bestTarget.dots = Math.max(bestTarget.dots, dc.count);
+      bestTarget.dots = Math.max(bestTarget.dots, dc.count); bestTarget.dotX = dc.x; for (const [, o] of others.sort((a, b) => a[0] - b[0]).slice(0, 4)) if (o !== bestTarget) dotSwaps.push({ from: bestTarget, to: o, k: 2 - 0.5 ** dc.count });
     }
   }
 
@@ -1805,9 +1853,18 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
   const usedBracketItems = new Set();
   // Group overlapping brackets on the same staff
   for (const tp of bracketed) { // the number stands in the middle of its bracket
-    [tp.x0, tp.x1] = [Math.min(tp.x0, 2 * tp.xMid - tp.x1), Math.max(tp.x1, 2 * tp.xMid - tp.x0)];
+    const from = tp.x0, to = tp.x1; [tp.x0, tp.x1] = [Math.min(tp.x0, 2 * tp.xMid - tp.x1), Math.max(tp.x1, 2 * tp.xMid - tp.x0)];
     const factor = tupletFactor(tp.k, tp.normal, isCompound);
     const reach = si => allItems.filter(it => it.staffIdx === si && it.xMid >= tp.x0 - sp * 0.9 && it.xMid <= tp.x1 + sp * 0.9), fills = l => { const unit = Math.min(...l.map(i => i.d)); return l.length > 0 && Math.abs(l.reduce((n, i) => n + i.d, 0) / unit / tp.k % 1) < 0.01; };
+    // Two voices under one bracket: take the row whose lengths add up. A group whose beam goes on outside the bracket may be the other voice.
+    const rowOf = si => {
+      const inside = reach(si), stObj = staffObjs[si], above = tp.y < stObj.y2, pow = l => { if (l.length < 2 || l.some(i => scaledItems.has(i)) || l.some(a => l.some(b => a !== b && Math.abs(a.x - b.x) < sp * 0.6))) return false; // one voice plays one thing at a time
+        const m = Math.log2(l.reduce((n, i) => n + i.d, 0) / tp.k); return Math.abs(m - Math.round(m)) < 0.01 && Math.abs(Math.min(...l.map(i => i.x)) - tp.x0) < sp * 1.8 && Math.abs(Math.max(...l.map(i => i.kind === 'chord' ? i.xMax : i.x + i.w)) - tp.x1) < sp * 2.5; };
+      const row = up => inside.filter(it => it.kind === 'chord' ? it.stemDir === (up ? 'up' : 'down') : up ? it.y < stObj.y2 + sp * 0.3 : it.y > stObj.y2 - sp * 0.3), ways = [];
+      for (const list of [row(above), row(above).filter(i => i.kind === 'chord'), row(!above), row(!above).filter(i => i.kind === 'chord'), inside]) { const out = [...new Set(list.filter(c => c.beamGroup >= 0 && chords.some(o => o.beamGroup === c.beamGroup && !inside.includes(o))).map(c => c.beamGroup))].slice(0, 4); for (let m = 0; m < 1 << out.length; m++) ways.push(list.filter(c => !(c.beamGroup >= 0 && out.some((g, i) => m >> i & 1 && g === c.beamGroup)))); }
+      return ways.find(pow) || ways.map(l => l.filter(i => i.x < to - sp * 0.3 && i.x > from - sp * 0.9)).find(pow); // a note that only begins where the bracket ends is not in it
+    }, hit = !fills(reach(tp.staffIdx)) && rowOf(tp.staffIdx);
+    if (hit) { for (const it of hit) { it.d = grid(it.d * factor); it.tuplet = tp.k; scaledItems.add(it); usedBracketItems.add(it); } continue; }
     if (s1 && !bracketed.some(o => o !== tp && Math.min(o.x1, tp.x1) > Math.max(o.x0, tp.x0)) && !fills(reach(tp.staffIdx)) && fills(reach(1 - tp.staffIdx))) tp.staffIdx = 1 - tp.staffIdx; // a bracket between the hands belongs to the one whose notes it counts
     const inSpan = allItems.filter(it =>
       it.staffIdx === tp.staffIdx &&
@@ -1872,6 +1929,7 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
   }
   for (const list of bgMap.values()) list.sort((a, b) => a.x - b.x);
 
+  const counts = (all, k, part) => { const u = all / k, m = Math.log2(u); return Math.abs(m - Math.round(m)) < 0.01 && u >= Math.min(...part.map(c => c.d)) * 0.66 && u <= Math.max(...part.map(c => c.d)) * 1.01; }; // k times a plain length
   for (const tp of unbracketed) {
     const factor = tupletFactor(tp.k, tp.normal, isCompound);
     // The number stands in the middle of its notes: a whole beam group, or the part of one that has more beams than its neighbours.
@@ -1879,6 +1937,7 @@ function buildBarContents(page, sys, bar, barlineLineIdxs, barlinePolyIdxs, used
       const add = (part, extra) => { const x = (part[0].xMin + part.at(-1).xMax) / 2, tip = median(part.map(c => c.stemDir === 'up' ? c.stem.y0 : c.stem.y1)), dy = Math.abs(tp.y - tip); if (Math.abs(tp.xMid - x) < sp * 3 + (part.at(-1).xMax - part[0].xMin) * 0.12 && dy < sp * 9) cands.push({ part, score: Math.abs(tp.xMid - x) * 2 + dy + extra * sp }); };
       const unit = Math.min(...list.map(c => c.d)), sum = list.reduce((n, c) => n + c.d, 0) / unit; if (list.length === tp.k || Math.abs(sum - tp.k) < 0.01) add(list, 0); else if (list.length % tp.k === 0) add(list, 5);
       if (list.length > tp.k) for (let i = 0; i + tp.k <= list.length; i++) { const part = list.slice(i, i + tp.k), n = part[0].beamCount; if (part.every(c => c.beamCount === n)) add(part, list[i - 1]?.beamCount === n || list[i + tp.k]?.beamCount === n ? 3 : 0); }
+      if (tp.k > 2) for (let i = 0; i < list.length; i++) for (let j = i, all = list[i].d; j < list.length; j++, all += list[j]?.d || 0) if (j > i && j - i + 1 !== tp.k && !(i === 0 && j === list.length - 1) && counts(all, tp.k, list.slice(i, j + 1))) add(list.slice(i, j + 1), 2); // lengths that differ, such as two dotted notes
     }
     for (const si of [0, 1]) for (const way of ['up', 'down']) { // a group that begins with a rest, or runs over two beams
       const row = allItems.filter(i => i.staffIdx === si && (i.kind === 'rest' || i.stemDir === way)).sort((a, b) => a.x - b.x);
@@ -2086,6 +2145,11 @@ function solveBarTiming(bar, ...rest) {
     const set = (list, f) => { for (const i of list) i.d = i.written *= f; }; if (alt.some(i => i.tuplet)) continue; for (const i of [...bar.chords, ...bar.rests]) i.d = i.written;
     set(c.items, 1 / c.factor); set(alt, c.factor); const next = place(bar, ...rest); if (bar.cost < cost - 0.5) { cost = bar.cost; now = next; for (const i of c.items) i.tuplet = 0; for (const i of alt) i.tuplet = c.k; c.items = alt; break; } set(c.items, c.factor); set(alt, 1 / c.factor); for (const i of [...bar.chords, ...bar.rests]) i.d = i.written; now = place(bar, ...rest);
   }
+  // A dot between two notes or rests that stand together: is it for the one or the other?
+  if (cost > 1.5) for (const { from, to, k } of bar.dotSwaps || []) {
+    if (to.dots || !from.dots) continue; const all = [...bar.chords, ...bar.rests], was = [from.written, to.written]; for (const i of all) i.d = i.written; from.d = from.written = grid(from.written / k); to.d = to.written = grid(to.written * k);
+    const next = place(bar, ...rest); if (bar.cost < cost - 0.5) { cost = bar.cost; now = next; to.dots = from.dots; from.dots = 0; } else { [from.written, to.written] = was; for (const i of all) i.d = i.written; now = place(bar, ...rest); }
+  }
   return now;
 }
 function place(bar, barIndex, totalBars, sys, hadTuplet) {
@@ -2106,7 +2170,7 @@ function place(bar, barIndex, totalBars, sys, hadTuplet) {
       }
       for (const [t, c, o = 0] of times) {
         if (own && !near(own.end, t)) { if (t < own.end || own.end < s.t - 0.004) { if (!own.x || own.end > t) continue; } if (t > own.end + 0.004) continue; }
-        const ways = own ? [[own, 0]] : [...s.v.filter(v => (v.s === it.staffIdx) && v.end <= t + 0.004).map(v => [v, (near(v.end, t) ? 0 : 1.6) + (v.dir && dir && v.dir !== dir ? 0.35 : 0)]), [null, t < 0.004 ? 0.3 + 0.3 * s.v.filter(v => v.s === it.staffIdx).length : s.v.some(v => v.s === it.staffIdx && near(v.end, t)) ? 1.3 : 0.9]];
+        const ways = own ? [[own, 0]] : [...s.v.filter(v => (v.s === it.staffIdx || it.isInterStaff) && v.end <= t + 0.004).map(v => [v, (v.s === it.staffIdx ? 0 : 0.4) + (near(v.end, t) ? 0 : 1.6) + (v.dir && dir && v.dir !== dir ? 0.35 : 0)]), [null, t < 0.004 ? 0.3 + 0.3 * s.v.filter(v => v.s === it.staffIdx).length : s.v.some(v => v.s === it.staffIdx && near(v.end, t)) ? 1.3 : 0.9]];
         const speeds = own ? [[own.f, 0]] : [[1, 0]]; if (!own && n && !it.tuplet && !it.dots) { if (n % 3 === 0) speeds.push([2 / 3, hadTuplet ? 0.7 : 2.2]); else if (n === 5) speeds.push([0.8, 2.4]); else if (n === 7) speeds.push([4 / 7, 2.6]); }
         for (const [v, w] of ways) for (const [f, k] of speeds) {
           const nv = { s: v && !own ? v.s : own ? own.s : it.staffIdx, dir: dir || v?.dir || null, end: Math.round((t + it.d * f) * 26880) / 26880, beam, f, id: v ? v.id : s.v.length };
@@ -2126,7 +2190,7 @@ function place(bar, barIndex, totalBars, sys, hadTuplet) {
   for (const it of items) { const s = won.get(it); it.t = grid(s.t); it.d = grid(s.t + s.d) - it.t; it.voiceId = s.id; }
   const trouble = best && (best.s.odd >= 1 || best.cost > 7.5 || !best.right || !near(best.whole, size) && !short); for (const r of silent) r.d = whole;
   for (const it of items) if (trouble || second && second.cost - best.cost < 0.4 && !near(other.get(it).t, it.t)) bad[it.staffIdx] = true;
-  bar.cost = best?.cost; bar.odd = best?.s.odd; for (const c of bar.chords) for (const h of c.heads) { h.t = c.t; h.d = c.d; h.voiceId = c.voiceId; if (bad[h.staffIdx]) h.unsure = true; }
+  bar.cost = best?.cost; bar.odd = best?.s.odd; for (const c of bar.chords) for (const h of c.heads) { h.t = c.t; h.d = c.d; h.voiceId = c.voiceId; h.unsure = bad[h.staffIdx]; } // set afresh: a bar can be tried in several ways
   return { actualSize: grid(whole), writtenSize: size, isOver: whole > size + 0.015, isDoubt: bad[0] || bad[1], isPickup: barIndex === 0 && whole < size - 0.004 };
 }
 
@@ -2391,7 +2455,7 @@ function read(pages, options = {}) {
     const systems = buildSystems(page, staves, vertLines);
     const blocks = systems.flatMap(s => { const lone = o => ({ y0: o.y0, y1: o.y4, sp: o.sp }), first = s.allStaves.indexOf(s.staves[0]), last = s.allStaves.indexOf(s.staves.at(-1)); return [...s.allStaves.slice(0, first).map(lone), s, ...s.allStaves.slice(last + 1).map(lone)]; });
     blocks.forEach((s, i) => { s.top = i ? (blocks[i - 1].y1 + s.y0) / 2 : -Infinity; s.bottom = blocks[i + 1] ? (s.y1 + blocks[i + 1].y0) / 2 : Infinity; }); // everything between two systems belongs to the nearer one
-    lostAndFound(page, blocks);
+    lostAndFound(page, blocks); followTheNote(page, blocks); numberRows(page, systems);
 
     for (let si = 0; si < systems.length; si++) {
       const sys = systems[si];
@@ -2746,18 +2810,6 @@ function read(pages, options = {}) {
   const notes = resolveTies(expandedBars, barStarts);
 
   // Phase 6: Finalize Tempos (mapped to surviving bar numbers, deduplicated)
-  const tempoMap = new Map();
-  for (const tp of rawTempos) {
-    if (tp.bar.barNum) tempoMap.set(tp.bar.barNum, tp.bpm);
-  }
-  const tempo = [];
-  for (const barNum of [...tempoMap.keys()].sort((a, b) => a - b)) {
-    const bpm = tempoMap.get(barNum);
-    if (!tempo.length || tempo[tempo.length - 1][1] !== bpm) {
-      tempo.push([barNum, bpm]);
-    }
-  }
-
   // Phase 7: Finalize Pedal spans (Rule 10)
   const xToBeatInBar = (bar, x) => {
     const items = [...bar.chords, ...bar.rests].filter(it => it.t !== null).sort((a, b) => a.x - b.x);
@@ -2772,6 +2824,12 @@ function read(pages, options = {}) {
     }
     return grid(best.t);
   };
+
+  // A speed can change in the middle of a bar: [bar, speed, beat].
+  const tempo = [];
+  for (const tp of rawTempos.filter(t => t.bar.barNum).map(t => ({ ...t, at: t.bar.chords ? xToBeatInBar(t.bar, t.x) : 0 })).sort((a, b) => a.bar.barNum - b.bar.barNum || a.at - b.at)) {
+    const last = tempo.at(-1); if (last && last[0] === tp.bar.barNum && near(last[2] || 0, tp.at)) last[1] = tp.bpm; else if (!last || last[1] !== tp.bpm) tempo.push(tp.at ? [tp.bar.barNum, tp.bpm, tp.at] : [tp.bar.barNum, tp.bpm]);
+  }
 
   const pedal = [];
   let pedDown = null;
@@ -2808,6 +2866,8 @@ function read(pages, options = {}) {
   if (graceTotal > 0) {
     warnings.push(`${graceTotal} small grace ${graceTotal === 1 ? 'note was' : 'notes were'} left out to keep it simple.`);
   }
+  const cut = expandedBars.filter(b => b.barNum && b.x1 > (b.page.w || Infinity) + b.sys.sp).map(b => b.barNum); // the file leaves out what lies past the edge of the paper
+  if (cut.length) warnings.push(cut.length === 1 ? `Bar ${cut[0]} runs off the page in this PDF, so its last notes are missing. Add them in the editor.` : `Bars ${cut.join(', ')} run off the page in this PDF, so their last notes are missing. Add them in the editor.`);
   if (hasRepeats) {
     warnings.push('Repeats are played once.');
   }
@@ -2821,6 +2881,7 @@ function read(pages, options = {}) {
     bars: barsOut,
     over,
     tempo,
+    cut, // bars that run off the paper
     pulse,
     pedal,
     warnings,

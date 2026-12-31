@@ -1,0 +1,159 @@
+/* Load after the app styles. Only the comparisons scroll. */
+.fix-view {
+  --pad: 20px;
+  --gutter: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  inline-size: 560px;
+  max-inline-size: calc(100% - 2 * var(--gutter));
+  max-block-size: calc(100dvh - 2 * var(--gutter));
+  overflow: hidden;
+  box-shadow: 0 12px 48px #0003;
+}
+.fix-view::backdrop { background: #17151cb0 }
+.fix-view[open] { display: flex; flex-direction: column }
+.fix-view.fix-many { inline-size: 920px }
+.fix-top, .fix-actions, .fix-bulk { display: flex; gap: 12px; align-items: center }
+.fix-top, .fix-actions { flex: none; padding-inline: var(--pad) }
+.fix-top { padding-block: 18px 16px }
+.fix-top .fix-words { flex: 1 }
+.fix-words :is(h2,h3) { font-weight: 800; line-height: 1.18; letter-spacing: -.02em }
+.fix-words h2 { font-size: 24px }
+.fix-words h3 { font-size: 19px }
+.fix-words p { color: var(--quiet); margin-block-start: 4px; line-height: 1.3 }
+.fix-close.x { position: static; order: 1; flex: none; margin-inline-end: -8px }
+.fix-close::before, .fix-close::after {
+  content: '';
+  position: absolute;
+  inline-size: 15px;
+  block-size: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+  rotate: 45deg;
+}
+.fix-close::after { rotate: -45deg }
+.fix-bulk { gap: 8px }
+.fix-bulk:empty, .fix-content:empty { display: none }
+.fix-content { min-block-size: 0; overflow: auto; overscroll-behavior: contain; padding-inline: var(--pad) }
+.fix-content:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px }
+.fix-content progress { display: block; inline-size: 100%; block-size: 14px; accent-color: var(--right) }
+.fix-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px }
+.fix-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 18px;
+}
+.fix-right { color: var(--rightText) }
+.fix-left { color: var(--leftText) }
+.fix-row p, .fix-paper figcaption { font-size: 15px }
+.fix-pair { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.fix-paper {
+  margin: 0;
+  background: #fff8e6;
+  color: #17151c;
+  color-scheme: light;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #17151c1f;
+}
+.fix-paper figcaption { font-weight: 750; padding-block-start: 8px; padding-inline: 14px }
+.fix-staff { min-block-size: 110px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; overflow: clip; position: relative }
+.fix-staff :is(canvas,svg,img) { max-inline-size: 100% }
+/* The app sizes toolbar icons globally. Leave score graphics at their drawn size. */
+.fix-staff svg { inline-size: auto; block-size: auto; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial }
+.fix-choices {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-columns: 1.85fr 1fr;
+  inline-size: 296px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.fix-choices button {
+  min-block-size: 44px;
+  padding-inline: 6px;
+  background: none;
+  --lip: 0px;
+  gap: 8px;
+}
+.fix-choices [aria-pressed=true]::before {
+  content: '';
+  inline-size: 6px;
+  block-size: 11px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+  margin-block-end: 3px;
+  flex: none;
+}
+.fix-choices button:focus-visible { position: relative; z-index: 1 }
+.fix-view .fix-choices button:hover { translate: none }
+.fix-actions { padding-block: 14px 16px; justify-content: end; flex-wrap: wrap; gap: 8px 12px }
+.fix-actions button { min-block-size: 48px }
+.fix-actions .fix-again {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-inline: 6px;
+  margin-inline-end: auto;
+}
+.fix-doubt { font-size: 15px; font-weight: 600; margin-inline-end: 4px }
+.fix-ask { margin-inline-end: auto }
+.fix-done { min-inline-size: 116px }
+
+@media (max-width: 840px) {
+  .fix-view { --pad: 14px }
+  .fix-actions { gap: 8px }
+  .fix-actions button { padding-inline: 10px }
+  .fix-done { min-inline-size: 90px }
+}
+@media (max-width: 680px) {
+  .fix-view { --pad: 12px; --gutter: 6px; border-radius: 18px }
+  .fix-top { flex-wrap: wrap; align-items: start; padding-block: 14px 12px; gap: 10px }
+  .fix-words h2 { font-size: 21px }
+  .fix-words h3 { font-size: 18px }
+  .fix-close.x { order: 0; margin-block-start: -6px }
+  .fix-bulk { flex-basis: 100% }
+  .fix-bulk button { flex: 1 }
+  .fix-row { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 10px; border-radius: 14px }
+  .fix-row p { font-size: 14px }
+  .fix-pair { grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .fix-choices { grid-area: auto; inline-size: 100%; border-radius: 11px }
+  .fix-actions { padding-block: 10px max(10px, env(safe-area-inset-bottom)) }
+  .fix-doubt { flex: 1 1 76px; font-size: 14px }
+  .fix-ask { flex: 1 1 210px; font-size: 14px }
+  .fix-actions .fix-again { padding-inline: 2px }
+  .fix-done { flex: 1 1 98px }
+}
+@media (max-height: 480px) {
+  .fix-view { --pad: 12px; --gutter: 4px; border-radius: 16px }
+  .fix-top, .fix-actions { padding-block: 6px; gap: 6px }
+  .fix-words h2 { font-size: 18px }
+  .fix-words h3 { font-size: 17px }
+  .fix-words p, .fix-doubt { font-size: 14px }
+  .fix-row { padding: 10px; gap: 6px }
+  .fix-paper figcaption { padding-block-start: 4px }
+  .fix-actions button { min-block-size: 44px; padding-inline: 8px }
+  .fix-done { min-inline-size: 88px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.fix-view, dialog.fix-view::backdrop, .fix-view button { transition-duration: .14s }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.fix-view, dialog.fix-view::backdrop, .fix-view button { transition: none }
+}
+
+/* The bar on the learner's own page, above the two readings. */
+.fix-page { grid-column: 1 / -1; background: #fff }
+.fix-page .fix-staff { min-block-size: 70px; justify-items: center; padding: 4px 8px 8px }
+.fix-crop { block-size: auto; max-block-size: 210px; inline-size: auto; max-inline-size: 100% }
+.fix-staff .barnum, .fix-staff .barfull { display: none }

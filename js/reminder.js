@@ -4,6 +4,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const pad = n => String(n).padStart(2, '0'), local = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 // Lines may be 75 bytes long at most; the rest goes on a new line that starts with a space.
 const fold = line => { const out = ['']; let n = 0; for (const c of line) { const b = new TextEncoder().encode(c).length; if (n + b > 75) { out.push(' '); n = 1; } out[out.length - 1] += c; n += b; } return out.join('\r\n'); };
+const shown = t => globalThis.Tongue?.say(t) ?? t;
 const text = s => s.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
 // days: 0 is Sunday. time: 'HH:MM'. No time zone is written, so 18:00 means 18:00 wherever the learner is. null when no day is chosen.
 function ics({ days, time }, now = new Date()) {
@@ -11,7 +12,7 @@ function ics({ days, time }, now = new Date()) {
   let at; for (let k = 0; k <= 7; k++) { at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, h, m); if (at > now && days.includes(at.getDay())) break; }
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, ''), id = `${stamp}-${Math.random().toString(36).slice(2, 12)}@piano-hands`, end = new Date(at.getFullYear(), at.getMonth(), at.getDate(), h, m + MINUTES);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Piano hands//Practice reminder//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${id}`, `DTSTAMP:${stamp}`, `DTSTART:${local(at)}`, `DTEND:${local(end)}`, `RRULE:FREQ=WEEKLY;BYDAY=${WEEK.filter(d => days.includes(d)).map(d => CODES[d])}`,
-    `SUMMARY:${text('Piano practice')}`, `DESCRIPTION:${text('Ten minutes with Piano hands, or as long as you like.')}`, 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text('Time for some piano')}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(l => fold(l) + '\r\n').join('');
+    `SUMMARY:${text(shown('Piano practice'))}`, `DESCRIPTION:${text(shown('Ten minutes with Piano hands, or as long as you like.'))}`, 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text(shown('Time for some piano'))}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(l => fold(l) + '\r\n').join('');
 }
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
