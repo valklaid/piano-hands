@@ -63,7 +63,7 @@ globalThis.createStage = function (canvas) {
     const h = hands[name] = Hand.make(name === 'left'); h.setType('large'); h.name = name; h.sign = name === 'left' ? -1 : 1;
     h.show = 1; h.at = { x: still(xOf(MID + (name === 'left' ? -5 : 2))), y: still(0), z: still(0), roll: still(0), nod: still(0), turn: still(0) };
     h.tips = [0, 1, 2, 3, 4].map(f => { const r = restTip(f); return [h.at.x.x + h.sign * r[0], r[1], r[2]]; }); h.paths = h.tips.map(t => t.map(still)); h.keys = [0, 0, 0, 0, 0]; h.on = []; h.tops = []; // where each fingertip is, in the room, and the key it is on
-    h.press = [0, 0, 0, 0, 0]; h.air = [1, 1, 1, 1, 1]; h.heads = [0, 0, 0, 0, 0]; h.sway = [0, 1, 2, 3, 4].map(() => ({ x: 0, v: 0 })); h.loose = [1, 1, 1, 1, 1]; h.much = 1; h.rest = h.off = h.lifts = 0; h.up = { x: 0, v: 0 }; h.trail = { x: 0, v: 0 }; h.lay = { x: 0, v: 0 }; h.over = { x: 0, v: 0 }; h.duck = 0; h.lands = [0, 1, 2, 3, 4].map(() => ({ x: 0, v: 0 })); // over: how far it rises over the other hand; lands: how much a finger has let go of the hand to meet its key // heads: the key a finger is still on its way to
+    h.press = [0, 0, 0, 0, 0]; h.air = [1, 1, 1, 1, 1]; h.heads = [0, 0, 0, 0, 0]; h.sway = [0, 1, 2, 3, 4].map(() => ({ x: 0, v: 0 })); h.loose = [1, 1, 1, 1, 1]; h.much = 1; h.rest = h.off = h.lifts = 0; h.up = { x: 0, v: 0 }; h.trail = { x: 0, v: 0 }; h.lay = { x: 0, v: 0 }; h.lands = [0, 1, 2, 3, 4].map(() => ({ x: 0, v: 0 })); // lands: how much a finger has let go of the hand to meet its key // heads: the key a finger is still on its way to
     h.badges = h.tips.map((_, f) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); s.renderOrder = 40 + f; s.center.set(0.5, 0.5); scene.add(s); return s; });
     h.letter = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); h.letter.renderOrder = 39; scene.add(h.letter);
     scene.add(h.group);
@@ -121,19 +121,105 @@ globalThis.createStage = function (canvas) {
   let odd = false;
   // Places the hands apart. Worked out again only when a hand gets another place or other fingers to play with.
   let apart = null; const known = new Map();
-  // On the way from one place to another the hands may still meet for a moment: then the one that is free to move, or else the faster one, rises over the other.
-  const bonesNow = h => { const { base } = h.shape[1], at = q => v3.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray(); return Apart.bonesOf(h.joints.map(j => j.map(at)), h.shape, at([base[0] + 0.6, base[1], base[2] + 6])); };
-  function dodge(left, right) {
-    if (snap || !left.joints.length || !right.joints.length || Math.abs(left.x - right.x) > 30) return;
-    const up = left.over.x > right.over.x ? left : right, deep = Apart.clash(bonesNow(left), bonesNow(right), 0.4).deep - 0.2; if (deep <= 0) { if (deep > -0.2) up.duck = up.over.x; return; } // clear, but only just: the one that is up stays there, or it would bob
-    const room = h => h.now.mine.length || Math.max(...h.press) > 0.5 ? 0.6 : h.now.soon.length ? 0.6 + 3.9 * Math.max(0, Math.min(1, ((want.free ? 0 : h.now.due) - 0.1) / 0.2)) : 4.5; // how far it can rise: a hand that plays, or is about to, only a little
-    const speed = h => Math.abs(h.at.x.v) + Math.abs(h.at.z.v), h = (room(left) - room(right) || left.over.x - right.over.x || apart.change[0].up - apart.change[1].up || speed(left) - speed(right)) > 0 ? left : right; h.duck = Math.min(room(h), h.over.x + deep * 2);
+  // Preview the same glides as the frame, without advancing the real hands or the keys.
+  function preview(h) {
+    const copy = x => ({ ...x }), p = { ...h, group: new THREE.Object3D(), now: copy(h.now), at: {} };
+    for (const k in h.at) p.at[k] = copy(h.at[k]);
+    for (const k of ['up', 'trail', 'lay']) p[k] = copy(h[k]);
+    for (const k of ['lands', 'sway']) p[k] = h[k].map(copy);
+    for (const k of ['press', 'keys', 'tops', 'heads', 'on', 'air', 'loose']) p[k] = h[k].slice();
+    p.tips = h.tips.map(t => t.slice()); p.paths = h.paths.map(t => t.map(copy));
+    return p;
+  }
+  const pin = (h, f) => Math.max(Math.min(1, h.press[f] * 4), h.lands[f].x);
+  const MAX_ASIDE = 5;
+  function movingHand(h) {
+    const matrix = h.group.matrixWorld, at = q => v3.fromArray(q).applyMatrix4(matrix).toArray();
+    inv1.copy(matrix).invert();
+    // One cm away from the other hand, expressed in the turned hand's coordinates.
+    const axis = Pose.sub(v3.set(h.sign, 0, 0).applyMatrix4(inv1).toArray(), v3.set(0, 0, 0).applyMatrix4(inv1).toArray());
+    const scale = Pose.dot(axis, axis);
+    let room = MAX_ASIDE;
+    h.targets.forEach((q, f) => {
+      const fixed = h.hold[f];
+      if (!fixed) return;
+      // Stop the wrist where the finger would straighten: |tip - base - axis * distance| = length.
+      const { base, len } = h.shape[f], v = Pose.sub(q, base), along = Pose.dot(v, axis);
+      const spare = Math.max(0, (len.reduce((a, b) => a + b) * 0.995) ** 2 - Pose.dot(v, v));
+      room = Math.min(room, (along + Math.sqrt(along * along + scale * spare)) / (scale * fixed));
+    });
+    function targets(d) {
+      if (!d) return h.targets;
+      const out = Math.min(room, d), tips = h.targets.map((q, f) => Pose.add(q, axis, -out * h.hold[f]));
+      const gap = (q, f) => Pose.dot(Pose.sub(q[f + 1], q[f]), axis) / scale;
+      // A loose finger goes back with the held finger beside it, so it never passes through it.
+      for (let f = 3; f >= 0; f--) {
+        const short = Math.min(1.5, gap(h.targets, f)) - gap(tips, f);
+        if (short > 0) tips[f] = Pose.add(tips[f], axis, -short * (1 - h.hold[f]));
+      }
+      // If the wrist can't go any farther, close the gaps between loose
+      // fingers, starting at the little finger. The thumb can fold underneath.
+      for (let f = 3; f >= 0 && d > out; f--) {
+        const tuck = Math.min(d - out, Math.max(0, gap(tips, f) - (f ? 1.5 : 0.6)));
+        tips[f] = Pose.add(tips[f], axis, tuck * (1 - h.hold[f]));
+      }
+      return tips.map((q, f) => { // no loose finger grows longer than its bones
+        const { base, len } = h.shape[f], v = Pose.sub(q, base), far = Math.hypot(...v), most = Math.max(len.reduce((a, b) => a + b) * 0.985, Math.hypot(...Pose.sub(h.targets[f], base)));
+        return far > most && h.hold[f] < 1 ? Pose.add(base, v, most / far) : q;
+      });
+    }
+    return {
+      bones(d) {
+        const dx = h.sign * Math.min(d, room), shift = q => { const p = at(q); p[0] += dx; return p; };
+        const joints = targets(d).map((q, f) => Pose.solve(f, q, h.shape, 12).map(shift)), b = h.shape[1].base;
+        return Apart.bonesOf(joints, h.shape, shift([b[0] + 0.6, b[1], b[2] + 6]));
+      },
+      apply(d) {
+        h.targets = targets(d); h.group.position.x += h.sign * Math.min(d, room); h.group.updateMatrixWorld();
+        h.plain = h.tips.map(t => t.slice()); // where they were before, for the next frame's reach
+        h.targets.forEach((q, f) => v3.fromArray(q).applyMatrix4(matrix).toArray(h.tips[f]));
+      }
+    };
+  }
+  const aside = { x: 0, v: 0 };
+  function dodge(left, right, dt, move) {
+    let goal = 0;
+    const near = Math.min(right.x - left.x, right.at.x.goal - left.at.x.goal) < 30 && right.x > left.x; // crossed hands would only be pushed into each other
+    if (!apart || !near) {
+      if (snap || aside.x < 0.001) { aside.x = aside.v = 0; return; }
+    }
+    const l = movingHand(left), r = movingHand(right);
+    if (apart && near) {
+      // Measure the uncorrected paths, so a successful dodge doesn't cancel
+      // itself on the next frame. Check again after bending the planted fingers.
+      const check = (a, b, air) => {
+        for (let i = 0; i < 5 && goal < MAX_ASIDE; i++) {
+          const { deep } = Apart.clash(a.bones(goal), b.bones(goal), air);
+          if (deep < 0.01) break;
+          goal = Math.min(MAX_ASIDE, goal + deep * 0.65);
+        }
+      };
+      check(l, r, 0.15);
+      const moving = h => Object.values(h.at).some(g => g.left) || h.paths.some(t => t.some(g => g.left));
+      if (!snap && dt && (moving(left) || moving(right))) {
+        const a = preview(left), b = preview(right), step = 0.03; // look 120 ms ahead
+        for (let i = 0; i < 4; i++) {
+          for (const h of [a, b]) {
+            if (h.now.now) h.now.due = Math.max(0, h.now.due - step);
+            move(h, step);
+          }
+          check(movingHand(a), movingHand(b), 0.3);
+        }
+      }
+    }
+    const d = Math.min(MAX_ASIDE, follow(aside, goal, snap ? 0 : goal > aside.x ? 0.1 : 0.32, dt));
+    if (d > 0.001) { l.apply(d); r.apply(d); }
   }
   function settle() {
-    const { left, right } = hands; left.duck = right.duck = 0; if (want.stage !== 'both' || want.bare) { apart = null; return; }
-    const two = [left, right].map(h => { const { plan, goalX, mine, due, turn } = h.now, ready = h.now.soon = h.now.ready.filter(n => want.free ? n.t === turn : due < 1); /* a hand with time to spare can still move aside */ return { at: goalX, sign: h.sign, plan, H: h.shape, on: [...mine, ...ready].map(n => n.finger - 1), soon: ready.map(n => n.finger - 1) }; });
+    const { left, right } = hands; if (want.stage !== 'both' || want.bare) { apart = null; return; }
+    const two = [left, right].map(h => { const { plan, goalX, mine, due, turn } = h.now, ready = h.now.ready.filter(n => want.free ? n.t === turn : due < 1); /* a hand with time to spare can still move aside */ return { at: goalX, sign: h.sign, plan, H: h.shape, on: [...mine, ...ready].map(n => n.finger - 1), soon: ready.map(n => n.finger - 1) }; });
     const top = apart ? Math.sign(Math.round(apart.change.map(c => c.in + c.over + c.up).reduce((a, b) => a - b))) : 0; /* which hand is over the other now: it stays so */ const key = JSON.stringify([two.map(h => [h.H.id, h.at, h.plan, h.on, h.soon])]), id = key + top; if (apart?.key !== key) { const old = known.get(id); apart = old || { key, ...Apart.settle(...two, snap ? null : apart) }; if (!old) { if (known.size > 600) known.clear(); known.set(id, apart); } } // music repeats: a place that was worked out once is kept
-    [left, right].forEach((h, k) => { h.now.plan = apart.plans[k]; }); apart.close = !!apart.two; dodge(left, right);
+    [left, right].forEach((h, k) => { h.now.plan = apart.plans[k]; }); apart.close = !!apart.two;
   }
   function frame(dt) {
     if (!resize()) return; pace(dt);
@@ -178,7 +264,7 @@ globalThis.createStage = function (canvas) {
       h.now = { due, gap, turn, leave, first, breath: breathes, mine, ready, wait, goalX, hit, now, plan };
     }
     settle(); // both hands together, so that they never pass through each other
-    for (const h of Object.values(hands)) {
+    function move(h, dt) {
       const active = L.inStage({ hand: h.name }, want.stage), { due, gap, turn, leave, first, breath: breathes, mine, ready, wait, goalX, hit, now, plan } = h.now;
       const falls = n => n.t === turn && due <= hit, fall = ready.some(falls), playing = [...mine, ...ready.filter(falls)], breath = calm.matches ? 0 : Math.sin(clock * 1.3 + (h.sign > 0 ? 0 : 1.7));
       const lean = playing.length ? playing.reduce((s, n) => s + n.finger - 3, 0) / playing.length : 0, { at } = h, x = goalX + h.sign * plan.x;
@@ -202,7 +288,7 @@ globalThis.createStage = function (canvas) {
       const sit = k => { h.group.scale.set(h.sign, 1, 1); h.group.position.set(h.x + drift[0] * k, h.y + drift[1] * k, h.z + drift[2] * k); h.group.rotation.set(h.nod, turned + drift[3] * k, h.roll + drift[4] * k); h.group.updateMatrix(); };
       // It drifts only as far as the fingers that hold a key can reach.
       const soon = f => now && due < hit + 0.3 && !mine.some(n => n.finger === f + 1) && ready.some(n => n.finger === f + 1); // a finger about to play counts more and more, so the hand has eased back when it lands
-      const reaches = () => h.tips.map((t, f) => h.press[f] || soon(f) ? v3.fromArray(h.shape[f].base).applyMatrix4(h.group.matrix).distanceTo(tip.fromArray(t)) / h.shape[f].len.reduce((a, b) => a + b) - (soon(f) ? Math.max(0, due - hit) : 0) : 0);
+      const reaches = () => (h.plain || h.tips).map((t, f) => h.press[f] || soon(f) ? v3.fromArray(h.shape[f].base).applyMatrix4(h.group.matrix).distanceTo(tip.fromArray(t)) / h.shape[f].len.reduce((a, b) => a + b) - (soon(f) ? Math.max(0, due - hit) : 0) : 0);
       sit(0); const most = reaches().map(a => Math.max(a, 0.985)), fits = k => (sit(k), reaches().every((a, f) => a <= most[f] + 1e-6)); let much = 1;
       if (!fits(1)) { let lo = 0, hi = 1; for (let i = 0; i < 6; i++) { const k = (lo + hi) / 2; fits(k) ? lo = k : hi = k; } much = lo; }
       h.much = Math.min(much, snap ? 1 : h.much + dt * 3); sit(h.much); const [sx, sy, sz] = drift.map(a => a * h.much); h.x += sx; h.y += sy; h.z += sz;
@@ -210,10 +296,10 @@ globalThis.createStage = function (canvas) {
       inv.copy(h.group.matrixWorld.copy(h.group.matrix)).invert();
       const loose = (1 - Math.max(...h.press)) ** 1.7, size = Math.min(1, h.shape[2].len.reduce((a, b) => a + b) / Pose.lengths(2).reduce((a, b) => a + b)), lay = follow(h.lay, lifts && due > 1.8 && h.off > 0.7 ? 1 : 0, snap ? 0 : 0.9, dt);
       const land = lifts * (apart?.close ? 0.15 : 1) * landing(due, hit + 0.12, h.rest), high = follow(h.up, land, snap ? 0 : land > h.up.x ? 0.55 : 0.3, dt) * loose, trails = follow(h.trail, calm.matches || !now ? 0 : trail(at.x.v, gap), snap ? 0 : 0.12, dt) * loose; // followed softly, so that a pause or another speed never makes the hand jump
-      h.rise = high * (3.2 - 2.2 * lay) * size; h.group.position.y += h.rise; h.group.position.z += high * (1.9 + 1.2 * lay) * size; h.group.position.y += follow(h.over, h.duck, snap ? 0 : h.duck > h.over.x ? 0.16 : 0.4, dt); { const big = 1 + h.rise * 0.03; h.group.scale.set(h.sign * big, big, big); } // a camera above sees a raised hand a little bigger
+      h.rise = high * (3.2 - 2.2 * lay) * size; h.group.position.y += h.rise; h.group.position.z += high * (1.9 + 1.2 * lay) * size; { const big = 1 + h.rise * 0.03; h.group.scale.set(h.sign * big, big, big); } // a camera above sees a raised hand a little bigger
       h.group.rotation.y += h.sign * high * 0.4 + trails; h.group.rotation.z -= h.sign * high * 0.24; h.group.rotation.x -= high * 0.2; h.y += h.rise; h.z = h.group.position.z;
       h.group.updateMatrixWorld(); inv1.copy(h.group.matrixWorld).invert();
-      h.fade(h.show);
+      h.plain = null;
       h.tips.forEach((t, f) => {
         const n = mine.find(n => n.finger === f + 1), r = !n && ready.find(n => n.finger === f + 1), rt = plan.tips[f], [gx, gy, gz] = h.paths[f], x = goalX + h.sign * rt[0], away = n && want.free && !snap && Math.abs(gx.x - x) > KEY * 0.2, down = away ? null : n || r && falls(r) && r; // when the lesson waits, a finger gets over its key first and then plays it
         const reach = time(Math.hypot(x - gx.x, rt[2] - gz.x)), slide = snap ? 0 : n && gx.left ? gx.left : !n && !r && at.x.left > 0.08 ? at.x.left + (h.press[f] ? 0 : at.x.v * h.sign > 0 ? 4 - f : f) * 0.01 * Math.max(0, Math.min(1, gap * 2 - 0.6)) : reach; // idle fingers go with the hand, the front one first and the others a little behind it, one after another
@@ -222,16 +308,25 @@ globalThis.createStage = function (canvas) {
         const drop = snap ? 0 : away ? 0.2 : n ? !h.heads[f] && gy.left || (now ? reach : 0.16) : down ? Math.max(0.06, due, now ? 0 : reach) : Math.max(0.1, Math.min(0.28, gap * 0.4, r && now ? due - hit : 1));
         t[0] = glide(gx, x, slide, dt); t[1] = glide(gy, y, drop, dt); t[2] = glide(gz, rt[2], slide, dt);
         follow(h.lands[f], down ? 1 : 0, snap ? 0 : 0.15, dt);
-        if (down) { h.keys[f] = down.midi; h.tops[f] = rt[1]; } h.press[f] = h.keys[f] ? Math.max(0, Math.min(down ? 1 : h.press[f], (h.tops[f] - t[1]) / PRESS)) : 0; if (!down && (!h.press[f] || !gy.left)) h.keys[f] = h.press[f] = 0; h.u.glow.value[f] = h.press[f]; h.on[f] = !!down && h.press[f] > 0.4; h.heads[f] = away ? n.midi : 0; h.air[f] += ((n || r ? 0 : 1) - h.air[f]) * (snap ? 1 : ease(9, dt)); h.loose[f] += ((n || r || wait.some(n => n.finger === f + 1) ? 0 : 1) - h.loose[f]) * (snap ? 1 : ease(20, dt)); // only a finger with nothing to play opens in the air, and only one that waits for nothing drifts with the hand
+        if (down) { h.keys[f] = down.midi; h.tops[f] = rt[1]; } h.press[f] = h.keys[f] ? Math.max(0, Math.min(down ? 1 : h.press[f], (h.tops[f] - t[1]) / PRESS)) : 0; if (!down && (!h.press[f] || !gy.left)) h.keys[f] = h.press[f] = 0; h.on[f] = !!down && h.press[f] > 0.4; h.heads[f] = away ? n.midi : 0; h.air[f] += ((n || r ? 0 : 1) - h.air[f]) * (snap ? 1 : ease(9, dt)); h.loose[f] += ((n || r || wait.some(n => n.finger === f + 1) ? 0 : 1) - h.loose[f]) * (snap ? 1 : ease(20, dt)); // only a finger with nothing to play opens in the air, and only one that waits for nothing drifts with the hand
       });
       // Clear the keys on the way. A resting finger follows its neighbours a little, as real ones do.
       h.tips.forEach((t, f) => { t[1] += arc(h.paths[f][0].v, 1) - Math.max(h.press[f - 1] || 0, h.press[f + 1] || 0) * 0.22 * (1 - h.press[f]); const air = swing * h.air[f], idle = h.loose[f] ** 2 * (1 - h.press[f]); t[0] += h.sign * (f - 2) * 0.3 * air + sx * idle; t[1] += sy * 0.6 * idle; t[2] += sz * idle - air; }); // in the air the fingers open and go in with the hand
-      h.pose(h.tips.map((t, f) => { // a finger in the air never reaches further than its bones do
-        const { base, len } = h.shape[f], p = h.press[f], on = v3.fromArray(t).applyMatrix4(inv1).toArray(), r = restTip(f), soft = [base[0] + (r[0] - base[0]) * 0.5, r[1] - 0.8, base[2] + (r[2] - base[2]) * 0.82];
-        const q = v3.fromArray(t).applyMatrix4(inv).toArray().map((a, i) => { a += (soft[i] - a) * high * 0.8; return a + (on[i] - a) * Math.max(Math.min(1, p * 4), h.lands[f].x); }); tip.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray(t); // a finger on a key stays there, the others go with the hand
+      h.targets = h.tips.map((t, f) => { // a finger in the air never reaches further than its bones do
+        const { base, len } = h.shape[f], on = v3.fromArray(t).applyMatrix4(inv1).toArray(), r = restTip(f), soft = [base[0] + (r[0] - base[0]) * 0.5, r[1] - 0.8, base[2] + (r[2] - base[2]) * 0.82];
+        const q = v3.fromArray(t).applyMatrix4(inv).toArray().map((a, i) => { a += (soft[i] - a) * high * 0.8; return a + (on[i] - a) * pin(h, f); }); tip.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray(t); // a finger on a key stays there, the others go with the hand
         const far = Math.hypot(...q.map((a, i) => a - base[i])), most = len.reduce((a, b) => a + b) * (0.985 + h.press[f]);
         return far > most ? q.map((a, i) => base[i] + (a - base[i]) * most / far) : q;
-      }));
+      });
+      // How much each finger holds its place while the wrist moves aside. It fades after the finger lets go, so that nothing springs away.
+      h.hold = h.tips.map((_, f) => Math.max(pin(h, f), snap || !h.hold ? 0 : h.hold[f] * Math.exp(-dt / 0.1)));
+    }
+    for (const h of Object.values(hands)) move(h, dt);
+    dodge(hands.left, hands.right, dt, move);
+    for (const h of Object.values(hands)) {
+      const active = L.inStage({ hand: h.name }, want.stage), { due, breath: breathes } = h.now;
+      h.fade(h.show); h.press.forEach((p, f) => h.u.glow.value[f] = p);
+      h.pose(h.targets);
       const fingers = h.joints.map(j => j.map(q => v3.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray())); h.hides = active && toPlay.some(n => !(n.hand === h.name && h.rise > 0.5 && due > 0.5 && !breathes) && Pose.covers(fingers, n.spot)) /* in the air it may pass over its own next letters */ ? (snap ? 1 : (h.hides || 0) + dt) : 0; // seconds a letter to play has been hidden: a finger just passing over doesn't count
       h.letter.position.set(h.shape[2].base[0] + 0.6, h.shape[2].base[1] + 1.2, h.shape[2].base[2] + (small ? 1.2 : camera.aspect > 1.9 ? 1.2 : 2.6)).applyMatrix4(h.group.matrixWorld); { const sc = world * 1.15 * h.letter.position.distanceTo(camera.position); h.letter.scale.set(sc, sc, 1); h.letter.material.opacity = active ? 1 : 0; h.letter.visible = active && !want.eye; }
       h.badges.forEach((s, f) => {
