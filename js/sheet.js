@@ -283,15 +283,20 @@ function createSheet(box) {
     if (!swipe.on) follow(p, s, y); // while it is dragged, the paper belongs to the finger
     Object.assign(p.bar.style, { transform: `translate(${s.x - w / 2}px,${top}px)`, width: `${w}px`, height: `${bottom - top}px` }); p.bar.hidden = false;
   }
+  // One line of music that is taller than its place: the notes to play now come into view.
+  function high(p, s) {
+    const h = box.clientHeight;
+    if (p.paper.offsetHeight + FOOT > h) {
+      const list = p.byTime || p.heads; let l = 0, r = list.length, sum = 0, n = 0;
+      while (l < r) { const m = (l + r) >> 1; if (list[m].t < s.t) l = m + 1; else r = m; }
+      for (let i = l; i < list.length && list[i].t === s.t; i++) if (inStage(p, list[i])) { sum += list[i].y; n++; }
+      if (n) { const mid = sum / n; if (mid < box.scrollTop + 20 || mid > box.scrollTop + h - 40) box.scrollTop = mid - h / 2; }
+    }
+  }
   function follow(p, s, y) {
     const go = { behavior: calm.matches ? 'instant' : 'smooth' }, w = box.clientWidth, h = box.clientHeight;
     if (p.line) {
-      if (p.paper.offsetHeight + FOOT > h) {
-        const list = p.byTime || p.heads; let l = 0, r = list.length, sum = 0, n = 0;
-        while (l < r) { const m = (l + r) >> 1; if (list[m].t < s.t) l = m + 1; else r = m; }
-        for (let i = l; i < list.length && list[i].t === s.t; i++) if (inStage(p, list[i])) { sum += list[i].y; n++; }
-        if (n) { const mid = sum / n; if (mid < box.scrollTop + 20 || mid > box.scrollTop + h - 40) box.scrollTop = mid - h / 2; }
-      }
+      high(p, s);
       const x = s.x - box.scrollLeft; if (x < w * 0.12 || x > w * 0.7) box.scrollTo({ left: Math.max(0, s.x - w * 0.25), ...go });
     } else {
       const next = p.systems[s.sys + 1], end = PAD + (next && next.bottom - y.top + PAD < h ? next.bottom : y.bottom);
@@ -337,9 +342,10 @@ function createSheet(box) {
   // Dragging one line of music sideways moves the song: see js/swipe.js. onswipe: { start(), move(t), end(t), cancel(), edge(side, far), turn(side) }, where t is a beat.
   // Only places where a note begins: a note tied over a bar line is not begun again.
   const mine = () => { if (now.begins?.stage !== now.stage) { const has = new Set(now.heads.filter(h => inStage(now, h) && Math.abs(h.t - h.n.t) <= 0.02).map(h => h.t)); now.begins = { stage: now.stage, spots: now.spots.filter(s => has.has(s.t)) }; } return now.begins.spots; };
+  let held = []; // the notes under this swipe, also if the hand changes in the middle
   const swipe = Swipe.add(box, {
-    view: () => { if (!now?.line || !api.onswipe) return null; const list = mine(); return { root: now.root, xs: list.map(s => s.x), k: Math.max(0, list.findLastIndex(s => s.t <= (now.spot?.t ?? 0) + EPS)) }; }, still: () => calm.matches,
-    start: () => api.onswipe.start(), move: k => api.onswipe.move(mine()[k].t), end: k => api.onswipe.end(mine()[k].t), edge: (side, far) => api.onswipe?.edge(side, far), turn: side => api.onswipe.turn(side), cancel: () => api.onswipe?.cancel(),
+    view: () => { if (!now?.line || !api.onswipe) return null; const list = held = mine(); return { root: now.root, xs: list.map(s => s.x), k: Math.max(0, list.findLastIndex(s => s.t <= (now.spot?.t ?? 0) + EPS)) }; }, still: () => calm.matches,
+    start: () => api.onswipe.start(), move: k => api.onswipe.move(held[k].t), end: k => api.onswipe.end(held[k].t), rest: () => { if (now?.line && now.spot) high(now, now.spot); }, edge: (side, far) => api.onswipe?.edge(side, far), turn: side => api.onswipe.turn(side), cancel: () => api.onswipe?.cancel(),
   });
   const api = { show, at, size, clear, mark, flag, pedal, weak, onpick: null, onswipe: null, rest: () => swipe.reset(), asked: null }; return api;
 }

@@ -196,7 +196,7 @@ label.drop{position:relative;display:grid;place-items:center;align-content:cente
 
 /* Sheet music: always dark notes on light paper. The band and the colour of the hand show the notes to play now. */
 .sheet{--paper:#fff8e6;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--paper);color:#17151c;color-scheme:light;border-radius:12px;padding:8px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.sheetpage{position:relative;cursor:pointer}[data-sheet=with] .sheet{touch-action:pan-y pinch-zoom;cursor:grab;-webkit-user-select:none;user-select:none}.sheetpage.pulled>*{translate:var(--pull) 0}.sheet.dragging,.sheet.dragging *{cursor:grabbing!important}
+.sheetpage{position:relative;cursor:pointer}[data-sheet=with] .sheet{overflow:hidden;touch-action:pinch-zoom;cursor:grab;-webkit-user-select:none;user-select:none}.sheetpage.pulled>:not(.sheetsides){translate:var(--pull) 0;will-change:translate}.sheet.dragging,.sheet.dragging *{cursor:grabbing!important}
 #beside{position:absolute;z-index:2;top:50%;translate:0 -50%;padding:8px 14px;border-radius:20px;background:#17151c;color:#fff;font-size:15px;pointer-events:none}#beside.before{left:10px}#beside.after{right:10px}#beside.armed{background:#ffc92e;color:#17151c;box-shadow:0 0 0 2px #17151c}.sheetpage.oneline{padding-bottom:20px}.sheetpage .paper{position:relative}.sheetpage svg{width:auto;height:auto;fill:initial;stroke:initial;stroke-width:initial;stroke-linecap:initial;stroke-linejoin:initial;display:block;flex:initial}
 .sheet .paper text{font-family:"Be Vietnam Pro",system-ui,sans-serif;font-weight:700}
 .sheetbar{position:absolute;left:0;top:0;width:30px;border-radius:9px;background:#ffd95a;pointer-events:none}
