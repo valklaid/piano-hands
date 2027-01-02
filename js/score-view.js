@@ -7,17 +7,18 @@ const sizeOf = bar => Math.max(bar.size, ...HANDS.flatMap(h => bar[h].map(v => v
 
 /* ---------- a row as MusicXML ---------- */
 // from and to are bars counted from 0, both included. order[bar][voice] lists what every drawn note or rest belongs to, in time order.
-function rowXml(doc, from, to) {
+function rowXml(doc, from, to, only) {
   const order = []; let last = '';
   const measures = doc.bars.slice(from, to + 1).map((bar, k) => {
     const i = from + k, before = doc.bars[i - 1], full = ticks(sizeOf(bar)), [beats, unit] = Sheet.timeOf(bar.size, bar.pulse), time = `${beats}/${unit}`, pickup = !i && doc.pickup && doc.bars.length > 1, map = {}; order.push(map);
     const was = before && (i > 1 || !doc.pickup) ? Sheet.timeOf(before.size, before.pulse).join('/') : '', shown = pickup ? Sheet.timeOf(doc.bars[1].size, doc.bars[1].pulse) : [beats, unit], show = !i || !pickup && time !== was && !(i === 1 && doc.pickup);
-    let out = ''; if (!k || time !== last) out += `<attributes>${k ? '' : `<divisions>${DIV}</divisions><key><fifths>${doc.key}</fifths></key>`}<time${show ? '' : ' print-object="no"'}><beats>${shown[0]}</beats><beat-type>${shown[1]}</beat-type></time>${k ? '' : '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>'}</attributes>`;
+    let out = ''; if (!k || time !== last) out += `<attributes>${k ? '' : `<divisions>${DIV}</divisions><key><fifths>${doc.key}</fifths></key>`}<time${show ? '' : ' print-object="no"'}><beats>${shown[0]}</beats><beat-type>${shown[1]}</beat-type></time>${k ? '' : only ? `<clef><sign>${only === 'left' ? 'F</sign><line>4' : 'G</sign><line>2'}</line></clef>` : '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>'}</attributes>`;
     last = time; let back = 0;
     HANDS.forEach((hand, h) => {
+      if (only && hand !== only) return;
       const voices = bar[hand].length ? bar[hand] : [null];
       voices.forEach((voice, v) => {
-        if (h || v) out += `<backup><duration>${back}</duration></backup>`; back = 0; const id = h * 4 + v + 1, tail = `<voice>${id}</voice>`, staff = `<staff>${h + 1}</staff>`, list = map[id] = [], pieces = [];
+        if (h && !only || v) out += `<backup><duration>${back}</duration></backup>`; back = 0; const id = h * 4 + v + 1, tail = `<voice>${id}</voice>`, staff = only ? '' : `<staff>${h + 1}</staff>`, list = map[id] = [], pieces = [];
         if (!voice) { list.push({ bar: i, hand, voice: 0, event: -1, rest: true }); out += `<note><rest measure="yes"/><duration>${full}</duration>${tail}${staff}</note>`; back = full; return; }
         voice.forEach((e, n) => { if (e.skip) pieces.push({ skip: ticks(e.d) }); else { const all = Sheet.split(ticks(e.d), !e.notes.length); all.forEach((p, q) => pieces.push({ ...p, e, n, first: !q, end: q === all.length - 1 })); } }); Sheet.tuplets(pieces);
         for (const p of pieces) {
@@ -47,8 +48,9 @@ function pack(doc, room) {
 }
 
 /* ---------- drawing ---------- */
-// createScoreView(box): .show(doc), .select(sel), .notes(issues, unsure), .light(beats by bar), .onpick = sel => …
-function createScoreView(box) {
+// createScoreView(box, { fit, only }): fit draws smaller in a low box, so both staffs are seen. only: 'right' or 'left' draws that hand alone. .show(doc), .select(sel), .notes(issues, unsure), .light(beats by bar), .onpick = sel => …
+function createScoreView(box, { fit = false, only = null } = {}) {
+  let near = 1, marks = []; // near: how far the learner has zoomed in, marks: notes to ring
   let doc = null, rows = [], room = 0, sel = null, range = null, issues = [], busy = null, lit = null, scale = 1; const wanted = new Set(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const paper = el('div', { className: 'scorepaper' }); box.replaceChildren(paper); box.classList.add('score');
   const seen = new IntersectionObserver(list => { for (const e of list) { const r = rows.find(r => r.box === e.target); if (!r) continue; r.near = e.isIntersecting; if (r.near) want(r); } }, { root: box, rootMargin: '600px 0px' });
@@ -62,7 +64,7 @@ function createScoreView(box) {
     })(); try { await busy; } finally { busy = null; } if (wanted.size) return run();
   }
   async function drawRow(r) {
-    const mine = doc, { text, order } = rowXml(mine, r.from, r.to), art = el('div', { className: 'scoreart' }), hold = el('div', { className: 'scoretest' }, art); art.style.width = `${room}px`; paper.append(hold); // laid out off the screen, then swapped in at once
+    const mine = doc, { text, order } = rowXml(mine, r.from, r.to, only), art = el('div', { className: 'scoreart' }), hold = el('div', { className: 'scoretest' }, art); art.style.width = `${room}px`; paper.append(hold); // laid out off the screen, then swapped in at once
     let osmd; try {
       osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(art, { backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false, drawMetronomeMarks: false, drawMeasureNumbers: false, disableCursor: true, autoBeam: true, fingeringPosition: 'aboveorbelow', defaultColorMusic: '#17151c', drawingParameters: 'compacttight' });
       Object.assign(osmd.EngravingRules, { FingeringTextSize: 1.7, PageTopMargin: 3.4, PageBottomMargin: 2, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: 5.5, MinSkyBottomDistBetweenSystems: 3, StretchLastSystemLine: true });
@@ -119,6 +121,7 @@ function createScoreView(box) {
       const mine = sel && same(h, sel) && (h.note === sel.note || sel.note < 0 || h.rest); h.node.classList.toggle('picked', !!mine); if (mine) under.push(put(el('i', { className: 'pickring' }), h.x - h.w / 2 - 7, h.y - h.h / 2 - 7, h.w + 14, h.h + 14));
       const event = h.rest || !same(h, h) ? null : doc.bars[h.bar][h.hand][h.voice]?.[h.event], note = event?.notes[h.note]; if (note?.tie && r.heads.findLast(q => same(q, h) && q.note === h.note) === h) over.push(tie(r, h, note));
     }
+    for (const h of r.heads) if (marks.some(m => same(m, h) && m.note === h.note)) under.push(put(el('i', { className: 'markring' }), h.x - h.w / 2 - 5, h.y - h.h / 2 - 5, h.w + 10, h.h + 10));
     for (const a of r.asks || []) {
       const dx = a.h.x - a.x, dy = a.h.y - a.y, d = Math.hypot(dx, dy), far = d - ASK / 2 - a.h.h / 2; if (far > 6) { const line = put(el('i', { className: 'asks' }), a.x, a.y, d - a.h.h / 2, 1); line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`; under.push(line); }
       over.push(put(el('b', { className: 'ask', textContent: '?', title: a.n > 1 ? `The reader was not sure about these ${a.n} notes` : 'The reader was not sure about this note' }), a.x - ASK / 2, a.y - ASK / 2));
@@ -133,9 +136,9 @@ function createScoreView(box) {
 
   // Shows a doc. Rows whose bars are the same objects as before keep their drawing.
   function show(next, { keep = true } = {}) {
-    const was = doc, w = Math.floor(box.clientWidth) - 4; doc = next; if (w < 100) return; const size = w < 560 ? 0.92 : 1; const relay = !keep || !rows.length || Math.abs(w - room) > 1 || was?.bars.length !== doc.bars.length || rows.some(r => doc.bars.slice(r.from, r.to + 1).reduce((s, b, i) => s + width(b, !i, doc.key), 0) > (room / scale) * 1.5);
+    const was = doc, w = Math.floor(box.clientWidth) - 4; doc = next; if (w < 100) return; const high = box.clientHeight, size = Math.round((w < 560 ? 0.92 : 1) * (fit && high && high < 240 ? Math.max(0.6, high / 240) : 1) * near * 100) / 100; const relay = !keep || !rows.length || size !== scale || Math.abs(w - room) > 1 || was?.bars.length !== doc.bars.length || rows.some(r => doc.bars.slice(r.from, r.to + 1).reduce((s, b, i) => s + width(b, !i, doc.key), 0) > (room / scale) * 1.5);
     if (relay) { room = w; scale = size; const old = rows, stay = new Map(old.filter(r => r.heads).map(r => [r.drawn?.[0], r])); // rows that only moved are used again
-      const used = new Set(); rows = pack(doc, room / scale).map(p => { const o = stay.get(doc.bars[p.from]); if (o && !used.has(o) && o.from === p.from && o.to === p.to && old.room === room) { used.add(o); return o; } const r = { ...p, box: el('div', { className: 'scorerow' }) }; r.box.style.minHeight = `${Math.round(190 * scale)}px`; return r; }); rows.room = room;
+      const used = new Set(); rows = pack(doc, room / scale).map(p => { const o = stay.get(doc.bars[p.from]); if (o && !used.has(o) && o.from === p.from && o.to === p.to && old.room === room && old.scale === scale) { used.add(o); return o; } const r = { ...p, box: el('div', { className: 'scorerow' }) }; r.box.style.minHeight = `${Math.round(190 * scale)}px`; return r; }); rows.room = room; rows.scale = scale;
       for (const r of old) if (!used.has(r)) seen.unobserve(r.box); paper.replaceChildren(...rows.map(r => r.box)); for (const r of rows) if (!used.has(r)) seen.observe(r.box); }
     for (const r of rows) if (r.heads && !fresh(r)) { wanted.add(r); } else if (r.heads) signs(r); if (sel) { const r = rowOf(sel.bar); if (r && !fresh(r)) wanted.add(r); } return wanted.size ? run() : Promise.resolve();
   }
@@ -148,8 +151,11 @@ function createScoreView(box) {
     if (e.target.closest('button')) return; const row = e.target.closest('.scorerow'), r = rows.find(q => q.box === row); if (!r?.heads?.length) return; const f = r.box.getBoundingClientRect(), x = e.clientX - f.left, y = e.clientY - f.top; let best = null, least = 46;
     for (const h of r.heads) { const far = Math.hypot((h.x - x) * 1.1, h.y - y) + (h.rest ? 4 : 0); if (far < least) { least = far; best = h; } } if (best) api.onpick?.({ bar: best.bar, hand: best.hand, voice: best.voice, event: best.event, note: best.note });
   });
-  let wide = 0; new ResizeObserver(() => { const w = box.clientWidth; if (doc && w && w !== wide) { wide = w; const s = sel; show(doc)?.then?.(() => s && reveal(s.bar, s)); } }).observe(box);
-  const api = { show, select, light, reveal, flag: list => { issues = list; for (const r of rows) if (r.heads) signs(r); }, idle: () => busy || Promise.resolve(), clear() { doc = null; rows = []; wanted.clear(); paper.replaceChildren(); sel = lit = range = null; issues = []; }, onpick: null, onbar: null, rows: () => rows }; return api;
+  let wide = 0; new ResizeObserver(() => { const w = `${box.clientWidth}${fit ? 'x' + box.clientHeight : ''}`; if (doc && box.clientWidth && w !== wide) { wide = w; const s = sel; show(doc)?.then?.(() => s && reveal(s.bar, s)); } }).observe(box);
+  const api = { show, select, light, reveal, flag: list => { issues = list; for (const r of rows) if (r.heads) signs(r); }, idle: () => busy || Promise.resolve(), clear() { doc = null; rows = []; wanted.clear(); paper.replaceChildren(); sel = lit = range = null; issues = []; }, onpick: null, onbar: null, rows: () => rows,
+    mark(list) { marks = list; for (const r of rows) if (r.heads) signs(r); },
+    zoom(k) { if (k === near) return; near = k; if (doc) { const s = sel; show(doc)?.then?.(() => s && reveal(s.bar, s)); } }, get near() { return near; },
+    middle() { const y = box.scrollTop + box.clientHeight / 2, r = rows.find(r => r.box.offsetTop + r.box.offsetHeight > y) || rows.at(-1); return r ? [r.from, r.to] : null; } }; return api;
 }
 globalThis.createScoreView = createScoreView; globalThis.ScoreView = { rowXml, pack };
 }

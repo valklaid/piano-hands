@@ -49,7 +49,11 @@ function made(right, left, size, key) {
 // tiny: the lines are less than 5 pixels apart, where an enlarged reading is no better than the first. Gives { say: 'same' | 'new' | 'none', bar, sure }.
 // The rules come from 198 doubtful bars in 20 pieces with known answers: two readings that agree are right more often than not only where the bar is broken or
 // the learner says so; elsewhere it takes three. Otherwise only doubtful chords change, when the rhythm is the same and every reading agrees.
-function choose(now, hand, seen, { exact = false, chosen = false, tiny = false } = {}) {
+// Where the ink itself speaks against a note (js/heads.js), reading it again the same way proves nothing: that reader makes the same slip each time.
+// Such a mark only goes when a reading that has the note was not spoken against. Other marks are only the reader's hesitation, and agreement settles that.
+const against = (notes, hand, seen) => { const ink = l => l.filter(x => x.n.unsure === 'ink').map(word), told = seen.map(b => [new Set(events(b, hand).map(word)), new Set(ink(events(b, hand)))]), out = new Set(); for (const w of [...new Set([...ink(notes), ...told.flatMap(t => [...t[1]])])]) if (!told.some(([all, bad]) => all.has(w) && !bad.has(w))) out.add(w); return out; };
+function choose(now, hand, seen, rules) { const r = pickReading(now, hand, seen, rules), bad = against(events(now, hand), hand, seen.filter(Boolean)); return bad.size ? { ...r, sure: new Set([...r.sure].filter(w => !bad.has(w))) } : r; }
+function pickReading(now, hand, seen, { exact = false, chosen = false, tiny = false } = {}) {
   const good = seen.filter(b => b && fits(b, hand, now.size) && events(b, hand).length), mine = sign(now, hand), whole = fits(now, hand), notes = events(now, hand), votes = new Map();
   for (const b of good) { const k = sign(b, hand); votes.set(k, [...(votes.get(k) || []), b]); }
   const [best, next] = [...votes].sort((a, b) => b[1].length - a[1].length), same = votes.get(mine)?.length || 0, others = best?.[1].length || 0;
@@ -70,7 +74,7 @@ function choose(now, hand, seen, { exact = false, chosen = false, tiny = false }
 function put(doc, i, hand, bar, sure) {
   const old = events(doc.bars[i], hand), size = doc.bars[i].size, near = (x, y) => x.n.midi === y.n.midi && Math.abs(x.t - y.t) < 0.02; let t;
   const voices = bar[hand].map((v, voice) => { t = 0; return v.map(e => { const at = t; t += e.d; const last = at + e.d > size - 2e-3, was = old.find(y => Math.abs(y.t - at) < 0.02 && Math.abs(y.d - e.d) < 0.02); return { ...(was ? { ...(was.e.acc ? { acc: true } : {}), ...(was.e.stac ? { stac: true } : {}) } : {}), d: e.d, ...(e.skip ? { skip: true } : {}), notes: e.notes.map(n => {
-    const x = { n, t: at, d: e.d }, o = old.find(y => near(x, y)), held = last ? old.some(y => y.n.midi === n.midi && y.n.tie && y.t + y.d > size - 2e-3) : !!n.tie, { unsure, tie, ...rest } = n; return { ...(o ? o.n : {}), ...rest, ...(o?.n.marked ? { finger: o.n.finger, marked: true } : {}), ...(held ? { tie: true } : { tie: undefined }), ...(sure.has(word(x)) ? { unsure: undefined } : { unsure: true }) };
+    const x = { n, t: at, d: e.d }, o = old.find(y => near(x, y)), held = last ? old.some(y => y.n.midi === n.midi && y.n.tie && y.t + y.d > size - 2e-3) : !!n.tie, { unsure, tie, ...rest } = n; return { ...(o ? o.n : {}), ...rest, ...(o?.n.marked ? { finger: o.n.finger, marked: true } : {}), ...(held ? { tie: true } : { tie: undefined }), ...(sure.has(word(x)) ? { unsure: undefined } : { unsure: n.unsure || true }) };
   }) }; }); });
   for (const e of voices.flat()) for (const n of e.notes) for (const k of ['tie', 'unsure']) if (n[k] === undefined) delete n[k];
   return { ...doc, bars: doc.bars.map((b, k) => k === i ? { ...b, [hand]: voices } : b) };
@@ -85,7 +89,7 @@ function groups(doc, want, where) {
 // doc: the sheet. want: [{ bar, hand }]. page(i): the picture of page i as { img, k }, k: its pixels for each pixel the notes' places count in. ask(image): the note reader.
 // chosen: the learner picked these bars. file: the same sheet read again from the file itself (a doc), when there is one. Gives { doc, rows: [{ bar, hand, old, now }], checked, left }.
 async function run({ doc, want, page, ask, file = null, exact = false, chosen = false, told, signal, debug }) {
-  const stop = () => signal?.aborted, start = doc, rows = [], done = new Set(); let out = doc;
+  const stop = () => signal?.aborted, start = doc, rows = [], done = new Set(), readings = new Map(); let out = doc;
   const settle = (w, r) => { if (r.say === 'new') { out = put(out, w.bar, w.hand, r.bar, r.sure); rows.push({ ...w, old: start.bars[w.bar], now: out.bars[w.bar], votes: r.votes }); done.add(w); } else { if (r.sure.size) out = calm(out, w.bar, w.hand, r.sure); if (r.say === 'same') done.add(w); } };
   // First the file: when the app reads files better than it did, its bar is simply taken over.
   if (file && file.bars.length === doc.bars.length) for (const w of want) { const b = file.bars[w.bar], all = events(b, w.hand); if (!all.length || !fits(b, w.hand, doc.bars[w.bar].size) || all.some(x => x.n.unsure)) continue; settle(w, sign(b, w.hand) === sign(doc.bars[w.bar], w.hand) ? { say: 'same', sure: new Set(all.map(word)) } : { say: 'new', bar: b, sure: new Set(all.map(word)), votes: 0 }); }
@@ -119,16 +123,24 @@ async function run({ doc, want, page, ask, file = null, exact = false, chosen = 
       if (s.spare && !lost) break; // one more only when a reading came to nothing
       if (s.wide && !debug && !open()) break; // a third look, a little smaller, only where the first two didn't settle it
       const cutter = h => { const staff = sys[h], c = stretch(p.img, staff, { x0: opening && !s.skip ? staff.x0 - u : s.x0, x1: Math.min(p.img.w - 1, s.x1), head: opening && !s.skip ? 0 : start0 || staff.x0 + u * 8, above: limit(staff, -1), below: limit(staff, 1) }); return { img: c.img, staves: [c.staff], staff: c.staff, back: c.back, wide: c.wide }; };
-      const got = await both(cutter); if (!got) break; const m = made(got.right, got.left, size, doc.key); if (debug) for (const w of rest) if (bars.includes(w.bar)) debug(w, m && m.doc.bars.length === s.n ? structuredClone(m.doc.bars[bars.indexOf(w.bar) + s.skip]) : null, s.spare ? 'spare' : s.wide ? 'small' : s.skip || s.n > bars.length ? 'wide' : 'own'); if (!m || m.doc.bars.length !== s.n) { lost++; continue; } bars.forEach((b, j) => { for (const h of HANDS) seen.get(b + h).push(toDoc(structuredClone(m.doc.bars[j + s.skip]))); });
+      const got = await both(cutter); if (!got) break; const m = made(got.right, got.left, size, doc.key); const mine = m && pickBars(m, bars, s, xs, u, size); if (debug) for (const w of rest) if (bars.includes(w.bar)) debug(w, mine?.[bars.indexOf(w.bar)] ? structuredClone(mine[bars.indexOf(w.bar)]) : null, s.spare ? 'spare' : s.wide ? 'small' : s.skip || s.n > bars.length ? 'wide' : 'own'); if (!mine?.some(Boolean)) { lost++; continue; } bars.forEach((b, j) => { if (mine[j]) for (const h of HANDS) seen.get(b + h).push(toDoc(structuredClone(mine[j]))); });
     }
     if (stop()) break;
-    for (const w of rest) if (bars.includes(w.bar)) debug?.(w, seen.get(w.bar + w.hand), 'all'), settle(w, choose(start.bars[w.bar], w.hand, seen.get(w.bar + w.hand), rules));
+    for (const w of rest) if (bars.includes(w.bar)) debug?.(w, seen.get(w.bar + w.hand), 'all'), readings.set(w.bar + w.hand, seen.get(w.bar + w.hand)), settle(w, choose(start.bars[w.bar], w.hand, seen.get(w.bar + w.hand), rules));
   }
-  rows.sort((a, b) => a.bar - b.bar || HANDS.indexOf(a.hand) - HANDS.indexOf(b.hand)); return { doc: out, rows, checked: done.size, left: want.filter(w => doubt(out, w.bar, w.hand)).length, stopped: !!stop() };
+  rows.sort((a, b) => a.bar - b.bar || HANDS.indexOf(a.hand) - HANDS.indexOf(b.hand)); return { doc: out, rows, readings, checked: done.size, left: want.filter(w => doubt(out, w.bar, w.hand)).length, stopped: !!stop() };
+}
+// Which bars of a new reading are the asked ones. Often there is one too many: an empty one made of the signs at the start, or a piece of the next bar at the edge.
+// Then the place of the notes on the page tells: a bar counts when all of its notes stand within the old bar. Otherwise that reading is left out for that bar.
+function pickBars(m, bars, shot, xs, u, size) {
+  const all = m.doc.bars; if (all.length === shot.n) return bars.map((_, j) => all[j + shot.skip]); const at = all.map(b => HANDS.flatMap(h => events(b, h)).filter(x => Number.isFinite(x.n.at?.[0])).map(x => x.n.at[0]));
+  return bars.map(i => { const old = xs(i), a = Math.min(...old) - u * 1.5, z = Math.max(...old) + u * 1.5, hit = at.flatMap((l, j) => l.some(x => x >= a && x <= z) ? [j] : []); return hit.length === 1 && at[hit[0]].every(x => x >= a && x <= z) && at[hit[0]].length * 2 >= old.length && Math.abs(all[hit[0]].size - size) < 2e-3 ? all[hit[0]] : null; });
 }
 // Where the clef and key at the start of a line end: just before its first note.
 function lineHead(whole, sys, u) {
   const first = whole ? Math.min(...HANDS.flatMap(h => events(whole.doc.bars[0], h)).filter(x => x.n.at).map(x => x.n.at[0])) : Infinity, least = sys.right.x0 + u * 3.4; return Number.isFinite(first) ? Math.max(least, Math.min(first - u * 1.1, sys.right.x0 + u * 14)) : null;
 }
-globalThis.Reread = { unsure, changed, choose, put, stretch, run, events };
+// The learner has chosen a reading of a bar, or says that the bar is right as it is: its marks go.
+const all = (bar, hand) => new Set(events(bar, hand).map(word)), take = (doc, i, hand, bar) => put(doc, i, hand, bar, all(bar, hand)), keep = (doc, i, hand) => calm(doc, i, hand, all(doc.bars[i], hand));
+globalThis.Reread = { pickBars, unsure, changed, choose, put, take, keep, stretch, run, events };
 }

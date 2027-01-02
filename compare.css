@@ -1,0 +1,266 @@
+/* Source pixels always run left to right, even in an RTL editor. */
+.original-view {
+  position: relative;
+  overflow: hidden;
+  background: white;
+  direction: ltr;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.original-view:active { cursor: grabbing }
+.original-view:focus-visible { outline: 3px solid #17151c; outline-offset: -4px }
+.original-view > img, .original-ring {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.original-view > img { max-width: none; width: auto; height: auto }
+.original-ring {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--rightChip);
+  outline: 2px solid white;
+  box-shadow: inset 0 0 0 1px white;
+}
+.original-ring[data-hand=left] { border-color: var(--leftChip) }
+
+.check-view {
+  container: check / size;
+  min-block-size: 0;
+  background: var(--ground);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  text-align: start;
+  line-height: 1.3;
+}
+.check-view, .check-scroll { display: flex; flex-direction: column }
+.check-view button { white-space: normal; overflow-wrap: anywhere; min-block-size: 44px }
+.check-scroll, .check-actions {
+  --pad: 20px;
+  --gap: 12px;
+  padding-inline: var(--pad);
+  width: 100%;
+  max-inline-size: 810px;
+  margin-inline: auto;
+}
+.check-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  padding-block: var(--pad) 4px;
+}
+.check-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px }
+.check-scroll > *, .check-actions { flex: none }
+.check-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.36;
+  letter-spacing: -.025em;
+}
+.check-count {
+  order: 1;
+  flex: 0 0 auto;
+  max-inline-size: 40%;
+  padding: 5px 10px;
+  background: var(--soft);
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.check-why, .check-busy { color: var(--quiet); margin-block-start: 6px }
+.check-cards {
+  display: flex;
+  gap: var(--gap);
+  margin: 16px -5px 0;
+  padding: 5px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 5px;
+  scrollbar-width: none;
+}
+.check-cards::-webkit-scrollbar { display: none }
+.check-cards:empty { display: none }
+.check-card {
+  display: flex;
+  position: relative;
+  scroll-snap-align: start;
+  flex: 1 0 150px;
+}
+.check-view .check-pick, .check-view .check-pick[aria-pressed=true]:not(.switch) {
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hair), 0 2px 3px #17151c0c;
+  padding: 5px;
+  gap: 0;
+  text-align: start;
+}
+.check-view .check-pick[aria-pressed=true]:not(.switch) {
+  box-shadow: inset 0 0 0 3px var(--main);
+}
+.check-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 46px;
+  padding-block: 5px;
+  padding-inline: 8px 48px;
+  font-weight: 750;
+}
+.check-pick[aria-pressed=true] .check-label::before {
+  content: '';
+  flex: none;
+  inline-size: 6px;
+  block-size: 11px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+  margin: -3px 2px 0;
+}
+.check-music {
+  color-scheme: light;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  background: #fff8e6;
+  color: #17151c;
+  padding: 4px;
+  border-radius: 10px;
+  min-block-size: 98px;
+}
+.check-music :is(canvas, img, svg) { max-inline-size: 100%; block-size: auto }
+.check-music svg {
+  inline-size: auto;
+  fill: initial;
+  stroke: initial;
+  stroke-width: initial;
+  stroke-linecap: initial;
+  stroke-linejoin: initial;
+}
+.check-view .check-play {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  border-radius: 50%;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  background: radial-gradient(circle closest-side, var(--soft) 78%, transparent 82%);
+  --lip: 0px;
+}
+.check-play::before {
+  content: '';
+  border: solid transparent;
+  border-width: 7px 0 7px 11px;
+  border-left-color: currentColor;
+  margin-left: 3px;
+}
+.check-play.is-playing::before {
+  border: 0;
+  margin: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.check-busy { display: flex; align-items: center; gap: 8px; font-size: 14px }
+.check-busy::before {
+  content: '';
+  flex: 0 0 36px;
+  block-size: 4px;
+  border-radius: 4px;
+  background: linear-gradient(currentColor,currentColor) 50% 0 / 50% 100% no-repeat var(--soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .check-busy::before { animation: check-wait 1s ease-in-out infinite alternate }
+}
+@keyframes check-wait { from { background-position: 0% 0 } to { background-position: 100% 0 } }
+.check-nav, .check-actions { display: flex; gap: var(--gap) }
+.check-nav { margin-block-start: 8px; justify-content: space-between }
+.check-nav button {
+  background: transparent;
+  --lip: 0px;
+  min-inline-size: 44px;
+  color: var(--quiet);
+  padding: 5px 8px;
+}
+.check-back::before, .check-skip::after {
+  content: '';
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-block-start: 2px solid;
+  border-inline-start: 2px solid;
+  transform: rotate(-45deg);
+}
+.check-skip::after { transform: rotate(135deg) }
+.check-back:dir(rtl)::before { transform: rotate(45deg) }
+.check-skip:dir(rtl)::after { transform: rotate(-135deg) }
+.check-actions {
+  padding-block: 12px var(--pad);
+  border-block-start: 1px solid var(--hair);
+}
+.check-actions button { flex: 1; padding: 10px 8px; min-block-size: 50px }
+.check-actions .check-hand { flex-grow: 1.25 }
+
+/* 2 x 150 + 8 + 2 x 12, or 3 x 150 + 2 x 8 + 2 x 12 */
+@container check (width < 514px) {
+  .check-scroll, .check-actions { --pad: 12px; --gap: 8px }
+  .check-heading { font-size: 20px }
+  .check-cards { margin-block-start: 9px }
+  .check-nav { margin-block-start: 2px }
+  .check-nav, .check-label { font-size: 15px }
+  .check-music { min-block-size: 74px }
+  .check-actions { padding-block-start: 8px }
+  .check-actions button { min-block-size: 46px }
+}
+@container check (width < 490px) {
+  .check-card:has(~ :nth-child(3)), .check-card:nth-child(3) {
+    flex-basis: max(150px, calc(50% - 25px));
+  }
+}
+@container check (width < 365px) {
+  .check-card:has(~ :nth-child(3)), .check-card:nth-child(3) { flex-basis: 72% }
+}
+@container check (width < 332px) {
+  .check-card:not(:only-child) { flex-basis: 78% }
+}
+@container check (height < 360px) {
+  .check-scroll { padding-block: 8px 0 }
+  .check-heading { font-size: 18px }
+  .check-count { padding: 3px 8px }
+  .check-why { font-size: 14px; margin-block-start: 3px }
+  .check-cards { margin-block-start: 3px }
+  .check-label { font-size: 14px; min-block-size: 44px; padding-inline-start: 6px }
+  .check-music { min-block-size: 54px; padding-block: 1px }
+  .check-nav { margin-block-start: 0; font-size: 14px }
+  .check-actions { padding-block: 6px 8px; font-size: 15px }
+  .check-actions button { min-block-size: 44px; padding-block: 6px }
+}
+@container check (height < 300px) {
+  .check-scroll { padding-block-start: 6px }
+  .check-why { margin-block-start: 1px }
+  .check-cards { margin-block-start: 1px }
+  .check-actions { padding-block: 5px 6px }
+}

@@ -1,4 +1,5 @@
 // The sheet screen: shows the whole sheet as the app understood it, to say yes to (confirm) or to change (edit).
+// Made for iPhone and iPad first: the original (js/original.js) always stands beside what the app read, at the same bar. The doubtful bars one by one are in js/checking.js.
 // The rules for changing notes are in js/score-edit.js and the drawing in js/score-view.js. js/upload.js opens it and stores what it gives back.
 {
 const S = () => ScoreEdit, L = Lesson, el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k || k === 0)); return e; };
@@ -13,33 +14,35 @@ const SIGN = { '-2': '♭♭', '-1': '♭', 0: '', 1: '♯', 2: '♯♯' }, name
 const longName = d => { const l = S().lengthOf(d); if (!l) return 'tied notes'; const n = LENGTHS.find(x => x[0] === l.base)[1].toLowerCase(); return `${l.dots ? (l.dots > 1 ? 'double-dotted ' : 'dotted ') : ''}${n}${l.triplet ? ' triplet' : ''}`; };
 
 /* ---------- the screen ---------- */
-let box = null, view = null, ui = {}, now = null; // now: { job, mode, h: history, sel, bars: [from, to], clip, barClip, tab }
-const doc = () => now.h.now, wide = matchMedia('(min-width:900px)');
+let box = null, view = null, original = null, checking = null, touched = 0, ui = {}, now = null; // now: { job, mode, h: history, sel, bars: [from, to], clip, barClip, tab }; mode: 'confirm', 'edit' or 'check'
+const doc = () => now.h.now, still = matchMedia('(prefers-reduced-motion: reduce)');
 const titled = t => now.job.ours && t === now.job.first.title ? Names.say(t) : t; // our name for a copy follows the note names; a name the learner typed stays as it is
 function build() {
   box = el('dialog', { id: 'scorebox' }); box.setAttribute('aria-labelledby', 'scoretitle');
   ui.close = el('button', { className: 'x', ariaLabel: 'Close', textContent: '✕', onclick: () => box.close() }); ui.title = el('h2', { id: 'scoretitle' }); ui.sum = el('p', { id: 'scoresum' });
-  ui.orig = el('button', { id: 'scoreorig', ariaLabel: 'Show the original', onclick: () => { now.showOrig = !now.showOrig; frame(); place(); } });
-  ui.orig.append(icon('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>'), el('span', { textContent: 'Original' }));
-  ui.top = el('div', { className: 'scoretop' }, el('div', { className: 'scorewords' }, ui.title, ui.sum), ui.orig, ui.close);
-  ui.pages = el('div', { id: 'scorepages', tabIndex: 0, ariaLabel: 'Your original sheet, scrolls' }); ui.pages.setAttribute('role', 'region'); ui.pages.onclick = () => { if (now.mode === 'confirm') { ui.pages.classList.toggle('near'); place(true); } };
-  ui.score = el('div', { id: 'scoreview', tabIndex: 0, ariaLabel: 'The sheet as the app read it, scrolls. When editing: left and right arrows choose a note, O the other hand, K the next note of a chord' }); ui.score.setAttribute('role', 'region');
-  ui.main = el('div', { className: 'scoremain' }, el('div', { className: 'pane origpane' }, el('h3', { textContent: 'Your sheet' }), ui.pages), el('div', { className: 'pane' }, el('h3', { textContent: 'What the app read' }), ui.score));
+  ui.all = el('button', { id: 'scoreall', className: 'lead', onclick: fixAll }); ui.top = el('div', { className: 'scoretop' }, el('div', { className: 'scorewords' }, ui.title, ui.sum), ui.all, ui.close);
+  ui.pages = el('div', { id: 'scorepages' }); ui.score = el('div', { id: 'scoreview', tabIndex: 0, ariaLabel: 'The sheet as the app read it, scrolls. When editing: left and right arrows choose a note, O the other hand, K the next note of a chord' }); ui.score.setAttribute('role', 'region'); ui.check = el('div', { id: 'scorecheck' });
+  ui.main = el('div', { className: 'scoremain' }, el('div', { className: 'pane origpane' }, el('h3', { textContent: 'Your sheet' }), ui.pages), el('div', { className: 'pane readpane' }, el('h3', { textContent: 'What the app read' }), ui.score), ui.check);
   // confirming
   ui.ask = el('p', { id: 'scoreask' }); ui.more = el('ul', { id: 'scorenotes' }); ui.playbig = el('button', { id: 'scoreplay', onclick: () => play() });
   ui.look = el('button', { id: 'scorelook', textContent: 'Ask Claude to look again', onclick: look }); ui.lookword = el('span', { role: 'status' }); ui.second = el('p', { id: 'scoresecond', hidden: true }, ui.lookword, ' ', ui.look);
-  ui.fix = el('button', { id: 'scorefix', textContent: 'Something’s off, fix it', onclick: () => { firstFault(); setMode('edit'); } }); ui.yes = el('button', { id: 'scoreyes', className: 'lead', textContent: 'Looks right, start learning', onclick: () => { now.done = true; box.close(); } });
+  ui.fix = el('button', { id: 'scorefix', textContent: 'Something’s off, fix it', onclick: () => { firstFault(); unsure().length ? fixAll() : setMode('edit'); } }); ui.yes = el('button', { id: 'scoreyes', className: 'lead', textContent: 'Looks right, start learning', onclick: () => { now.done = true; box.close(); } });
   ui.confirm = el('div', { className: 'scoreconfirm' }, el('div', { className: 'scoresaid' }, ui.ask, ui.second, ui.more), el('div', { className: 'act' }, ui.playbig, ui.fix, ui.yes));
   // editing
-  ui.said = el('p', { id: 'scoresaid', role: 'status' }); ui.warn = el('p', { id: 'scorewarn', role: 'status' }); ui.help = el('button', { id: 'scorehelp', hidden: true }); ui.doubt = el('button', { id: 'scoredoubt' }); ui.again = el('button', { id: 'scoreagain', onclick: fixIt });
+  ui.said = el('p', { id: 'scoresaid', role: 'status' }); ui.warn = el('p', { id: 'scorewarn', role: 'status' }); ui.help = el('button', { id: 'scorehelp', hidden: true }); ui.again = el('button', { id: 'scoreagain', onclick: fixIt });
   const tool = (name, label, d, fn, key) => { const b = el('button', { ariaLabel: label, title: key ? `${label} (${key})` : label, onclick: fn }, icon(d)); b.dataset.do = name; ui[name] = b; return b; };
   ui.bar = el('div', { className: 'scoreutil', role: 'group', ariaLabel: 'Undo, play and move' }, tool('undo', 'Undo', ICONS.undo, () => back('undo'), 'Ctrl+Z'), tool('redo', 'Redo', ICONS.redo, () => back('redo'), 'Ctrl+Y'), tool('prev', 'Previous note', ICONS.prev, () => go(-1), '←'), tool('hear', 'Play from here', PLAY, () => play(), 'Space'), tool('next', 'Next note', ICONS.next, () => go(1), '→'), tool('bin', 'Delete', ICONS.bin, () => now.tab === 'bars' ? delBars() : edit('remove'), 'Delete'));
   ui.tabs = el('div', { className: 'pick scoretabs', role: 'tablist', ariaLabel: 'Tools' }); ui.tools = el('div', { className: 'scoretools' }); TABS();
   ui.finish = el('button', { id: 'scoredone', className: 'lead', onclick: () => { now.done = now.first; box.close(); } });
-  ui.edit = el('div', { className: 'scoreedit' }, el('div', { className: 'scorestate' }, el('div', {}, ui.said, ui.warn), ui.help, ui.doubt, ui.again), ui.bar, ui.tabs, ui.tools);
+  ui.edit = el('div', { className: 'scoreedit' }, el('div', { className: 'scorestate' }, el('div', {}, ui.said, ui.warn), ui.help, ui.again), ui.bar, ui.tabs, ui.tools);
   ui.top.insertBefore(ui.finish, ui.close); box.append(ui.top, ui.main, ui.confirm, ui.edit); document.body.append(box);
-  view = createScoreView(ui.score); view.onpick = s => pick(s); view.onbar = i => { if (now.mode !== 'edit') return; const [a, b] = now.bars; now.bars = now.tab === 'bars' && a === b && i > a ? [a, i] : [i, i]; const e = first(i); now.sel = e; tab('bars'); };
-  box.addEventListener('close', () => { if (again) again = false; else closed(); }); box.addEventListener('keydown', keys); wide.addEventListener('change', () => { if (now) { frame(); place(); } });
+  original = Original.create(ui.pages); original.onmove = follow; original.onzoom = k => zoomed(k, 'original');
+  // While a finger is down, iOS Safari doesn't show a scroll that the page makes in a box that can scroll by itself (WebKit bug 310358), so the other sheet is not one that scrolls by itself until the finger is up.
+  ui.pages.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') ui.score.style.overflow = 'hidden'; }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.pages.addEventListener(e, () => { ui.score.style.overflow = ''; });
+  checking = Checking.create({ box: ui.check, doc, did: r => did(r), undo: () => back('undo'), look: (d, want, signal, told) => { const mine = now; if (!mine.job.looker) return Promise.resolve([]); return (mine.looker ||= mine.job.looker()).look(d, want, signal, told); }, focus: w => { now.sel = spotIn(w); now.bars = [w.bar, w.bar]; now.picked = true; place(); }, hear: (d, bar, over) => play({ d, bar, over }), hush: halt, hand: w => { now.sel = spotIn(w); now.from = doc(); setMode('edit'); }, leave: () => { checking.close(); setMode('edit'); } });
+  ui.score.addEventListener('scroll', () => { if (performance.now() < touched) lead(); }, { passive: true }); for (const e of ['pointerdown', 'wheel', 'touchmove']) ui.score.addEventListener(e, () => { touched = performance.now() + 1500; }, { passive: true }); pinch(ui.score);
+  view = createScoreView(ui.score, { fit: true }); view.onpick = s => pick(s); view.onbar = i => { if (now.mode !== 'edit') return; const [a, b] = now.bars; now.bars = now.tab === 'bars' && a === b && i > a ? [a, i] : [i, i]; const e = first(i); now.sel = e; tab('bars'); };
+  box.addEventListener('close', () => { if (again) again = false; else closed(); }); box.addEventListener('keydown', keys);
 }
 // Tools by tab. Every button is made once and only changes state, so it keeps the focus and its movement.
 let states = [], typing = null; // typing: a box with words that are not used yet
@@ -73,7 +76,7 @@ function tab(id) { now.tab = id; for (const t of ui.tabs.children) { t.setAttrib
 
 /* ---------- moving about ---------- */
 const first = (bar, d = doc()) => { for (const hand of L.HANDS) { const e = d.bars[bar]?.[hand][0]?.findIndex(e => !e.skip && e.notes.length); if (e >= 0) return { bar, hand, voice: 0, event: e, note: 0 }; } const v = d.bars[bar]?.right[0]; return { bar, hand: 'right', voice: 0, event: v ? 0 : -1, note: -1 }; };
-function pick(sel, sound = true) { halt(); now.sel = sel; now.picked = true; now.bars = [sel.bar, sel.bar]; now.words = ''; draw(false); place(); if (sound) ring(); }
+function pick(sel, sound = true) { halt(); led = -1; now.sel = sel; now.picked = true; now.bars = [sel.bar, sel.bar]; now.words = ''; draw(false); place(); if (sound) ring(); }
 // By keyboard: the next line of notes that sounds at this moment (other hand, or a second voice), and the next note of a chord.
 function line() {
   const { bar, hand, voice } = now.sel, t = S().at(doc(), now.sel).t || 0, all = L.HANDS.flatMap(h => (doc().bars[bar][h].length ? doc().bars[bar][h] : [null]).map((v, i) => ({ hand: h, voice: i, v }))), next = all[(all.findIndex(x => x.hand === hand && x.voice === voice) + 1) % all.length]; let at = 0, k = -1;
@@ -95,10 +98,14 @@ function did(r, sound = false) {
 }
 function delBars() { const [a, b] = now.bars, r = S().removeBars(doc(), a, b); did(r); if (!r.say) { now.bars = [now.sel.bar, now.sel.bar]; draw(false); say(`${a === b ? `Bar ${a + 1} is` : `Bars ${a + 1} to ${b + 1} are`} gone. Undo brings ${a === b ? 'it' : 'them'} back.`); } }
 function back(which) { if (!now.h[which === 'undo' ? 'canUndo' : 'canRedo']) return; halt(); now.h[which](); now.sel = now.h.sel || first(0); now.bars = [now.sel.bar, now.sel.bar]; now.words = ''; now.changed = true; later(); draw(true); place(); }
-// Reads the chosen bars again: those marked on the Bars tab, or the bar and hand of the chosen note.
-function fixIt() {
-  halt(); typed(); const mine = now, [a, b] = mine.bars, whole = mine.tab === 'bars', want = []; for (let bar = whole ? a : mine.sel.bar; bar <= (whole ? b : mine.sel.bar); bar++) for (const hand of whole ? L.HANDS : [mine.sel.hand]) want.push({ bar, hand });
-  let result = null; mine.job.fix(doc(), want, d => { result = d; }, () => { if (now !== mine) return; if (result && result !== doc()) did({ doc: result, sel: mine.sel }); draw(false); ui.again.focus({ preventScroll: true }); });
+// "Fix it": the other readings of the bar of the chosen note, whether it is marked or not. "Fix all" reads every doubtful bar again first.
+const spotIn = ({ bar, hand }) => { for (const [voice, v] of (doc().bars[bar]?.[hand] || []).entries()) { const event = v.findIndex(e => !e.skip && e.notes.some(n => n.unsure)); if (event >= 0) return { bar, hand, voice, event, note: v[event].notes.findIndex(n => n.unsure) }; } const event = doc().bars[bar]?.[hand][0]?.findIndex(e => !e.skip) ?? -1; return { bar, hand, voice: 0, event, note: doc().bars[bar]?.[hand][0]?.[event]?.notes.length ? 0 : -1 }; };
+const doubtful = () => Reread.unsure(doc(), S().open(now.job.first));
+function checkAll(readings) { checking.close(); setMode('check'); checking.start(doubtful(), readings); }
+function fixIt() { halt(); typed(); if (now.from) { const changed = doc() !== now.from; now.from = null; setMode('check'); return checking.resume(changed); } const { bar, hand } = now.sel; checking.close(); setMode('check'); checking.start([{ bar, hand }]); }
+function fixAll() {
+  halt(); typed(); const mine = now; now.from = null; if (!mine.job.fix) return checkAll(); const was = mine.mode === 'check'; checking.pause(); let result = null, next = null;
+  mine.job.fix(doc(), doubtful(), d => { result = d; }, readings => { next = readings; }, () => { if (now !== mine) return; if (result && result !== doc()) did({ doc: result, sel: mine.sel }); if (next) return checkAll(next); if (was) return doubtful().length ? checkAll() : (checking.close(), setMode('edit')); draw(false); });
 }
 // Claude's second look at the doubtful bars. Nothing is sent before this button is pressed.
 const lookSays = n => `Claude can check the ${n === 1 ? 'doubtful bar' : `${n} doubtful bars`}. This sends ${n === 1 ? 'its picture' : 'their pictures'} to Claude and uses your own Claude limit.`;
@@ -114,59 +121,78 @@ const say = text => { now.words = text; ui.said.textContent = text; };
 
 /* ---------- what is on the screen ---------- */
 function frame() { // which panes show
-  const has = now.job.pages.length > 0, small = !wide.matches && now.mode === 'edit'; box.dataset.mode = now.mode; box.dataset.orig = has && now.showOrig ? 'on' : 'off'; ui.orig.hidden = !has || now.mode === 'confirm'; ui.orig.setAttribute('aria-pressed', now.showOrig); ui.pages.classList.toggle('near', small || ui.pages.classList.contains('near') && now.mode === 'confirm');
-  ui.confirm.hidden = now.mode !== 'confirm'; ui.edit.hidden = ui.finish.hidden = now.mode !== 'edit'; ui.finish.textContent = now.first ? 'Start learning' : 'Done';
+  const has = now.job.pages.length > 0; box.dataset.mode = now.mode; box.dataset.orig = has ? 'on' : 'off'; ui.confirm.hidden = now.mode !== 'confirm'; ui.edit.hidden = now.mode !== 'edit'; ui.finish.hidden = now.mode === 'confirm'; ui.check.hidden = now.mode !== 'check'; ui.score.parentElement.hidden = now.mode === 'check'; ui.finish.textContent = now.first ? 'Start learning' : 'Done';
 }
-function setMode(mode) { halt(); now.mode = mode; ui.pages.classList.remove('near'); frame(); if (mode === 'edit') tab(now.tab); draw(false); place(); requestAnimationFrame(() => { if (!now) return; view.reveal(now.sel.bar, now.sel); if (mode === 'edit') ui.score.focus({ preventScroll: true }); }); }
+function setMode(mode) { halt(); now.mode = mode; if (mode !== 'check') checking.pause(); frame(); if (mode === 'edit') tab(now.tab); draw(false); place(); requestAnimationFrame(() => { if (!now || now.mode === 'check') return; view.reveal(now.sel.bar, now.sel); if (mode === 'edit') ui.score.focus({ preventScroll: true }); }); }
 function draw(changed) {
   const d = doc(), bad = S().check(d), doubts = unsure(); view.flag(bad); view.select(now.mode === 'edit' || now.picked ? now.sel : null, { bars: now.mode === 'edit' && now.tab === 'bars' ? now.bars : null, scroll: false }); view.show(d); if (changed) view.reveal(now.sel.bar, now.sel);
+  const many = Reread.unsure(d).length; ui.all.hidden = now.mode === 'confirm' || !many || now.mode === 'check'; ui.all.textContent = now.job.fix ? 'Fix all' : 'Check all'; ui.finish.classList.toggle('lead', ui.all.hidden && now.mode !== 'check');
   ui.title.textContent = now.mode === 'confirm' ? 'Is this your sheet?' : titled(d.title); const signs = d.key ? plural(Math.abs(d.key), d.key > 0 ? 'sharp' : 'flat') : 'no sharps or flats', t = TIMES.find(t => { const q = d.bars[d.pickup && d.bars.length > 1 ? 1 : 0]; return Math.abs(t[1] - q.size) < 1e-6 && t[2] === q.pulse; });
   box.dataset.lost = now.lost ? 'yes' : 'no'; ui.sum.textContent = now.mode === 'confirm' ? `${titled(d.title)}: ${plural(d.bars.length, 'bar')}, ${t ? t[0] + ', ' : ''}${signs}, ${d.bars[0].tempo || 100} BPM` : now.lost ? 'Not saved: this browser won’t store it, or is out of space' : now.changed ? 'Changes are saved as you go' : now.job.builtIn ? 'Your changes make your own copy' : 'Tap a note to change it';
   if (now.mode === 'confirm') {
     const wrong = [...new Set(bad.map(q => q.bar + 1))], some = wrong.slice(0, 4).join(', '); ui.ask.textContent = [now.job.pages.length ? 'Compare it with your original.' : 'Look it over, or press Play to hear it.', doubts.length ? `${plural(doubts.length, 'note')} marked ? may be wrong.` : '', wrong.length ? `The beats don’t add up in ${wrong.length === 1 ? `bar ${some}` : `bars ${some}${wrong.length > 4 ? ` and ${wrong.length - 4} more` : ''}`}.` : ''].filter(Boolean).join(' ');
     ui.second.hidden = !now.job.second || now.changed; if (now.job.second && !now.stop) { ui.look.disabled = false; ui.lookword.textContent = lookSays(now.job.second.bars); }
-    ui.more.replaceChildren(...now.job.notes.map(textContent => el('li', { textContent }))); return;
+    ui.fix.textContent = many ? 'Fix the doubtful bars' : 'Something’s off, fix it'; ui.more.replaceChildren(...now.job.notes.map(textContent => el('li', { textContent }))); return;
   }
-  const { event, note } = S().at(d, now.sel), hand = `${now.sel.hand} hand`, mine = bad.filter(q => q.bar === now.sel.bar), q = mine.find(q => q.hand === now.sel.hand && q.voice === now.sel.voice) || mine.find(q => q.hand === now.sel.hand) || mine[0];
+  if (now.mode === 'check') return; const { event, note } = S().at(d, now.sel), hand = `${now.sel.hand} hand`, mine = bad.filter(q => q.bar === now.sel.bar), q = mine.find(q => q.hand === now.sel.hand && q.voice === now.sel.voice) || mine.find(q => q.hand === now.sel.hand) || mine[0];
   const what = !event ? 'empty bar' : !event.notes.length ? S().lengthOf(event.d) ? `${longName(event.d)} rest` : `rest, ${beats(event.d)}` : `${note ? nameOf(note) : event.notes.map(nameOf).join(' ')}, ${S().lengthOf(event.d) ? longName(event.d) : beats(event.d)}`; ui.said.textContent = now.words || `Bar ${now.sel.bar + 1}, ${hand}: ${what}`;
   ui.warn.hidden = !q; ui.warn.textContent = q ? `The ${q.hand} hand has ${beats(q.has)} here, but the bar needs ${number(q.needs)}.` : ''; const fill = q && q.has < q.needs && !q.voice, sure = note?.unsure;
   ui.help.hidden = !fill && !sure; ui.help.textContent = sure ? 'Keep it' : 'Add a rest'; ui.help.onclick = sure ? () => { did(S().accept(doc(), now.sel)); if (unsure().length) nextUnsure(); else say('Every note is checked.'); } : () => did(S().fill(doc(), { ...now.sel, hand: q.hand, voice: 0 }));
-  ui.doubt.hidden = !doubts.length; ui.doubt.textContent = `${doubts.length} to check`; ui.doubt.onclick = nextUnsure; ui.again.hidden = !now.job.fix; { const [a, b] = now.tab === 'bars' ? now.bars : [now.sel.bar, now.sel.bar]; ui.again.textContent = 'Fix it'; ui.again.ariaLabel = ui.again.title = now.tab === 'bars' ? a === b ? `Fix it: read bar ${a + 1} again` : `Fix it: read bars ${a + 1} to ${b + 1} again` : now.sel.hand === 'right' ? `Fix it: read bar ${a + 1}, right hand, again` : `Fix it: read bar ${a + 1}, left hand, again`; }
+  ui.again.hidden = !now.job.pages.length && !now.from; ui.again.textContent = now.from ? 'Back to checking' : 'Fix it'; ui.again.title = now.from ? '' : 'See other readings of this bar';
   const held = document.activeElement; ui.undo.disabled = !now.h.canUndo; ui.redo.disabled = !now.h.canRedo; ui.bin.disabled = now.tab === 'bars' ? d.bars.length < 2 : now.sel.event < 0; if (held !== document.body && box.contains(held) && (held.disabled || held.hidden)) ui.score.focus({ preventScroll: true }); for (const f of states) f();
   const [a, b] = now.bars; document.getElementById('se-which').textContent = `From bar ${a + 1}`; document.getElementById('se-to').textContent = `to bar ${b + 1}`;
 }
-// The original: its pages one under the other, with a ring where the chosen note was read.
-let urls = [];
-function pages() { for (const u of urls) URL.revokeObjectURL(u); urls = now.job.pages.map(b => URL.createObjectURL(b)); ui.pages.replaceChildren(...urls.map((src, i) => el('div', { className: 'origpage' }, el('img', { src, alt: `Page ${i + 1} of your original`, onload: () => place() }), el('i', { hidden: true })))); }
+// The original: always at the bar that is looked at, with a ring where the chosen note was read.
+let urls = [], sizes = [];
+function pages() { for (const u of urls) URL.revokeObjectURL(u); urls = now.job.pages.map(b => URL.createObjectURL(b)); sizes = []; const mine = urls; urls.forEach((src, i) => { const im = new Image(); im.onload = () => { if (urls !== mine) return; sizes[i] = im.naturalWidth; if (now) place(); }; im.src = src; }); original.pages(urls, i => `Page ${i + 1} of your original`); original.zoom(1, { instant: true }); }
 function spot() { // where on the page the chosen note was read, or the nearest note that knows
   const { bars } = doc(), here = []; for (const b of [now.sel.bar, now.sel.bar - 1, now.sel.bar + 1]) for (const hand of [now.sel.hand, now.sel.hand === 'right' ? 'left' : 'right']) { (bars[b]?.[hand] || []).forEach((v, voice) => v.forEach((e, event) => e.notes.forEach((n, note) => { if (n.at) here.push({ at: n.at, hand, far: Math.abs(b - now.sel.bar) * 1000 + (hand === now.sel.hand ? 0 : 100) + (voice === now.sel.voice ? 0 : 20) + Math.abs(event - now.sel.event) * 2 + (note === now.sel.note ? 0 : 1) }); }))); } return here.sort((a, b) => a.far - b.far)[0];
 }
-function place(force) {
-  if (!now?.job.pages.length || !now.showOrig) return; const s = now.mode === 'edit' || now.picked || lit ? spot() : null; [...ui.pages.children].forEach((p, i) => { const im = p.firstChild, r = p.lastChild, on = s && s.at[2] === i && im.naturalWidth; r.hidden = !on; if (!on) return; r.className = s.hand; r.style.left = `${s.at[0] / im.naturalWidth * 100}%`; r.style.top = `${s.at[1] / im.naturalHeight * 100}%`;
-    const k = im.clientWidth / im.naturalWidth, x = p.offsetLeft + s.at[0] * k, y = p.offsetTop + s.at[1] * k, b = ui.pages, w = b.clientWidth, h = b.clientHeight; if (force || x < b.scrollLeft + 40 || x > b.scrollLeft + w - 40 || y < b.scrollTop + 30 || y > b.scrollTop + h - 30) b.scrollTo({ left: x - w / 2, top: y - h / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); });
+const ats = (b, hand) => (doc().bars[b]?.[hand] || []).flatMap(v => v.flatMap(e => e.notes.filter(n => n.at).map(n => n.at))), mid = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
+// The part of the page where a bar stands: from its first note to the next bar, and both staffs high. A bar with no place of its own (empty, or added) uses the one before.
+function region(bar) {
+  let b = bar; const any = b => [...ats(b, 'right'), ...ats(b, 'left')]; while (b > 0 && !any(b).length) b--; const mine = any(b); if (!mine.length) return null; const page = mine[0][2], w = sizes[page]; if (!w) return null; const pad = w * 0.025, here = mine.filter(p => p[2] === page), ys = [], near = (b, y) => any(b).filter(p => p[2] === page && Math.abs(p[1] - y) < w * 0.13), y = mid(here.map(p => p[1]));
+  for (let k = b - 3; k <= b + 3; k++) { const l = near(k, y); if (l.length) ys.push(...l.map(p => p[1])); } const xs = here.map(p => p[0]), next = near(b + 1, y).map(p => p[0]).filter(x => x > Math.max(...xs));
+  return { page, x0: Math.max(0, Math.min(...xs) - pad * 1.8), x1: Math.min(w, next.length ? Math.min(...next) - pad * 0.2 : Math.max(...xs) + pad * 2.4), y0: Math.max(0, Math.min(...ys) - pad * 1.6), y1: Math.max(...ys) + pad * 1.6 };
+}
+function place() {
+  if (!now?.job.pages.length) return; const shown = now.mode !== 'confirm' || now.picked || lit, bar = lit ? lit.bar : now.sel.bar, r = region(bar); if (!r) return; const s = shown && !lit ? spot() : null, mark = s && s.at[2] === r.page ? { x: s.at[0], y: s.at[1], hand: s.hand } : null;
+  original.focus(now.mode === 'confirm' && !mark ? { ...r, x0: 0, x1: sizes[r.page], mark: null } : { ...r, mark }, { instant: still.matches });
+}
+// Moving one of the two moves the other: the original follows the rows of the app's sheet, and the sheet follows the original.
+let led = -1;
+function lead() { const m = view.middle(); if (!m || !now.job.pages.length || now.sel.bar >= m[0] && now.sel.bar <= m[1] && led < 0 || led === m[0]) return; led = m[0]; const r = region(m[0]); if (!r) return; const end = region(m[1]); original.focus({ ...r, x1: end && end.page === r.page && end.x1 > r.x0 && Math.abs(end.y0 - r.y0) < sizes[r.page] * 0.1 ? end.x1 : r.x1, mark: null }, { instant: still.matches }); }
+function follow({ page, x, y }) { if (now.mode === 'check') return; let best = null; doc().bars.forEach((_, b) => { for (const p of [...ats(b, 'right'), ...ats(b, 'left')]) if (p[2] === page) { const far = Math.abs(p[1] - y) * 2 + Math.abs(p[0] - x); if (!best || far < best.far) best = { b, far }; } }); if (best && best.b !== led) { led = best.b; touched = 0; view.reveal(best.b); } }
+// Zooming one zooms the other. The app's sheet is drawn anew, so it waits until the fingers rest.
+let resting = 0;
+function zoomed(k, from) { if (from !== 'original') original.zoom(k); clearTimeout(resting); resting = setTimeout(() => { if (now) view.zoom(Math.max(0.7, Math.min(2, k))); }, 180); }
+function pinch(box) { // two fingers on the app's sheet
+  const on = new Map(); let start = 0, base = 1, k = 1; const gap = () => { const [a, b] = [...on.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; }, off = e => { on.delete(e.pointerId); if (start && on.size < 2) { start = 0; zoomed(k, 'sheet'); } };
+  box.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; on.set(e.pointerId, [e.clientX, e.clientY]); if (on.size === 2) { start = gap(); base = k = view.near; } }); box.addEventListener('pointermove', e => { if (!on.has(e.pointerId)) return; on.set(e.pointerId, [e.clientX, e.clientY]); if (start && on.size === 2) { k = Math.max(1, Math.min(2, base * gap() / start)); original.zoom(k); } }); for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, off);
 }
 
 /* ---------- sound ---------- */
 const pitches = () => [...new Set(doc().bars.flatMap(b => [...b.right, ...b.left].flat().flatMap(e => e.notes.map(n => n.midi))))];
-let rung = 0, run = null, lit = false; // run: { song, from, start, sent, i }
+let rung = 0, run = null, lit = null; // run: { song, from, start, sent, i }
 async function ring() { const e = S().at(doc(), now.sel).event; if (!e?.notes.length) return; const mine = ++rung; Sound.start(); await Sound.load(pitches()); if (mine !== rung || run || !now) return; Sound.stop(); const n = e.notes[now.sel.note]; for (const m of n ? [n] : e.notes) Sound.play(m.midi, null, { key: 0.8, ring: 0.8 }); }
-async function play() {
-  if (run) return halt(); const mine = ++rung, r = run = {}; Sound.start(); face(); await Sound.load(pitches()); if (run !== r || mine !== rung) return; Sound.stop();
-  const raw = S().close(doc(), now.job.raw); for (const n of raw.notes) n.finger ||= 1; const song = L.compile({ ...raw, id: 'playing' }), p = song.whole, s = now.mode === 'edit' || now.picked ? now.sel : null, from = s ? p.bars[s.bar] + (S().at(doc(), s).t || 0) : 0, secs = b => L.secondsAt(p, b) - L.secondsAt(p, from);
-  const list = p.notes.filter(n => n.t >= from - 1e-6).sort((a, b) => a.t - b.t); let k = 0, t0 = null; lit = true;
+// one: a single bar of a sheet, for the cards: { d, bar, over }. Without it, from the chosen note on.
+async function play(one = null) {
+  if (run) { halt(); if (!one) return; } const mine = ++rung, r = run = { over: one?.over }; Sound.start(); face(); await Sound.load(pitches()); if (run !== r || mine !== rung) return; Sound.stop();
+  const raw = S().close(one ? { ...one.d, pickup: undefined, bars: [{ ...one.d.bars[one.bar], tempo: one.d.bars.slice(0, one.bar + 1).findLast(q => q.tempo)?.tempo || 100 }] } : doc(), now.job.raw); if (!raw.notes.length) return halt(); for (const n of raw.notes) n.finger ||= 1; const song = L.compile({ ...raw, id: 'playing' }), p = song.whole, s = !one && (now.mode === 'edit' || now.picked) ? now.sel : null, from = s ? p.bars[s.bar] + (S().at(doc(), s).t || 0) : 0, secs = b => L.secondsAt(p, b) - L.secondsAt(p, from);
+  const list = p.notes.filter(n => n.t >= from - 1e-6).sort((a, b) => a.t - b.t); let k = 0, t0 = null;
   const tick = () => {
     if (run !== r) return; const t = Sound.now(); if (t === null) { r.timer = setTimeout(tick, 60); return; } t0 ??= t + 0.12;
     while (k < list.length && t0 + secs(list[k].t) < t + 0.5) { const n = list[k++], key = secs(n.t + n.d) - secs(n.t); Sound.play(n.midi, t0 + secs(n.t), { key: key * (n.stac ? 0.45 : 0.92), ring: key * (n.stac ? 0.45 : 0.92), gain: n.acc ? 1.2 : 0.85 }); }
-    const beat = L.beatAt(p, Math.max(0, t - t0) + L.secondsAt(p, from)); if (beat >= p.beats) return halt(); const bar = Math.max(0, p.bars.findLastIndex(b => b <= beat + 1e-6)); view.light(bar, beat - p.bars[bar]); r.timer = setTimeout(tick, 40);
+    const beat = L.beatAt(p, Math.max(0, t - t0) + L.secondsAt(p, from)); if (beat >= p.beats) return halt(); const bar = Math.max(0, p.bars.findLastIndex(b => b <= beat + 1e-6)); if (!one) { view.light(bar, beat - p.bars[bar]); if (lit?.bar !== bar) { lit = { bar }; place(); } } r.timer = setTimeout(tick, 40);
   }; tick();
 }
-function halt() { rung++; if (!run) return; clearTimeout(run.timer); run = null; lit = false; Sound.stop(); view.light(null); face(); }
+function halt() { rung++; if (!run) return; const { over } = run; clearTimeout(run.timer); run = null; lit = null; Sound.stop(); view.light(null); face(); over?.(); }
 function face() { ui.hear.ariaLabel = run ? 'Stop' : 'Play from here'; ui.hear.replaceChildren(icon(run ? PAUSE : PLAY)); ui.playbig.replaceChildren(icon(run ? PAUSE : PLAY), run ? 'Stop' : 'Play'); }
 
 /* ---------- keyboard ---------- */
 function keys(e) {
-  if (e.target === ui.pages && /^Arrow/.test(e.key)) return; // scrolls the original
-  if (e.target.matches('input,select')) return; const k = e.key, ctrl = e.ctrlKey || e.metaKey, on = document.activeElement?.tagName === 'BUTTON'; if (k === ' ' && !on) { e.preventDefault(); return play(); } if (now.mode !== 'edit') return;
+  if (ui.pages.contains(e.target) && /^(Arrow|[+=-]$)/.test(e.key)) return; // moves the original
+  if (e.target.matches('input,select')) return; const k = e.key, ctrl = e.ctrlKey || e.metaKey, on = document.activeElement?.tagName === 'BUTTON'; if (now.mode === 'check') return; if (k === ' ' && !on) { e.preventDefault(); return play(); } if (now.mode !== 'edit') return;
   const tap = id => { const b = document.getElementById(id); if (b && !b.disabled) b.click(); }, act = ctrl ? { z: () => back(e.shiftKey ? 'redo' : 'undo'), y: () => back('redo'), c: () => tap(now.tab === 'bars' ? 'se-copybars' : 'se-copy'), v: () => tap(now.tab === 'bars' ? 'se-pastebars' : 'se-paste') }[k.toLowerCase()]
     : { o: line, k: inChord, ArrowLeft: () => go(-1), ArrowRight: () => go(1), ArrowUp: () => tap(e.shiftKey ? 'se-octup' : 'se-up'), ArrowDown: () => tap(e.shiftKey ? 'se-octdown' : 'se-down'), Delete: () => ui.bin.click(), Backspace: () => ui.bin.click(), b: () => tap('se-flat'), n: () => tap('se-natural'), s: () => tap('se-sharp'), '#': () => tap('se-sharp'), '.': () => tap('se-dot'), t: () => tap('se-tie'), h: () => tap('se-other'), r: () => tap('se-rest'), a: () => tap('se-chord'), Enter: on ? null : () => tap('se-note'), '[': () => size(-1), ']': () => size(1), ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(n => [n, () => tap(`se-f${n}`)])) }[k.length === 1 ? k.toLowerCase() : k];
   if (act && !(e.altKey && !ctrl)) { e.preventDefault(); act(); }
@@ -176,12 +202,12 @@ const size = d => { const e = S().at(doc(), now.sel).event, l = e && S().lengthO
 /* ---------- opening and closing ---------- */
 // job: { raw, sheet, first, pages, notes, edited, builtIn, ours (a copy of a built-in song), save(doc), closed({ changed, done, doc }) }. spot: { bar, hand, t } counted from 0, where the editor opens.
 function open(job, mode = 'confirm', at = null) {
-  if (!box) build(); if (box.open) { again = true; box.close(); closed(); } const d = job.sheet || S().open(job.raw); now = { job, mode, h: S().history(d), sel: first(0, d), bars: [0, 0], tab: 'pitch', follow: true, showOrig: true, first: mode === 'confirm', changed: false, words: '', lost: false }; typing = null;
+  if (!box) build(); if (box.open) { again = true; box.close(); closed(); } const d = job.sheet || S().open(job.raw); now = { job, mode, h: S().history(d), sel: first(0, d), bars: [0, 0], tab: 'pitch', follow: true, first: mode === 'confirm', changed: false, words: '', lost: false }; typing = null;
   if (at) { const v = d.bars[at.bar]?.[at.hand]?.[0]; let t = 0, k = -1; v?.forEach((e, i) => { if (t <= at.t + 1e-3) k = i; t += e.d; }); now.sel = k < 0 ? first(Math.min(at.bar, d.bars.length - 1), d) : { bar: at.bar, hand: at.hand, voice: 0, event: k, note: v[k].notes.length ? 0 : -1 }; now.bars = [now.sel.bar, now.sel.bar]; }
-  if (innerHeight <= 480 && innerWidth >= 560) now.showOrig = mode === 'confirm'; view.clear(); box.showModal(); pages(); face(); setMode(mode); box.focus();
+  led = -1; view.clear(); view.zoom(1); box.showModal(); pages(); face(); setMode(mode); box.focus();
 }
 let again = false; // the screen was closed only to show another sheet
-function closed() { const n = now; if (!n) return; n.stop?.abort(); typed(); halt(); store(); now = null; view.clear(); for (const u of urls) URL.revokeObjectURL(u); urls = []; ui.pages.replaceChildren(); n.job.closed({ changed: n.changed, done: !!n.done, doc: n.h.now, sel: n.sel }); }
+function closed() { const n = now; if (!n) return; n.stop?.abort(); typed(); halt(); checking.close(); n.looker?.close(); store(); now = null; view.clear(); original.clear(); for (const u of urls) URL.revokeObjectURL(u); urls = []; n.job.closed({ changed: n.changed, done: !!n.done, doc: n.h.now, sel: n.sel }); }
 addEventListener('pagehide', () => { if (now) typed(); if (now && timer) store(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && now) { halt(); if (timer) store(); } });
 globalThis.Editor = { open, isOpen: () => !!now };
 }

@@ -141,7 +141,19 @@
   .fix-words h3 { font-size: 17px }
   .fix-words p, .fix-doubt { font-size: 14px }
   .fix-row { padding: 10px; gap: 6px }
-  .fix-paper figcaption { padding-block-start: 4px }
+  /* Sideways phones: the learner's page beside the reading that is kept. Undo swaps it for the old one. */
+  .fix-row { grid-template-columns: minmax(0, 1fr) auto }
+  .fix-choices { grid-area: 1 / 2; inline-size: auto }
+  .fix-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+  .fix-pair > .fix-page { grid-area: 1 / 1 }
+  .fix-pair > .fix-paper:not(.fix-page) { grid-column: 2; grid-row: 1 }
+  .fix-row:not(.fix-undone) .fix-pair > .fix-paper:nth-last-child(2), .fix-undone .fix-pair > .fix-paper:last-child { display: none }
+  .fix-crop { max-block-size: 96px }
+  .fix-pair .fix-staff { align-items: start }
+  .fix-paper { position: relative }
+  .fix-paper figcaption { position: absolute; z-index: 1; inset: 3px auto auto 4px; padding: 1px 6px; font-size: 13px; background: inherit; border-radius: 6px }
+  .fix-staff { min-block-size: 92px }
+  .fix-staff .scorepaper { padding-block: 4px 0 }
   .fix-actions button { min-block-size: 44px; padding-inline: 8px }
   .fix-done { min-inline-size: 88px }
 }
