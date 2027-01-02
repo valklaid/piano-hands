@@ -5,6 +5,7 @@
     close: 'Close',
     stop: 'Stop',
     done: 'Done',
+    rest: 'Check the rest',
     page: 'Your sheet',
     before: 'Before',
     now: 'Now',
@@ -77,6 +78,7 @@
     function paint(value) {
       keep.setAttribute('aria-pressed', value);
       undo.setAttribute('aria-pressed', !value);
+      item.classList.toggle('fix-undone', !value); // a low screen shows only the reading that is kept
     }
     paint(row.keep);
     return { item, choose, id: row.id, old: before.box, new: now.box, page: page?.box };
@@ -90,7 +92,7 @@
     }
   }
 
-  function open({ title = TEXT.title, whole, draw, onstop, onkeep, onwhole, onclaude, onclose } = {}) {
+  function open({ title = TEXT.title, whole, draw, onstop, onkeep, onwhole, onclaude, onrest, onclose } = {}) {
     const opener = document.activeElement;
     const dialog = element('dialog', 'fix-view');
     dialog.setAttribute('aria-label', title);
@@ -113,6 +115,7 @@
     progress.max = 1;
     const stop = button(TEXT.stop, onstop);
     const done = button(TEXT.done, close, 'lead fix-done');
+    const rest = button(TEXT.rest, onrest, 'lead fix-rest');
     const again = button(TEXT.whole, onwhole, 'quiet fix-again');
     const ask = button(TEXT.claude, onclaude, 'fix-ask');
     dialog.append(top, content, actions);
@@ -177,7 +180,7 @@
       progress.value = Math.max(0, Math.min(1, part));
     }
 
-    function show({ said, rows = [], left, claude }) {
+    function show({ said, rows = [], left, claude, rest: more }) {
       if (closed) return;
       reset();
       message.textContent = said;
@@ -219,7 +222,9 @@
       }
       if (claude) actions.append(ask);
       if (whole) actions.append(again);
+      done.classList.toggle('lead', !more);
       actions.append(done);
+      if (more) actions.append(rest);
     }
 
     document.body.append(dialog);

@@ -30,7 +30,7 @@ function bars(tokens, page) {
     // A sign that differs from the key is where this reader slips most: it misses double sharps, for one.
     const odd = shift !== usual(t.p[0]), [pr, pp, pl, ps] = t.sure, second = /2$/.test(t.pos), curve = /Stop/.test(t.s) && ps < SURE,
       doubt = t.ok === undefined ? Math.min(pr, pp, pl) < SURE || curve || odd && (pl < 0.97 || Math.abs(sharps) > 4 && !shift) : !t.ok && pp < 0.99 || t.sign === false || !!t.added || pr < 0.6 || curve; // js/heads.js has looked where the head stands and which sign it has
-    g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, typed: { step: t.p[0], alter: shift, octave: +t.p[1] + (oct + clef) / 12 }, d, second, unsure: doubt || !!t.split, at: t.xy || page?.(...t.at) });
+    g.notes.push({ midi: 12 * (+t.p[1] + 1) + STEP[t.p[0]] + shift + oct + clef, typed: { step: t.p[0], alter: shift, octave: +t.p[1] + (oct + clef) / 12 }, d, second, unsure: t.ok !== undefined && (!t.ok && pp < 0.99 || t.sign === false || !!t.added) ? 'ink' : doubt || !!t.split, at: t.xy || page?.(...t.at) });
     if (/slurStart/.test(t.s)) g.slur += 'a'; if (/slurStop/.test(t.s)) g.slur += 'z';
   }
   if (bar.groups.length) out.push(bar);
@@ -115,7 +115,7 @@ function song(lines, { title = 'My sheet music', bpm, size: known } = {}) {
         for (const n of g.notes) {
           let o = tie && near(n.midi); if (tie && !o && n.unsure) o = [1, -1].filter(e => !used.has(n.midi + e)).map(e => near(n.midi + e)).find(Boolean);
           const m = o ? o.n : { hand, midi: n.midi, bar, t: at[k], d: 0, typed: n.typed, ...(n.at ? { at: n.at.map(Math.round) } : {}) }; if (!o) notes.push(m);
-          m.d = grid(m.d + n.d); if (n.unsure || bad || s.mended || g.p < 0.6) m.unsure = true; now.push([m.midi, { n: m, end: from + at[k] + n.d, group: g }]);
+          m.d = grid(m.d + n.d); if (n.unsure || bad || s.mended || g.p < 0.6) m.unsure = n.unsure === 'ink' || m.unsure === 'ink' ? 'ink' : true; now.push([m.midi, { n: m, end: from + at[k] + n.d, group: g }]);
         }
         for (const [m, o] of now) keys.set(m, o); t = Math.max(t, at[k] + Math.min(...g.ds));
         if (/z/.test(g.slur)) curves[hand] = Math.max(0, curves[hand] - 1); if (/a/.test(g.slur)) curves[hand]++; last[hand] = g;

@@ -228,7 +228,8 @@ function sheet(id, mode, at, after, song) {
   let rec = recs.get(id); if (!rec && !song) return; const raw = rec ? rec.raw : copyOf(song), first = rec?.first || raw;
   Editor.open({ raw, first, sheet: rec?.sheet, pages: rec?.pages || [], edited: !!rec?.sheet, builtIn: !rec, ours: !rec || !!rec.from, notes: [...new Set([...(rec?.second && !rec.sheet ? [rec.second] : []), ...(rec?.blank ? [`${plural(rec.blank, 'page')} had no lines of music and ${rec.blank === 1 ? 'was' : 'were'} skipped.`] : []), ...(rec?.byEye ? ['This PDF holds pictures of the music, not the notes themselves, so the app read it by eye.'] : []), ...(rec && !rec.sheet ? hard(raw, rec.tiny) : []), ...(rec && !rec.v && !rec.from ? ['This song was read by the older reader. To use the new one, hold the song in Songs, choose Fix unsure parts, then Read the whole sheet again.'] : []), ...(rec?.made?.warnings || raw.warnings || []), ...(unsaved ? ['This browser won’t store the song, so it will be gone when you close the page.'] : [])])],
     second: rec?.looks?.length && !rec.sheet ? { bars: rec.looks.length, run: (told, signal) => again2(rec, told, signal) } : null,
-    fix: rec && rec.pages.length ? (doc, want, onsheet, onclose) => FixParts.run({ rec, doc, want, chosen: true, onsheet, onclose }) : null,
+    fix: rec && rec.pages.length ? (doc, want, onsheet, onrest, onclose) => FixParts.run({ rec, doc, want, onsheet, onrest, onclose }) : null,
+    looker: rec && rec.pages.length ? () => FixParts.looker(rec) : null,
     save(doc, told) {
       rec ||= { ...fresh(raw.title), raw, from: song.id }; const old = rec.raw; rec.first ||= structuredClone(first); rec.raw = ScoreEdit.close(doc, old); if (rec.raw.bars !== old.bars) delete rec.raw.starts;
       if (JSON.stringify(rec.raw.tempo) !== JSON.stringify(old.tempo)) { rec.raw.paced = true; rec.raw.warnings = (rec.raw.warnings || []).filter(w => !/gives no speed/.test(w)); }
