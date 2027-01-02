@@ -214,14 +214,22 @@ function anchor(notes) {
 }
 
 const keyName = (m, name = letter(m)) => (name = Names.note(name), m === 60) ? `middle ${letter(60)}` : m < 36 ? `deepest ${name}` : m < 48 ? `very low ${name}` : m < 60 ? `low ${name}` : m < 72 ? name : m < 84 ? `high ${name}` : `very high ${name}`;
-const beats = d => d === 0.125 ? 'just a moment' : d === 0.25 ? 'a quarter of a beat' : d === 0.5 ? 'half a beat' : d === 0.75 ? 'three quarters of a beat' : d === 1 ? '1 beat' : d === 1.5 ? 'one and a half beats' : `${d} beats`;
+// A length in plain words. Anything else is its nearest everyday fraction, so groups of three read ⅓, never 0.3333.
+const PARTS = [[0, ''], [1 / 8, '⅛'], [1 / 6, '⅙'], [1 / 5, '⅕'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'], [2 / 5, '⅖'], [1 / 2, '½'], [3 / 5, '⅗'], [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [4 / 5, '⅘'], [5 / 6, '⅚'], [7 / 8, '⅞'], [1, '']];
+const WORDS = { '¼': 'a quarter of a beat', '½': 'half a beat', '¾': 'three quarters of a beat', '1½': 'one and a half beats' };
+function shortBeats(d) {
+  if (d < 0.15) return 'just a moment';
+  const whole = Math.floor(d + 1e-6), rest = d - whole, [part, sign] = PARTS.reduce((a, b) => Math.abs(b[0] - rest) < Math.abs(a[0] - rest) ? b : a), n = whole + (part === 1 ? 1 : 0);
+  return `${n || ''}${sign} ${d <= 1 || n === 1 && !sign ? 'beat' : 'beats'}`;
+}
+const beats = d => { const s = shortBeats(d); return WORDS[s.replace(/ beats?$/, '')] || s; };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 function describe(step) {
   const groups = HANDS.map(h => step.notes.filter(n => n.hand === h)).filter(g => g.length);
   const say = g => g.length > 2 ? `${g[0].hand} fingers ${g.map(n => n.finger).join(', ')} on ${g.map(n => keyName(n.midi, n.name)).join(', ')}` : `${g[0].hand} ` + g.map(n => `${FINGERS[n.finger]} (${n.finger}) on ${keyName(n.midi, n.name)}`).join(' with ');
   let s = (step.move ? step.move + ' ' : '') + cap(groups.map(say).join(' and ')) + '. ';
-  s += groups.length > 1 && groups[0][0].d !== groups[1][0].d
+  s += groups.length > 1 && beats(groups[0][0].d) !== beats(groups[1][0].d)
     ? `Hold right for ${beats(groups[0][0].d)}, left for ${beats(groups[1][0].d).replace(/^(\d+) beats?$/, '$1')}.`
     : `Hold for ${beats(groups[0][0].d)}.`;
   if (step.held.length) s += ` Keep the ${step.held[0].hand} hand down.`;
@@ -229,9 +237,8 @@ function describe(step) {
 }
 
 // The same in a few words, for a phone: one entry for each hand, left first, as the hands lie. { hand, fingers, hold }, or { hand, fingers: [], hold: '' } to keep it down.
-const SHORT = { 0.25: '¼ beat', 0.5: '½ beat', 0.75: '¾ beat', 1.5: '1½ beats' };
 function brief(step) {
-  return ['left', 'right'].flatMap(hand => { const ns = step.notes.filter(n => n.hand === hand); return ns.length ? [{ hand, fingers: ns.map(n => n.finger), hold: SHORT[ns[0].d] || beats(ns[0].d) }] : step.held.some(n => n.hand === hand) ? [{ hand, fingers: [], hold: '' }] : []; });
+  return ['left', 'right'].flatMap(hand => { const ns = step.notes.filter(n => n.hand === hand); return ns.length ? [{ hand, fingers: ns.map(n => n.finger), hold: shortBeats(ns[0].d) }] : step.held.some(n => n.hand === hand) ? [{ hand, fingers: [], hold: '' }] : []; });
 }
 
 const whiteAt = pos => 12 * Math.floor(pos / 7) + [0, 2, 4, 5, 7, 9, 11][((pos % 7) + 7) % 7];

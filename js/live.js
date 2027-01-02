@@ -13,12 +13,12 @@ async function step() {
   if (!next || busy()) return;
   const n = next; next = null;
   try { // the host lets browsers keep files for 10 minutes, so ask for fresh ones
-    const got = await Promise.all(['./', ...Object.keys(n.files).filter(f => n.files[f] !== mine.files[f])].map(f => fetch(f, { cache: 'reload' }))); if (!got.every(r => r.ok)) return;
-    await Promise.all(got.map(r => r.arrayBuffer()));
+    const got = await Promise.all(['./', ...Object.keys(n.files).filter(f => n.files[f] !== mine.files[f] && !(f.startsWith('reader/') && navigator.connection?.saveData))].map(f => fetch(f, { cache: 'reload' }))); if (!got.every(r => r.ok)) return;
+    const [page] = await Promise.all(got.map((r, i) => i ? r.arrayBuffer() : r.text())); if (!page.includes(`"version":"${n.version}"`)) return; // the host still sends the old page: look again in a minute
     if (busy()) { next = n; return; }
     sessionStorage.setItem('piano-hands-update', n.version); Hello.quiet(); location.reload(); // remembered, so a slow host can't make the page reload for ever
   } catch {}
 }
-look(); setInterval(look, 60000); setInterval(step, 2000);
+globalThis.Offline?.start(); look(); setInterval(look, 60000); setInterval(step, 2000);
 document.addEventListener('visibilitychange', look);
 }

@@ -2,7 +2,7 @@
 // {0} {1} in a table are changing parts, and can stand in another order in the translation. {C} {F♯} are note names, shown the way the learner chose (js/names.js).
 {
 const tables = {}, NOTE = /\{([A-G])([♯♭b#]*)\}/g, HOLE = /\{(\d+)\}/g, ATTRS = ['title', 'aria-label', 'alt', 'placeholder', 'aria-valuetext', 'aria-roledescription'];
-const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT']), SPLITS = [/(?<=^[A-G][♯♭]*(?: (?:sharp|flat|natural))?)(\s)(?=(?:on|in|just|\(treble\)|\(bass\)) )/, /(, )(?=(?:[\d¼½¾]|half |one |three |a )[^,;]*beats?$)/, /(\s\([^)]*\)$)/, /((?<=[.?!…|])\s+|\s*[|·•]\s*)/, /((?<=[:;])\s+)/, /(, )/], MOST = 5000;
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT']), SPLITS = [/(?<=^[A-G][♯♭]*(?: (?:sharp|flat|natural))?)(\s)(?=(?:on|in|just|\(treble\)|\(bass\)) )/, /(, )(?=(?:[\d¼-¾⅐-⅞]|half |one |three |a )[^,;]*beats?$)/, /(\s\([^)]*\)$)/, /((?<=[.?!…|])\s+|\s*[|·•]\s*)/, /((?<=[:;])\s+)/, /(, )/], MOST = 5000;
 let now = 'en', rough = 0, known = new Map(), cache = new Map(), style = '', roots = [];
 const missed = new Set(), NUMBER = { no: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 },
   letters = t => /\p{L}{2}/u.test(t), wordsOf = t => t.match(/\p{L}[\p{L}’']*/gu) || [];
@@ -69,7 +69,7 @@ function say(text) {
   if (now === 'en' || typeof text !== 'string' || !text || !tables[now]) return text;
   const s = names()?.style || ''; if (s !== style) { style = s; cache.clear(); }
   const had = cache.get(text); if (had !== undefined) return had;
-  let out = text; try { if (letters(text) || tables[now].whole.has(text.trim())) { const flat = text.replace(/(\S)\s+(?=\S)/g, '$1 '), to = (known.clear(), rough = 0, part(flat, 0)); if (to !== null) out = to; else if (letters(text)) missed.add(text.trim()); } } catch { out = text; }
+  let out = text; try { if (letters(text) || tables[now].whole.has(text.trim())) { const flat = text.replace(/(\S)\s+(?=\S)/g, '$1 '), to = (known.clear(), rough = 0, part(flat, 0)); if (to !== null) out = to.replace(/([^.])\.\.(?!\.)/g, '$1.'); else if (letters(text)) missed.add(text.trim()); } } catch { out = text; }
   if (cache.size >= MOST) cache.clear(); cache.set(text, out); return out;
 }
 /* ---------- the page ---------- */

@@ -42,7 +42,7 @@ const PLACES = {
       bunch('Notes', part(sub('Note names', 'On the keys, in the sheet music and in every lesson'), pick('Note names', s.names, [['abc', 'C D E'], ['do', 'Do Re Mi']], go.names))),
       bunch('Look', part(sub('Light or dark', 'Sheet music always stays dark on light paper'), pick('Light or dark', s.look, [['device', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], go.look)), part(sub('Colour-blind mode', 'Blue for the right hand and orange for the left'), toggle('safe', 'Use blue and orange', s.safe, go.safe))),
       bunch('Sound', part(toggle('soundall', 'All sound', !s.mute, go.mute), vol('piano', 'Piano'), vol('click', 'Metronome'), vol('music', 'Backing music'))),
-      bunch('Keep your progress', into(BackupView.settings, go.backup)),
+      bunch('Keep your progress', into(BackupView.settings, go.backup), into(Offline.settings)),
       bunch('Help', line('howto', 'How it works', '', go.help), el('details', { className: 'about' }, el('summary', { textContent: 'About this app and credits' }), document.getElementById('credit').content.cloneNode(true)))];
   },
 };
