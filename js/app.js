@@ -86,7 +86,7 @@ function loadPiano() {
     loaded = 1; missing = failed; if (waiting) { waiting = false; toggle(true); } else draw();
   });
 }
-function open(to, keep) { settle(); verdicts.clear(); tell('', ''); outcome = ''; roomy();
+function open(to, keep) { sheet.rest(); settle(); verdicts.clear(); tell('', ''); outcome = ''; roomy();
   ended = false; if (!keep) range = null; const can = L.stagesIn(range?.part || song.parts[to.part] || song.whole); Sound.stop(); waiting = false; at = can.includes(to.stage) ? to : { ...to, stage: can.at(-1) }; list = L.steps(part(), at.stage); i = -1; pos = -L.countIn(part()); sent = -1e9; passes = 0; playing = false; finished = false; judged = ''; before = null; cue = 0;
   globalThis.SightToday?.(saved, song.id);
   saved.at[song.id] = range ? { ...at, bars: [range.from, range.to] } : at; saved.last = song.id; save(); strip(); draw(); frameKeys();
@@ -110,7 +110,7 @@ const here = () => at.mode === 'step' ? i : pos < 0 ? -1 : L.stepAt(list, pos);
 const learned = () => { if (range || playing && hearing()) return; L.mark(saved, song.id, at); save(); };
 // Go straight to a note. While playing, the music carries on from there; otherwise it sounds once and waits.
 function goTo(n, swiped) { // swiped: the sheet was dragged there, so nothing counts as learned
-  if (!swiped && judge && paced() && n === here() + 1 && !judge.done) return judge.skip(); // Next is Skip while the app waits for a note
+  if (!swiped) sheet.rest(); if (!swiped && judge && paced() && n === here() + 1 && !judge.done) return judge.skip(); // Next is Skip while the app waits for a note
   ended = false; n = Math.max(-1, Math.min(list.length - 1, n)); Sound.start();
   const from = here(), span = n > 0 && L.pedalSpan(part(), list[n].t); // stepping on under the same pedal lets the notes ring together
   if (playing || !(pedalOn() && span && n === from + 1 && list[from].t >= span[0] - 1e-6)) Sound.stop();
@@ -161,12 +161,13 @@ const offset = () => saved.sheet === 'only' ? song.whole.bars[part().from - 1] |
 sheet.onpick = t => { const b = t - offset(); if (b >= part().beats - 1e-6 || b < -1e-6) { open({ part: song.parts.length > 1 ? song.parts.length : 0, stage: at.stage, mode: at.mode }); jump(t); } else jump(b); }; new ResizeObserver(() => { if (song) sheet.size().catch(() => {}); }).observe($('sheet'));
 // Dragging the sheet sideways takes the hands, the keys and the marker along. Pulled far past the end, it opens the part next to this one.
 const beside = side => { const n = at.part + side; return !range && side && at.part < song.parts.length && n >= 0 && n < song.parts.length ? n : -1; };
+let moving = false; // the sheet is being dragged: nothing is judged
 sheet.onswipe = {
-  start() { if (playing || waiting) toggle(false); ended = true; if (finished) { finished = false; draw(); } }, // nothing is judged while the paper moves
+  start() { moving = true; if (playing || waiting) toggle(false); judge = null; judged = ''; finished = false; draw(); },
   move(t) { const n = L.stepAt(list, t); if (n < 0 || n === here()) return; Sound.stop(); i = n; pos = list[n].t; sent = pos - 1e-3; strike = 0; draw(); },
-  end: t => goTo(Math.max(0, L.stepAt(list, t)), true),
-  edge(side, far) { const n = beside(side), e = $('beside'); e.hidden = n < 0; if (n < 0) return false; if (e.part !== n) { e.part = n; e.textContent = `Part ${n + 1}`; } e.className = `${side < 0 ? 'before' : 'after'}${far ? ' far' : ''}`; return true; },
-  turn(side) { const part = beside(side); if (part < 0) return; open({ ...at, part }); if (side < 0) goTo(list.length - 1, true); },
+  end(t) { moving = false; goTo(Math.max(0, L.stepAt(list, t)), true); }, cancel() { moving = false; if (song) draw(); },
+  edge(side, far) { const n = beside(side), e = $('beside'); e.hidden = n < 0; if (n < 0) return false; if (e.part !== n) { e.part = n; e.textContent = `Part ${n + 1}`; } e.className = `${side < 0 ? 'before' : 'after'}${far ? ' armed' : ''}`; return true; },
+  turn(side) { moving = false; const part = beside(side); if (part < 0) return; open({ ...at, part }); if (side < 0) goTo(list.length - 1, true); },
 };
 function score() {
   const v = song ? saved.sheet : ''; document.body.dataset.sheet = v; $('sheetbox').hidden = !v; $('sheetbox').setAttribute('role', v === 'only' ? 'main' : 'region'); $('sheetbtn').textContent = v === 'only' ? 'Show hands' : 'Full screen';
@@ -293,7 +294,7 @@ function tell(sign, text) { const e = $('heard'); e.hidden = !text; e.className 
 // Called from draw(): starts a new judge whenever the notes, the hand, the speed or the way of playing changed.
 let ended = false; // a run in Step mode has just ended: its result stays, and nothing new is judged until the learner moves
 function referee() {
-  const on = ears && song && list.length && !finished && !waiting && !ended && (paced() || playing && !saved.wait), key = on ? [song.id, at.part, range?.from, range?.to, at.stage, at.mode, playing, ears, saved.wait, speedNow()].join() : '';
+  const on = ears && song && list.length && !finished && !waiting && !ended && !moving && (paced() || playing && !saved.wait), key = on ? [song.id, at.part, range?.from, range?.to, at.stage, at.mode, playing, ears, saved.wait, speedNow()].join() : '';
   if (ears === 'microphone') Sound.hush(!saved.phones && !(playing && saved.wait)); // "Hear it" may sound: nothing is judged then
   if (key === judged) return; judged = key; judge = null; if (!on) return;
   const p = part(), other = at.stage === 'both' ? [] : L.steps(p, at.stage === 'right' ? 'left' : 'right'), wait = !playing;
@@ -410,6 +411,7 @@ function panel(name) {
 }
 
 function toggle(v = !playing) {
+  if (v) sheet.rest();
   if (waiting) { waiting = false; return draw(); }
   if (v && loaded < 1) { Sound.start(); waiting = true; return draw(); } // start as soon as the piano has loaded
   ended = false; Sound.start(); Sound.stop(); finished = false;

@@ -91,7 +91,7 @@ function createSheet(box) {
     let page = cache.get(key);
     if (!page) {
       try { await load(); } catch (e) { if (me === asked) box.replaceChildren(el('p', { className: 'sheetnote', textContent: e.message })); throw e; }
-      if (me !== asked) return; page = await draw(song, part, text, line, scale, width, () => me !== asked); if (!page) return; // something newer was asked for while this was being drawn
+      if (me !== asked) return; swipe.reset(); page = await draw(song, part, text, line, scale, width, () => me !== asked); if (!page) return; // something newer was asked for while this was being drawn
     }
     cache.delete(key); cache.set(key, page); while (cache.size > KEEP) cache.delete(cache.keys().next().value);
     if (me !== asked) return; if (line) box.parentElement.style.setProperty('--want', `${page.want}px`); const same = now === page; if (now && !same) { light(now, []); now.signs.replaceChildren(); } now = page; now.stage = stage; page.root.dataset.stage = stage; if (box.firstChild !== page.root || box.childNodes.length > 1) box.replaceChildren(page.root); page.root.style.display = '';
@@ -327,12 +327,14 @@ function createSheet(box) {
     if (!now || !api.onpick) return; const r = now.paper.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, least = 44;
     for (const h of now.heads) { if (!inStage(now, h)) continue; const far = Math.hypot(h.x - x, (h.y - y) * 0.6); if (far < least) { least = far; best = h; } } if (best) api.onpick(best.t);
   });
-  // Dragging one line of music sideways moves the song: see js/swipe.js. onswipe: { start(), move(t), end(t), edge(side, far), turn(side) }, where t is a beat.
-  const mine = () => now.stage === 'both' ? now.spots : now.only?.stage === now.stage ? now.only.spots : [], swipe = Swipe.add(box, {
-    view: () => { if (!now?.line || !api.onswipe) return null; const list = mine(); return { root: now.root, xs: list.map(s => s.x), k: Math.max(0, list.indexOf(now.spot)) }; }, still: () => calm.matches,
-    start: () => api.onswipe.start(), move: k => api.onswipe.move(mine()[k].t), end: k => api.onswipe.end(mine()[k].t), edge: (side, far) => api.onswipe?.edge(side, far), turn: side => api.onswipe.turn(side),
+  // Dragging one line of music sideways moves the song: see js/swipe.js. onswipe: { start(), move(t), end(t), cancel(), edge(side, far), turn(side) }, where t is a beat.
+  // Only places where a note begins: a note tied over a bar line is not begun again.
+  const mine = () => { if (now.begins?.stage !== now.stage) { const has = new Set(now.heads.filter(h => inStage(now, h) && Math.abs(h.t - h.n.t) <= 0.02).map(h => h.t)); now.begins = { stage: now.stage, spots: now.spots.filter(s => has.has(s.t)) }; } return now.begins.spots; };
+  const swipe = Swipe.add(box, {
+    view: () => { if (!now?.line || !api.onswipe) return null; const list = mine(); return { root: now.root, xs: list.map(s => s.x), k: Math.max(0, list.findLastIndex(s => s.t <= (now.spot?.t ?? 0) + EPS)) }; }, still: () => calm.matches,
+    start: () => api.onswipe.start(), move: k => api.onswipe.move(mine()[k].t), end: k => api.onswipe.end(mine()[k].t), edge: (side, far) => api.onswipe?.edge(side, far), turn: side => api.onswipe.turn(side), cancel: () => api.onswipe?.cancel(),
   });
-  const api = { show, at, size, clear, mark, flag, pedal, onpick: null, onswipe: null, asked: null }; return api;
+  const api = { show, at, size, clear, mark, flag, pedal, onpick: null, onswipe: null, rest: () => swipe.reset(), asked: null }; return api;
 }
 globalThis.createSheet = createSheet;
 globalThis.Sheet = { xml, keyOf: L.keyOf, load, split, tuplets, timeOf };
