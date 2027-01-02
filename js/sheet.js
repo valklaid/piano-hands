@@ -95,7 +95,7 @@ function createSheet(box) {
     }
     cache.delete(key); cache.set(key, page); while (cache.size > KEEP) cache.delete(cache.keys().next().value);
     if (me !== asked) return; if (line) box.parentElement.style.setProperty('--want', `${page.want}px`); const same = now === page; if (now && !same) { light(now, []); now.signs.replaceChildren(); } now = page; now.stage = stage; page.root.dataset.stage = stage; if (box.firstChild !== page.root || box.childNodes.length > 1) box.replaceChildren(page.root); page.root.style.display = '';
-    if (!same) { beat = null; marks = []; box.scrollTo(0, 0); foot(page); paint(page, marks); } if (beat === null) page.bar.hidden = true; return true;
+    if (!same) { swipe.reset(); beat = null; marks = []; box.scrollTo(0, 0); foot(page); paint(page, marks); } if (beat === null) page.bar.hidden = true; return true;
   }
 
   async function draw(song, part, text, line, scale, width, stale) {
@@ -280,7 +280,7 @@ function createSheet(box) {
     const s = mine[mine[l].t <= b ? l : 0];
     if (p.spot === s && p.shown === p.stage && !p.bar.hidden) return; p.spot = s; p.shown = p.stage;
     const y = p.systems[s.sys], w = Math.max(30, s.w + 14), top = p.stage === 'left' && y.mid ? y.mid : y.top, bottom = p.stage === 'right' && y.mid ? y.mid : y.bottom; // only the staff of the hand that plays
-    follow(p, s, y);
+    if (!swipe.on) follow(p, s, y); // while it is dragged, the paper belongs to the finger
     Object.assign(p.bar.style, { transform: `translate(${s.x - w / 2}px,${top}px)`, width: `${w}px`, height: `${bottom - top}px` }); p.bar.hidden = false;
   }
   function follow(p, s, y) {
@@ -321,13 +321,18 @@ function createSheet(box) {
   const flag = list => { flags = list; if (now) paint(now, marks); }, pedal = (list, words = '') => { spans = list; hint = words; if (now) foot(now); };
   // Lays the music out again after the box has changed size; quick if nothing changed.
   async function size() { if (!api.asked) return; const t = beat; if (!await show(...api.asked)) return; if (last.length) mark(last); if (beat === null && t !== null) at(t); }
-  const clear = () => { asked++; now = null; beat = null; last = marks = []; api.asked = null; cache.clear(); box.replaceChildren(); };
+  const clear = () => { swipe.reset(); asked++; now = null; beat = null; last = marks = []; api.asked = null; cache.clear(); box.replaceChildren(); };
 
   box.addEventListener('click', e => {
     if (!now || !api.onpick) return; const r = now.paper.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, least = 44;
     for (const h of now.heads) { if (!inStage(now, h)) continue; const far = Math.hypot(h.x - x, (h.y - y) * 0.6); if (far < least) { least = far; best = h; } } if (best) api.onpick(best.t);
   });
-  const api = { show, at, size, clear, mark, flag, pedal, onpick: null, asked: null }; return api;
+  // Dragging one line of music sideways moves the song: see js/swipe.js. onswipe: { start(), move(t), end(t), edge(side, far), turn(side) }, where t is a beat.
+  const mine = () => now.stage === 'both' ? now.spots : now.only?.stage === now.stage ? now.only.spots : [], swipe = Swipe.add(box, {
+    view: () => { if (!now?.line || !api.onswipe) return null; const list = mine(); return { root: now.root, xs: list.map(s => s.x), k: Math.max(0, list.indexOf(now.spot)) }; }, still: () => calm.matches,
+    start: () => api.onswipe.start(), move: k => api.onswipe.move(mine()[k].t), end: k => api.onswipe.end(mine()[k].t), edge: (side, far) => api.onswipe?.edge(side, far), turn: side => api.onswipe.turn(side),
+  });
+  const api = { show, at, size, clear, mark, flag, pedal, onpick: null, onswipe: null, asked: null }; return api;
 }
 globalThis.createSheet = createSheet;
 globalThis.Sheet = { xml, keyOf: L.keyOf, load, split, tuplets, timeOf };

@@ -109,14 +109,14 @@ const hearing = () => ears && saved.wait; // Play is "Hear it" then: the app pla
 const here = () => at.mode === 'step' ? i : pos < 0 ? -1 : L.stepAt(list, pos);
 const learned = () => { if (range || playing && hearing()) return; L.mark(saved, song.id, at); save(); };
 // Go straight to a note. While playing, the music carries on from there; otherwise it sounds once and waits.
-function goTo(n) {
-  if (judge && paced() && n === here() + 1 && !judge.done) return judge.skip(); // Next is Skip while the app waits for a note
+function goTo(n, swiped) { // swiped: the sheet was dragged there, so nothing counts as learned
+  if (!swiped && judge && paced() && n === here() + 1 && !judge.done) return judge.skip(); // Next is Skip while the app waits for a note
   ended = false; n = Math.max(-1, Math.min(list.length - 1, n)); Sound.start();
   const from = here(), span = n > 0 && L.pedalSpan(part(), list[n].t); // stepping on under the same pedal lets the notes ring together
   if (playing || !(pedalOn() && span && n === from + 1 && list[from].t >= span[0] - 1e-6)) Sound.stop();
   finished = false; strike = playing ? 0 : 0.26; i = n; if (playing) cue = Math.max(0, n); // judge from the note jumped to
   pos = n < 0 ? (at.mode === 'loop' ? -L.countIn(part()) : 0) : list[n].t; sent = pos - 1e-3; zero = null; early = -1e9; join = true;
-  if (n >= 0 && !playing) { if (!ears) sound(list[n]); if (at.mode === 'step' && n === list.length - 1 && !ears) learned(); }
+  if (n >= 0 && !playing) { if (!ears) sound(list[n]); if (at.mode === 'step' && n === list.length - 1 && !ears && !swiped) learned(); }
   judged = ''; draw();
 }
 const hues = (text, [right, left]) => { const l = text.toLowerCase(), out = []; let at = 0; for (;;) { const [i, w, side] = [[right, 'r'], [left, 'l']].map(([w, s]) => [l.indexOf(w.toLowerCase(), at), w, s]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0])[0] || []; if (i === undefined) break; out.push(text.slice(at, i), el('b', { className: side, textContent: text.slice(i, i + w.length) })); at = i + w.length; } out.push(text.slice(at)); return out.filter(Boolean); };
@@ -159,6 +159,15 @@ const sheet = createSheet($('sheet')), VIEWS = [['with', 'Hands and sheet'], ['o
 // On its own the sheet shows the whole song, so a beat on the paper is this much later than a beat of the part.
 const offset = () => saved.sheet === 'only' ? song.whole.bars[part().from - 1] || 0 : 0;
 sheet.onpick = t => { const b = t - offset(); if (b >= part().beats - 1e-6 || b < -1e-6) { open({ part: song.parts.length > 1 ? song.parts.length : 0, stage: at.stage, mode: at.mode }); jump(t); } else jump(b); }; new ResizeObserver(() => { if (song) sheet.size().catch(() => {}); }).observe($('sheet'));
+// Dragging the sheet sideways takes the hands, the keys and the marker along. Pulled far past the end, it opens the part next to this one.
+const beside = side => { const n = at.part + side; return !range && side && at.part < song.parts.length && n >= 0 && n < song.parts.length ? n : -1; };
+sheet.onswipe = {
+  start() { if (playing || waiting) toggle(false); ended = true; if (finished) { finished = false; draw(); } }, // nothing is judged while the paper moves
+  move(t) { const n = L.stepAt(list, t); if (n < 0 || n === here()) return; Sound.stop(); i = n; pos = list[n].t; sent = pos - 1e-3; strike = 0; draw(); },
+  end: t => goTo(Math.max(0, L.stepAt(list, t)), true),
+  edge(side, far) { const n = beside(side), e = $('beside'); e.hidden = n < 0; if (n < 0) return false; if (e.part !== n) { e.part = n; e.textContent = `Part ${n + 1}`; } e.className = `${side < 0 ? 'before' : 'after'}${far ? ' far' : ''}`; return true; },
+  turn(side) { const part = beside(side); if (part < 0) return; open({ ...at, part }); if (side < 0) goTo(list.length - 1, true); },
+};
 function score() {
   const v = song ? saved.sheet : ''; document.body.dataset.sheet = v; $('sheetbox').hidden = !v; $('sheetbox').setAttribute('role', v === 'only' ? 'main' : 'region'); $('sheetbtn').textContent = v === 'only' ? 'Show hands' : 'Full screen';
   (v === 'only' ? $('sheetbox') : $('stage')).append($('count')); (v === 'only' ? $('sheetbox') : $('say')).append($('heard')); if (v === 'only') $('sheetbox').append($('sheetedit'), $('sheetbtn')); else { if (phone.matches) $('say').append($('sheetedit'), $('sheetbtn')); else $('tools').prepend($('sheetedit'), $('sheetbtn')); } if (!phone.matches) $(v === 'only' ? 'sheetbox' : 'say').append($('listen')); else if ($('listen').parentNode !== $('tools')) $('tools').prepend($('listen')); if (!v) return sheet.clear(); signs();
