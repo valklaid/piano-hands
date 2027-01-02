@@ -65,7 +65,8 @@ async function mend() {
 
 /* ---------- reading ---------- */
 const nameOf = f => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'My sheet music';
-const isXml = f => /\.(musicxml|mxl|xml)$/i.test(f.name) || /musicxml/.test(f.type), isPicture = f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name);
+const isMidi = f => /\.(mid|midi|kar)$/i.test(f.name) || /\bmidi?$/.test(f.type);
+const isXml = f => /\.(musicxml|mxl|xml)$/i.test(f.name) || /musicxml/.test(f.type) || isMidi(f), isPicture = f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name);
 const isPdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf', vague = n => /^(image|img|screenshot|photo|scan|pasted|dsc|pxl|untitled|document|download)?[\s\d._()-]*$/i.test(n.replace(/\.[^.]+$/, '')) || /^(image|img|screenshot|photo|scan|pasted|dsc|pxl)(?![a-z])/i.test(n);
 const paint = () => new Promise(r => setTimeout(r, 30));
 let pdfs = []; const shut = () => { for (const p of pdfs) p.close(); pdfs = []; };
@@ -74,7 +75,7 @@ async function take(files) {
   files = [...files]; if (!files.length || job || filing) return; // one at a time
   const xml = files.filter(isXml), rest = files.filter(f => isPdf(f) || isPicture(f)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   if (xml.length) return shut(), readXml(xml[0], files.length - 1);
-  if (!rest.length) return fail(files.some(f => /\.(mscz|mid|midi|sib|musx?)$/i.test(f.name)) ? 'That kind of file can’t be read here. In your music program, choose Export, then MusicXML or PDF, and add that file.' : 'That file isn’t sheet music this app can read. Use a MusicXML file, a PDF, or a picture (PNG or JPG).');
+  if (!rest.length) return fail(files.some(f => /\.(mscz|sib|musx?)$/i.test(f.name)) ? 'That kind of file can’t be read here. In your music program, choose Export, then MusicXML or PDF, and add that file.' : 'That file isn’t sheet music this app can read. Use a MusicXML or MIDI file, a PDF, or a picture (PNG or JPG).');
   const named = rest.find(f => !vague(f.name)), title = over ? over.raw.title : named && (rest.length === 1 || isPdf(named)) ? nameOf(named) : 'My sheet music', list = []; shut();
   filing = true; try {
     if (rest.some(isPdf)) { view('busy'); say('Opening the PDF…', 0.01); await paint(); }
@@ -108,8 +109,8 @@ function again(id) {
 async function readXml(file, others) {
   filing = true; view('busy'); say('Reading the file…', 0.3); await paint();
   try {
-    const raw = await MusicXML.read(await file.arrayBuffer()); if (!raw.title || /^untitled/i.test(raw.title)) raw.title = nameOf(file); say('Choosing fingers…', 0.6); await paint();
-    const rec = Library.make(swap({ ...fresh(raw.title), raw, looked: true, ...(file.size < 3e7 ? { file: { name: file.name, blob: file } } : {}) }), App.hand()); await keep(rec); if (others) rec.made.warnings.push('Only the first MusicXML file was read. Add the others one at a time.');
+    const raw = isMidi(file) ? MidiFile.read(await file.arrayBuffer(), nameOf(file)) : await MusicXML.read(await file.arrayBuffer()); if (!raw.title || /^untitled/i.test(raw.title)) raw.title = nameOf(file); say('Choosing fingers…', 0.6); await paint();
+    const rec = Library.make(swap({ ...fresh(raw.title), raw, looked: true, ...(file.size < 3e7 ? { file: { name: file.name, blob: file } } : {}) }), App.hand()); await keep(rec); if (others) rec.made.warnings.push('Only the first file was read. Add the others one at a time.');
     done(rec);
   } catch (e) { console.error(e); fail(e.message || 'That file could not be read.'); } finally { filing = false; }
 }

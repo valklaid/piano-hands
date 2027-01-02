@@ -1,11 +1,11 @@
 // The lesson screen: ties songs, hands, sound and saved progress together.
 {
-const L = Lesson, $ = id => document.getElementById(id), KEY = 'piano-hands';
+const L = Lesson, $ = id => document.getElementById(id), KEY = People.key; // everyone who learns here has their own progress (js/people.js)
 let tall = 0; const roomy = () => { tall = 0; $('say').style.minHeight = ''; };
 const songs = [...SONGS, ...Course.SONGS].map(s => L.compile(s));
 const still = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:640px),(max-height:480px)'); // the same sizes as phone.css
 const sideways = matchMedia('(max-height:480px) and (min-width:560px)'); // as in phone.css: buttons at the two sides, and Listen, Practice and Sound behind the three dots
-const store = { get() { try { return localStorage.getItem(KEY); } catch { store.lost = true; return null; } }, set(v) { try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
+const store = { get() { try { return localStorage.getItem(KEY); } catch { store.lost = true; return null; } }, set(v) { if (store.shut) return; try { localStorage.setItem(KEY, v); store.lost = false; } catch { store.lost = true; } } };
 const saved = L.loadProgress(store.get()); Names.set(saved.names); globalThis.SightToday?.(saved);
 const save = () => store.set(JSON.stringify(saved));
 // The learner's own names for songs that come with the app. Without one, the song has its own name again.
@@ -13,8 +13,8 @@ const PRINTED = new Map(songs.map(s => [s.id, [Object.getOwnPropertyDescriptor(s
 function retitle(id) { const s = songs.find(s => s.id === id), was = PRINTED.get(id); if (!s || !was) return; const name = saved.titles[id]; Object.defineProperty(s, 'title', name ? { value: name, enumerable: true, configurable: true, writable: true } : was[0]); s.named = name || was[1]; }
 for (const id of Object.keys(saved.titles)) retitle(id);
 // The app is open in another tab too, and that one has just saved: carry on from there, so neither wipes out the other. With a song open only the progress is taken, so nothing on the screen changes under the learner's hands; other note names wait for the next place (drawPlace).
-addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const got = L.loadProgress(e.newValue);
-  for (const k of song || course ? ['names', 'songs', 'at', 'last', 'stars', 'likes', 'titles', 'hidden', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about'] : Object.keys(got)) saved[k] = got[k];
+addEventListener('storage', e => { if (e.key === People.LIST) { if (!People.list.some(p => p.id === People.id)) { store.shut = true; Hello.quiet(); return location.reload(); } if (!song && !course && ['home', 'settings'].includes(place) && !document.querySelector('dialog[open]')) drawPlace(); } if (e.key !== KEY || !e.newValue) return; const got = L.loadProgress(e.newValue);
+  for (const k of song || course ? ['names', 'songs', 'at', 'last', 'stars', 'likes', 'titles', 'hidden', 'days', 'goals', 'goal', 'course', 'speeds', 'welcome', 'about', 'slips', 'recall', 'ready', 'ear', 'fit', 'rest', 'climb', 'fade', 'known'] : Object.keys(got)) saved[k] = got[k];
   for (const id of PRINTED.keys()) retitle(id); globalThis.SightToday?.(saved); if (song || course) return;
   dress(); handBtn(); stage3d?.setHand(saved.hand); Sound.mute(saved.mute); if (place !== 'welcome' && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) drawPlace();
 });
@@ -43,6 +43,13 @@ let loaded = 1, missing = 0, waiting = false; // piano recordings for this song
 const COUNTS = { 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const secs = b => L.secondsAt(part(), b) / speedNow(), toBeat = s => L.beatAt(part(), s * speedNow());
 
+// "Made for your hand": the same song with only its too wide chords changed (js/fit-hand.js). The written notes are never touched, so one press brings them back.
+const fits = new WeakMap();
+function fitted(s) {
+  if (!s || !saved.fit[s.id]) return s; const had = fits.get(s); if (had?.hand === saved.hand) return had.song;
+  const made = FitHand.make(s, saved.hand), song = L.compile({ ...s, title: s.named, notes: made.notes, bars: s.count }); song.level = s.level; song.fit = made.changes.length; fits.set(s, { hand: saved.hand, song }); return song;
+}
+function refit() { const k = i, s = songs.find(s => s.id === song?.id), now = fitted(s); if (!s || now === song) return; if (playing || waiting) toggle(false); const old = at, bars = range; song = now; if (bars) range = { ...bars, part: song.cut(bars.from, bars.to + 1) }; loadPiano(); open(old, true); if (at.mode === 'step' && k >= 0 && list.length) { i = Math.min(k, list.length - 1); pos = list[i].t; draw(); } }
 /* ---------- moving about ---------- */
 // The hands sit in a card on Home and in the welcome (.slot), and between the words and the buttons in a lesson.
 const park = () => { if (stageBox.nextElementSibling !== $('place')) $('place').before(stageBox); }, stageBox = $('stage');
@@ -50,10 +57,10 @@ const hearNotes = () => { Sound.start(); Sound.load(Welcome.HEAR); }; // all tog
 let noted = 0; // the last note played in the welcome
 const visit = id => { if (location.hash.slice(1) === id) show(id); else location.hash = id; };
 function show(id) {
-  if (song) settle(); for (const d of ['handbox', 'helpbox']) if ($(d).open) $(d).close(); $('whybox')?.close();
-  LessonView.stop(); Welcome.stop(); Sound.stop(); playing = false; finished = false; before = null; panel(null); course = /^learn-/.test(id) ? id.slice(6) : '';
-  song = songs.find(s => s.id === id) || null; if (!song) deaf(); waiting = false; range = null; demoPedal = true; outcome = '';
-  if (!song) { place = course ? 'learn' : Welcome.isNew(saved) ? 'welcome' : { songs: 'songs', learn: 'learn', options: 'settings' }[id] || 'home'; home = place === 'learn' ? '#learn' : '#songs'; }
+  if (song) settle(); for (const d of ['handbox', 'helpbox']) if ($(d).open) $(d).close(); $('whybox')?.close(); if (!/^(home)?$/.test(id || '')) Hello.close(); for (const d of document.querySelectorAll('dialog.ear,dialog.bus,#printbox')) d.close();
+  played = 0; playedId = ''; LessonView.stop(); Welcome.stop(); Sound.stop(); playing = false; finished = false; before = null; panel(null); course = /^learn-/.test(id) ? id.slice(6) : '';
+  Takes.stop(); takes.hush(); rest = ''; held = false; song = fitted(songs.find(s => s.id === id)) || null; if (!song) deaf(); waiting = false; range = null; demoPedal = true; outcome = '';
+  if (!song) { climb = null; $('climb').hidden = $('slipend').hidden = true; place = course ? 'learn' : Welcome.isNew(saved) ? 'welcome' : { songs: 'songs', learn: 'learn', options: 'settings' }[id] || 'home'; home = place === 'learn' ? '#learn' : '#songs'; }
   song ? stageBox.setAttribute('role', 'main') : stageBox.removeAttribute('role'); park(); document.body.dataset.view = song ? 'lesson' : course && Course.byId(course) ? 'course' : place;
   document.title = song ? `${song.title} · Piano hands` : ['home', 'welcome'].includes(place) ? 'Piano hands' : `${StartMenu.TITLES[place]} · Piano hands`;
   $('title').textContent = song ? song.title : StartMenu.TITLES[place] || ''; $('where').textContent = ''; $('where').hidden = true;
@@ -105,12 +112,14 @@ function sound(step) {
   if (held && Math.abs(held[0] - step.t) < 1e-6) Sound.pedal(true);
   for (const n of step.notes) { const key = Math.max(n.stac ? 0.2 : 0.5, (L.secondsAt(p, n.t + n.d) - L.secondsAt(p, n.t)) * short(n)); Sound.play(n.midi, null, { key, ring: held ? 30 : key, ...touch(n, step.notes) }); }
 }
-const hearing = () => ears && saved.wait; // Play is "Hear it" then: the app plays, the learner listens
+// Does the app wait for the right note? Not in a loop that climbs: that one keeps time.
+const waits = () => saved.wait && !(saved.climb && song && at?.mode === 'loop');
+const hearing = () => ears && waits(); // Play is "Hear it" then: the app plays, the learner listens
 const here = () => at.mode === 'step' ? i : pos < 0 ? -1 : L.stepAt(list, pos);
-const learned = () => { if (range || playing && hearing()) return; L.mark(saved, song.id, at); save(); };
+const learned = () => { if (range || playing && hearing()) return; const day = Today.dayOf(); if (saved.ready[song.id] && saved.ready[song.id].day !== day) Today.plan(saved, [song], day); L.mark(saved, song.id, at); Today.did(saved, song, at, Today.dayOf()); save(); };
 // Go straight to a note. While playing, the music carries on from there; otherwise it sounds once and waits.
 function goTo(n, swiped) { // swiped: the sheet was dragged there, so nothing counts as learned
-  if (!swiped) sheet.rest(); if (!swiped && judge && paced() && n === here() + 1 && !judge.done) return judge.skip(); // Next is Skip while the app waits for a note
+  if (!swiped) sheet.rest(); if (!swiped && judge && paced() && n === here() + 1 && !judge.done) { fades(list[here()]?.notes.map(n => n.id) || [], 'missed'); return judge.skip(); } // Next is Skip while the app waits for a note
   ended = false; n = Math.max(-1, Math.min(list.length - 1, n)); Sound.start();
   const from = here(), span = n > 0 && L.pedalSpan(part(), list[n].t); // stepping on under the same pedal lets the notes ring together
   if (playing || !(pedalOn() && span && n === from + 1 && list[from].t >= span[0] - 1e-6)) Sound.stop();
@@ -127,12 +136,14 @@ const current = () => song || songs.find(s => s.id === 'ode-to-joy');
 /* ---------- drawing the controls ---------- */
 const named = () => { Names.page(); Tongue.set(Tongue.now); };
 function drawPlace() {
+  const dated = JSON.stringify([saved.ready, saved.recall]);
   if (Names.style !== saved.names) { Names.set(saved.names); named(); }
   const last = songs.find(s => s.id === saved.last);
   const info = { keyAt: stage3d?.keyAt, flat: !stage3d, dock: () => { const slot = $('place').querySelector('.slot'); slot ? slot.append(stageBox) : park(); stage3d?.snap(); },
     songs: [...songs].sort((a, b) => L.LEVELS.indexOf(a.level) - L.LEVELS.indexOf(b.level) || !!b.mine - !!a.mine || (a.mine ? (a.id < b.id) - (a.id > b.id) : 0)), last, now: new Date(), warmups: songs.filter(s => s.warmup), handName: HandTypes.typeOf(saved.hand).name, saved,
-    resume: last ? L.resumeText(saved, last) : '', started: s => !!saved.at[s.id], doneIn: s => L.partsDone(saved, s), partDone: (s, p) => L.partDone(saved, s, p),
-  }, redo = () => { save(); drawPlace(); }, go = {
+    resume: last ? L.resumeText(saved, last) : '', started: s => !!saved.at[s.id], people: People.list, plan: place === 'home' && Today.plan(saved, songs, Today.dayOf()), due: Recall.due(songs, saved, Today.dayOf())[0]?.id, doneIn: s => L.partsDone(saved, s), partDone: (s, p) => L.partDone(saved, s, p),
+  }; if (JSON.stringify([saved.ready, saved.recall]) !== dated) save(); // today’s list and the first dates of old songs
+  const redo = () => { save(); drawPlace(); }, go = {
     redraw: drawPlace, finish: id => { saved.welcome = true; save(); visit(id); }, names: v => { Welcome.put(saved, 'names', v); save(); named(); drawPlace(); }, language: async code => { if (await Languages.use(code) !== code) return false; saved.lang = code; save(); drawPlace(); document.getElementById('language')?.focus({ preventScroll: true }); return true; }, keep: k => { save(); if (k === 'names') named(); if (k === 'hand' || k === 'gender') { stage3d?.setHand(saved.hand); stage3d?.snap(); handBtn(); } }, ready: hearNotes,
     note: m => { const mine = ++noted, since = performance.now(); Sound.start(); Sound.load(Welcome.HEAR).then(() => { if (mine === noted && place === 'welcome' && !song && performance.now() - since < 700) Sound.play(m, null, { key: 0.6, ring: 0.6 }); }); }, // a recording that comes too late stays silent
     mute: () => { saved.mute = !saved.mute; Sound.mute(saved.mute); redo(); }, volume: (k, v) => { const e = document.querySelector(`#soundbox [data-vol=${k}]`); e.value = v; e.oninput(); },
@@ -144,15 +155,33 @@ function drawPlace() {
     like: id => { if (saved.likes[id]) delete saved.likes[id]; else saved.likes[id] = 1; redo(); },
     look: v => { saved.look = v; save(); dress(); drawPlace(); }, safe: v => { Colours.setSafe(saved, v); save(); dress(); drawPlace(); },
     lesson: id => { location.hash = `learn-${id}`; }, learn: () => { location.hash = 'learn'; }, done: id => { saved.course[id] = 'done'; save(); }, skip: id => { saved.course[id] = 'skipped'; course ? save() : redo(); },
-    goal: n => { Rewards.setGoal(saved, n); redo(); }, remind: r => { saved.remind = r; save(); }, download };
+    goal: n => { Rewards.setGoal(saved, n); redo(); }, remind: r => { saved.remind = r; save(); }, download, people, backup,
+    date: id => { const s = songs.find(s => s.id === id), now = new Date(), at = n => Today.dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12)); ReadyView.ask({ id, title: s.title, date: saved.ready[id]?.date || '', min: at(1), max: at(365) }, { ok: d => { Ready.set(saved, s, d, at(0)); redo(); }, drop: () => { Ready.drop(saved, id); redo(); } }); }, bus: id => { const s = songs.find(s => s.id === id), to = L.placeIn(saved, s); bus(s, s.parts[to.part] || s.whole, to.stage); }, print: id => { const s = songs.find(s => s.id === id); if (s) PrintView.open(s, download, saved.letters); }, ear: level => earTrain(level), rest: () => { saved.rest = !saved.rest; redo(); }, undate: id => { Ready.drop(saved, id); redo(); } };
   park(); course ? LessonView.show($('place'), course, info, go) : place === 'welcome' ? Welcome.draw($('place'), info, go) : StartMenu.draw(place, $('place'), info, go);
   if (!course) $('place').querySelector('.slot')?.append(stageBox);
   if (store.lost && !course && place !== 'welcome') $('place').prepend(el('p', { className: 'hint', textContent: 'This browser can’t keep your progress right now. It may be a private window, or its storage is full.' }));
 }
 // Hands the learner a file: through Claude where the page runs there, otherwise as an ordinary download. Resolves to false if it wasn't saved.
+// Another person: the app opens again with their progress. Nothing of the one before is saved after that.
+const swap = id => { save(); if (!People.use(id)) return false; store.shut = true; location.hash = 'home'; Hello.quiet(); location.reload(); };
+const people = {
+  use: swap, add: name => { const p = People.add(name, { lang: Tongue.now, look: saved.look }); if (p) swap(p.id); return !!p; }, rename: (id, name) => { const ok = People.rename(id, name); drawPlace(); return ok; },
+  remove: async id => { const own = id === People.id; if (own) store.shut = true; const next = People.remove(id); if (next) await Promise.race([Takes.wipe(t => t.who === id).catch(() => {}), new Promise(r => setTimeout(r, 3000))]); // before the page opens again
+    if (!next) { store.shut = false; return false; } if (own) { location.hash = 'home'; Hello.quiet(); location.reload(); } else drawPlace(); return true; },
+};
+const savedOf = id => id === People.id ? saved : L.loadProgress(People.progress(id));
+const backup = {
+  here: () => People.list.map(p => ({ ...p, saved: savedOf(p.id) })),
+  save: async () => download(Backup.nameOf(), await Backup.make(backup.here(), await Library.all())),
+  read: async file => Backup.read(await file.text(), rec => { const fresh = structuredClone({ raw: rec.raw }); Library.make(fresh, saved.hand); if (!rec.made) Object.assign(rec, fresh); L.compile({ ...rec.made, id: rec.id }); }),
+  // Songs first: if the device is full, no one's progress points at a song that isn't there. A song that is here already stays as it is.
+  bring: async (got, choices) => { const have = new Set([...songs, ...(await Library.all())].map(r => r.id)); let wrote = 0; for (const rec of got.songs) if (!have.has(rec.id)) { have.add(rec.id); try { await Library.put(rec); } catch (e) { console.error(e); return { error: true }; } }
+    save(); for (const [p, to] of choices) { if (!to) continue; const ok = to === 'new' ? People.add(p.name, p.saved, p.id) : People.keep(to, Backup.merge(savedOf(to), p.saved)); if (ok) wrote++; else if (!wrote) return { error: true }; else break; } // someone is back already: open the app again with them, rather than writing over it
+    store.shut = true; location.hash = 'home'; Hello.quiet(); location.reload(); },
+};
 async function download(filename, data) {
   try { const d = await globalThis.claude?.use?.('downloads'); if (d) { await d.save({ filename, data }); return true; } } catch (e) { console.warn(e); return false; }
-  const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: 'text/calendar' })), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); return true;
+  const a = el('a', { href: URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/calendar' })), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); return true;
 }
 // Sheet music: under the title with the hands below it, or filling the screen.
 const sheet = createSheet($('sheet')), VIEWS = [['with', 'Hands and sheet'], ['only', 'Sheet only']];
@@ -184,6 +213,7 @@ function strip() {
   document.body.dataset.stage = at.stage; document.body.dataset.letters = saved.letters ? 'on' : 'off'; score();
 }
 function signs() {
+  sheet.weak(song.demo || song.warmup ? [] : Slips.weak(saved, song.id));
   const wide = new Set(saved.sheet === 'only' ? song.parts.flatMap(p => HandTypes.tooWide(p, 'both', saved.hand).map(n => n.id)) : HandTypes.tooWide(part(), 'both', saved.hand).map(n => n.id));
   sheet.flag(song.whole.notes.flatMap(n => wide.has(n.id) ? [{ id: n.id, sign: '!', title: 'Too wide for the chosen hand' }] : []));
   sheet.pedal(pedalOn() ? (saved.sheet === 'only' ? song.whole : part()).pedal : [], song.guessed ? 'Suggested pedal' : '');
@@ -213,15 +243,18 @@ function draw() {
   $('modenote').textContent = at.mode === 'step' ? 'One note at a time. It waits for you.' : `Counts ${COUNTS[L.counts(p)] || L.counts(p)} beats, then plays the part again and again.`;
   $('barfrom').value = p.from; $('barto').value = p.from + p.bars.length - 1; $('barwhole').hidden = !range; $('barwhole').textContent = partName();
   $('click').setAttribute('aria-pressed', saved.click); $('backing').setAttribute('aria-pressed', saved.backing); $('mute').setAttribute('aria-pressed', !saved.mute);
-  showTempo();
+  climbing(); showTempo();
   picks('speeds', [[0.25, '25%', '25%, quarter speed'], [0.5, '50%', '50%, half speed'], [0.75, '75%', '75%, three-quarter speed'], [1, '100%', '100%, the song\'s own speed']], speedNow(), v => { setSpeed(v); setTimeout(() => speedy(false), still.matches ? 0 : 240); }); // the highlight arrives before the box goes
   const own = Uploads.speedOf(song.id); $('ownspeed').hidden = !own; if (own && document.activeElement !== $('ownbpm')) $('ownbpm').value = own.bpm;
   $('letters').setAttribute('aria-pressed', saved.letters);
+  $('climbon').setAttribute('aria-pressed', !!saved.climb); $('climbnote').textContent = !saved.climb || song.demo ? '' : at.mode !== 'loop' ? 'Choose Loop to use it.' : ears ? 'A clean round goes a step faster. Two rounds with slips go a step back.' : 'Each round goes a step faster. Turn on Listen, and only clean rounds do.';
+  $('fadeon').setAttribute('aria-pressed', saved.fade); earWait(); $('fadenote').textContent = !saved.fade || song.demo ? '' : ears ? 'The hands fade where you play right, and come back where you slip.' : 'Turn on Listen, so the app knows which notes you play right.';
+  $('handsback').hidden = !saved.fade || !Object.keys(saved.known[song.id] || {}).length;
   $('bpmnote').replaceChildren(...(own?.found ? [`${own.found.sure ? '' : 'About '}${own.bpm} BPM, found on `, el('a', { href: own.found.url, target: '_blank', rel: 'noopener', textContent: own.found.site }), '. Type another number if you like.'] : [own ? own.sheet ? own.set ? `${own.bpm} BPM is printed on your sheet${own.more ? ', and it changes speed later' : ''}. Type another number if you like.` : `${own.bpm} BPM looks like the speed printed on your sheet. Type another number if it isn’t.` : own.set ? 'You chose what 100% means.' : own.seeking ? 'Looking up how fast this song goes…' : `${own.none ? 'The web gave no clear answer' : 'The sheet doesn’t say how fast this song goes'}, so 100% is a guess: ${own.bpm} BPM. Type the real speed if you know it.` : p.tempo.length > 1 ? 'This song changes speed. All its speeds move together.' : `The song's own speed is ${L.bpmAt(p, 0, 1)} BPM.`]));
   const guess = own && !own.set && !own.seeking; $('bpmfind').hidden = !guess || own.off; $('bpmfind').textContent = own?.none ? 'Look again' : 'Look up the speed'; $('bpmweb').hidden = !guess || !(own.off || own.none) || !BpmLookup.worth(own.title); if (guess) $('bpmweb').href = BpmLookup.searchUrl(own.title);
   $('pedal').setAttribute('aria-pressed', pedalOn());
 
-  let text, tip = '';
+  weakCard(); let text, tip = '';
   if (finished) { text = `You reached the end of ${song.title}.`; if (!song.warmup && !song.demo) tip = saved.stars[song.id] ? `Your best so far: ${saved.stars[song.id]} of 3 stars.` : outcome || (used ? 'Play the whole song, first note to last, while the app listens to earn stars.' : Rewards.why(null)); }
   else if (at.mode === 'step') {
     text = i < 0 ? L.placeText(p, at.stage) : L.describe(step);
@@ -233,14 +266,17 @@ function draw() {
   }
   if (pedalOn() && !finished && !playing) tip = i < 0 && at.mode === 'step' ? `${song.guessed ? 'Your file has no pedal marks, so the app suggests when to press.' : tip} Use the pedal on the right, with your right foot.`.trim() : step ? L.pedalText(p, step.t) : tip;
   else if (own && !own.set && i < 0 && at.mode === 'step' && !finished) tip = own.seeking ? 'Looking up how fast this song goes…' : `This sheet doesn’t say how fast to play, so ${own.bpm} BPM is a guess. You can change it under Practice.`;
-  const shown = step && (at.mode === 'step' || !playing), due = finished ? null : shown ? step : i < 0 && at.mode === 'step' ? list[0] : null; words(due, !shown, text, finished ? '' : reachShort(p, shown ? step : null));
+  const shown = step && (at.mode === 'step' || !playing), due = finished ? null : shown ? step : i < 0 && at.mode === 'step' ? list[0] : null; words(due, !shown, text, rest ? 'Time to rest your hands' : finished ? '' : reachShort(p, shown ? step : null));
+  if (song.fit && i < 0 && !playing && !finished) tip = 'Wide chords are changed to fit your hand. The tune is the same.';
   const reach = !finished && reachText(p, step && !playing ? step : null); if (reach) tip = `${reach} ${step ? tip : ''}`.trim();
   if (loaded < 1 && !waiting && i >= 0 && !saved.mute && !reach) tip = 'The piano sound is still loading.';
   if (missing && !saved.mute) tip = 'Some piano recordings didn\'t load. Check your connection, then reload the page.';
+  if (rest) tip = rest === 'time' ? 'You have been playing for 20 minutes. Let your hands rest for a few minutes.' : 'Your hands have stretched a lot. Shake them loose and rest for a minute.';
   $('caption').parentElement.ariaLive = playing ? 'off' : 'polite'; // a screen reader must not talk over the music
   const spoken = Tongue.say(text), sides = Tongue.now !== 'en' && ['right hand', 'left hand'].map(w => Tongue.say(w)); // the words for a hand are in its colour
   if ($('caption').textContent !== spoken) $('caption').replaceChildren(...(sides ? hues(spoken, sides) : text.split(/((?:right|left)(?= fingers? | \w+ ?\w* \()|\b(?:right|left)(?= ?:)|\b(?:right|left) hand\b)/i).map((s, k) => k % 2 ? el('b', { className: s[0].toLowerCase(), textContent: s }) : s)));
   if ($('tip').textContent !== tip) $('tip').textContent = tip; $('tip').hidden = !tip;
+  whyBtn(p, shown && at.mode === 'step' && !playing && !finished ? step : null);
   const say = $('say'); if (here() < 0) roomy(); else if (say.offsetHeight > tall) say.style.minHeight = (tall = say.offsetHeight) + 'px'; // the words keep the room they once needed, so the hands below don't jump from note to note
 
   checkBtn();
@@ -249,12 +285,33 @@ function draw() {
   const ready = finished || (loop ? passes > 0 && !(busy && n > 0) : last && !playing && !busy);
   const had = document.activeElement;
   $('prev').hidden = play.hidden = finished; $('again').hidden = !finished; const up = faster(); $('again').textContent = up ? `Again at ${L.percent(up)}` : 'Play it again'; $('prev').disabled = busy ? n < 1 : n < 0;
-  const hear = ears && saved.wait;
+  const hear = hearing();
   const face = waiting ? `Loading ${Math.round(loaded * 100)}%` : (playing ? PAUSE : PLAY) + `<span>${playing ? 'Pause' : hear ? 'Hear it' : 'Play'}</span>`; if (play.face !== face) play.innerHTML = play.face = face; play.ariaLabel = playing ? 'Pause' : hear ? 'Hear it' : 'Play';
   next.hidden = finished || ready && !busy; if (ready && busy) $('prev').hidden = true; next.disabled = n >= list.length - (judge && paced() && !judge.done ? 0 : 1); next.firstChild.textContent = judge && paced() ? 'Skip' : 'Next';
   on.hidden = !ready; on.textContent = finished ? 'Choose another song' : name || 'Finish song';
   const run = loop || playing; on.className = ready ? 'lead' : ''; play.className = run && !ready ? 'lead' : ''; next.className = run ? '' : 'lead'; $('prev').className = '';
   if (had?.parentElement === $('go') && (had.disabled || had.hidden)) [on, next, play].find(b => !b.hidden && !b.disabled)?.focus({ preventScroll: true }); // a button that goes away hands the keyboard to the next one
+}
+// "Why this finger?": a quiet button under the words in Step mode. Pressing it puts the reason in its place, for this note only.
+const handSteps = new WeakMap(); let whyAt = null;
+function reasons(p, step) {
+  let by = handSteps.get(p); if (!by) handSteps.set(p, by = Object.fromEntries(L.HANDS.map(h => [h, L.steps(p, h)])));
+  return L.HANDS.map(hand => { const notes = step.notes.filter(n => n.hand === hand); if (!notes.length) return null; const k = by[hand].findIndex(s => Math.abs(s.t - step.t) < 1e-6); if (k < 0) return null; for (const n of notes) { const r = WhyFinger.of(by[hand], k, n, saved.hand); if (r) return { hand, say: r.say }; } return null; }).filter(Boolean);
+}
+function whyBtn(p, step) {
+  const b = $('why'); if (!step) return fitBtn(b, p); const list = reasons(p, step), key = list.length ? `${at.part} ${step.t} ${at.stage}` : ''; b.hidden = !key; if (!key) return; const on = whyAt === key, face = `${on} ${list.map(r => r.say)}`; b.onclick = () => { whyAt = on ? null : key; draw(); };
+  b.setAttribute('aria-expanded', on); b.ariaLive = on ? 'polite' : 'off'; if (b.face === face) return; b.face = face;
+  b.replaceChildren(...(on ? list.flatMap(r => [...(list.length > 1 ? [el('b', { className: r.hand, textContent: r.hand === 'right' ? 'Right' : 'Left' }), ' '] : []), el('span', { textContent: r.say }), ' ']) : ['Why this finger?']));
+}
+// Before the first note the same button offers to change the chords this hand can't reach, or to put them back.
+const stuck = new WeakMap(); // songs where nothing could be changed for this hand
+function fitBtn(b, p) {
+  const ask = here() < 0 && !playing && !waiting && !finished && !song.demo && !song.warmup && stuck.get(song) !== saved.hand, text = !ask ? '' : song.fit ? 'Put the written notes back' : !saved.fit[song.id] && HandTypes.tooWide(p, at.stage, saved.hand).length ? 'Change them to fit my hand' : '';
+  b.hidden = !text; b.face = text; b.removeAttribute('aria-expanded'); b.ariaLive = 'off'; if (!text) return; if (b.textContent !== text) b.textContent = text;
+  b.onclick = () => {
+    if (song.fit) delete saved.fit[song.id]; else if (FitHand.make(song, saved.hand).changes.length) saved.fit[song.id] = 1; else { stuck.set(song, saved.hand); draw(); tell('', 'These chords can’t change without losing the tune. Roll them from the lowest note up.'); return $('play').focus({ preventScroll: true }); }
+    delete saved.known[song.id]; save(); refit(); (b.hidden ? $('play') : b).focus({ preventScroll: true });
+  };
 }
 // On a phone: one short line, such as "Right 1 2 3 5, hold 6 beats". The full sentence stays for screen readers. A warning about a stretch shows even when the words are hidden.
 function words(step, first, text, warn) {
@@ -263,6 +320,43 @@ function words(step, first, text, warn) {
   if (first && line.length) line.unshift(el('span', {}, el('i', { textContent: 'Get ready' })));
   $('brief').replaceChildren(...(warn ? [el('span', { className: 'warn', textContent: warn })] : []), ...line); $('say').classList.toggle('short', !!line.length); $('say').classList.toggle('empty', !saved.words && !warn && !finished); $('say').classList.toggle('over', finished);
   document.body.dataset.words = saved.words ? 'on' : 'off'; $('words').setAttribute('aria-pressed', saved.words);
+}
+// The bars that go wrong most: at the end of a song over the keys, and always under Practice.
+function weakCard() {
+  const rows = song && !song.demo && !song.warmup ? Slips.weak(saved, song.id) : [], key = JSON.stringify(rows), go = (bar, hand) => { range = { from: bar, to: bar, part: song.cut(bar, bar + 1) }; panel(null); open({ ...at, stage: hand, mode: 'loop' }, true); };
+  for (const [id, on] of [['slipend', finished], ['slipbars', true]]) { const box = $(id), now = on ? key : '[]'; box.hidden = now === '[]'; if (box.now === now) continue; box.now = now; SlipsView.draw(box, on ? rows : [], { onpick: go, reduced: still.matches || id === 'slipbars' }); }
+}
+/* ---------- speed that climbs, and hands that fade ---------- */
+let held = false; // the music waits before the next round until everything heard in this one has counted
+let climb = null; // js/climb.js, while a loop is open and the switch is on
+function climbing() {
+  const on = saved.climb && at.mode === 'loop' && !song.demo, key = on && [song.id, range ? `${range.from}-${range.to}` : at.part, at.stage].join(), box = $('climb');
+  if (!on) climb = null; else if (climb?.key !== key) { climb = Climb.start(key, saved.climb); saved.speeds[song.id] = climb.now; save(); }
+  box.hidden = !climb || finished; if (climb) Climb.draw(box, climb);
+}
+// A round has ended. r: what was heard, or null when the app doesn't listen. A new speed counts the learner in again.
+function climbs(r) {
+  if (!climb) return; const was = climb.now, stop = held; held = false; climb = Climb.next(climb, r); saved.speeds[song.id] = climb.now; save(); if (playing && (stop || climb.now !== was)) { Sound.unqueue(); Sound.fadeMusic(); pos = -L.countIn(part()); sent = pos - 1e-3; zero = null; early = -1e9; join = true; before = null; } draw();
+}
+$('climbon').onclick = () => { saved.climb = saved.climb ? 0 : Math.min(speedNow(), 0.75); if (playing) toggle(false); save(); if (saved.climb && at.mode !== 'loop') open({ ...at, mode: 'loop' }, true); else draw(); };
+$('fadeon').onclick = () => { saved.fade = !saved.fade; save(); draw(); };
+$('handsback').onclick = () => { delete saved.known[song.id]; save(); draw(); $('fadeon').focus({ preventScroll: true }); };
+function fades(ids, state) { // ids: the notes it is about. A note the learner skips counts as a slip.
+  if (!saved.fade || song.demo) return; const known = saved.known[song.id] ||= {}, all = list.flatMap(s => s.notes); if (!['right', 'missed', 'wrong'].includes(state)) return;
+  for (const id of ids) state === 'right' ? Fading.hit(known, id) : Fading.slip(known, all, id); save();
+}
+// How clearly each hand shows: as much as the least known of its notes now, or its next ones, needs.
+function faint(ns, from, to) { const known = saved.fade && song && !song.demo && !finished && saved.known[song.id]; return known ? Object.fromEntries(L.HANDS.map(h => { const mine = ns.filter(n => n.hand === h), q = mine.filter(n => n.t + n.d > from && n.t < to); return [h, Fading.seen(known, q.length ? q : mine.filter(n => n.t >= to).slice(0, 1))]; })) : null; }
+/* ---------- resting the hands ---------- */
+// What the hands did is added up note by note (js/rest-hands.js). It is only said while nothing plays, and never while the learner is busy.
+let tired = Rest.start(0), rest = '', restAt = -2, restT = 0, restOn = 0;
+function resting(dt) {
+  restT += dt; if (!song || song.demo) { if (restT > 3) { Rest.pause(tired, restT); restT = 0; } return; }
+  const k = here(), plays = playing ? pos >= 0 && !hearing() : true; // "Hear it" is the app playing
+  if (k >= 0 && k !== restAt && plays && !finished) { const gap = Math.max(0, restT - 3), took = Math.min(3, restT); if (gap) Rest.pause(tired, gap); const hands = L.HANDS.map(h => list[k].notes.filter(n => n.hand === h)).filter(l => l.length); if (hands.length && rest) { rest = ''; draw(); }
+    hands.forEach((l, i) => { Rest.step(tired, l, saved.hand, took); if (i) { tired.now -= took; tired.play -= took; } }); restT = 0; }
+  restAt = k; if (restT > 3 && restT - 3 > 1) { Rest.pause(tired, restT - 3); restT = 3; restOn += 1; } else if (restT < 1) restOn = 0;
+  if (!rest && saved.rest && !playing && !waiting && (finished || restOn >= 2)) { const d = Rest.due(tired); if (d) { rest = d.why; Rest.rested(tired); draw(); } }
 }
 let gone = 0;
 function wordy(on) { saved.words = on; save(); draw(); clearTimeout(gone); if (on || !$('hush').offsetParent && !sideways.matches) return; $('say').classList.add('bye'); gone = setTimeout(() => $('say').classList.remove('bye'), 2600); } // says for a moment where to find them again
@@ -287,15 +381,15 @@ function reachText(p, step) {
 // ears: 'microphone' or 'cable' while one is on. judge: decides about the notes on screen (js/judge.js). verdicts: what it said, by note id.
 let ears = '', judge = null, judged = '', verdicts = new Map(), before = null, cue = 0; // before: the round that just ended. cue: the first step to judge when playing along
 // The learner sets the pace: the app stays on a note until it is right. With waiting switched off, Play and Loop keep time instead.
-const paced = () => !playing && (at.mode === 'step' || saved.wait);
+const paced = () => !playing && (at.mode === 'step' || waits());
 const nameOf = midi => Names.note(song.whole.notes.find(n => n.midi === midi)?.name || L.letter(midi)); // the song's own name for a black key
 const names = notes => [...new Set(notes.map(n => nameOf(n.midi)))].join(', ');
 function tell(sign, text) { const e = $('heard'); e.hidden = !text; e.className = sign; e.replaceChildren(el('b', { ariaHidden: 'true', textContent: { right: '✓', wrong: '✕', unsure: '?' }[sign] || '' }), text); }
 // Called from draw(): starts a new judge whenever the notes, the hand, the speed or the way of playing changed.
 let ended = false; // a run in Step mode has just ended: its result stays, and nothing new is judged until the learner moves
 function referee() {
-  const on = ears && song && list.length && !finished && !waiting && !ended && !moving && (paced() || playing && !saved.wait), key = on ? [song.id, at.part, range?.from, range?.to, at.stage, at.mode, playing, ears, saved.wait, speedNow()].join() : '';
-  if (ears === 'microphone') Sound.hush(!saved.phones && !(playing && saved.wait)); // "Hear it" may sound: nothing is judged then
+  const on = ears && song && list.length && !finished && !waiting && !ended && !moving && (paced() || playing && !waits()), key = on ? [song.id, at.part, range?.from, range?.to, at.stage, at.mode, playing, ears, waits(), speedNow()].join() : '';
+  if (ears === 'microphone') Sound.hush(!saved.phones && !(playing && waits())); // "Hear it" may sound: nothing is judged then
   if (key === judged) return; judged = key; judge = null; if (!on) return;
   const p = part(), other = at.stage === 'both' ? [] : L.steps(p, at.stage === 'right' ? 'left' : 'right'), wait = !playing;
   if (wait && here() < 0) { i = 0; pos = list[0].t; }
@@ -303,7 +397,7 @@ function referee() {
   for (const s of list.slice(from)) for (const n of s.notes) verdicts.delete(n.id); painted();
   const j = judge = Judge.create({ steps: list, waitFor: wait, source: ears, others: other, time: secs, from }); j.whole = !from; j.t0 = performance.now() / 1000 - secs(pos);
   j.onchange = ({ note, state, step }) => {
-    if (note.id !== undefined) { verdicts.set(note.id, state); painted(); }
+    if (note.id !== undefined) { verdicts.set(note.id, state); painted(); fades([note.id], state); } else if (state === 'wrong' && list[step]) fades(list[step].notes.map(n => n.id), state);
     const left = wait && list[step] ? list[step].notes.filter(n => verdicts.get(n.id) !== 'right') : [], name = nameOf(note.midi);
     if (state === 'right') tell('right', left.length ? `${name} is right. Still to play: ${names(left)}.` : `${name} is right.`);
     else if (state === 'wrong') tell('wrong', left.length ? `That was ${name}. Play ${names(left)}.` : `That was ${name}.`);
@@ -317,8 +411,9 @@ function referee() {
   wait ? ask(from) : pos < 0 && passes === 0 && tell('', 'Play along after the count.');
 }
 function ask(k) { tell('', `Play ${names(list[k].notes)}.`); }
-function result(j) {
-  const r = j.result(); if (!r.checked && !r.unsure) return;
+function result(j, round) {
+  const r = j.result(); if (round && at.mode === 'loop') climbs(r); if (!r.checked && !r.unsure) return;
+  if (!song.demo && !song.warmup) { const heard = j.slips(); if (heard.length) { Slips.add(saved, song.id, heard, Today.dayOf()); save(); sheet.weak(Slips.weak(saved, song.id)); weakCard(); } }
   tell(r.checked && r.share === 1 ? 'right' : '', [r.checked ? `${r.right} of ${r.checked} notes right` : 'No notes checked for sure', r.unsure && `${r.unsure} not sure`, r.skipped && `${r.skipped} skipped`].filter(Boolean).join(', ') + '.');
   if (range || part().beats < song.whole.beats - 1e-6 || song.demo || song.warmup) return; // stars are for a whole song, with every hand it has
   const all = at.stage === L.stagesIn(song.whole).at(-1), n = all ? Rewards.stars(r, j.whole) : null; if (n) { saved.stars[song.id] = Math.max(n, saved.stars[song.id] || 0); save(); }
@@ -326,24 +421,39 @@ function result(j) {
 }
 // A round of playing along has ended. The microphone answers late, so its last notes still count for this round.
 let outcome = '', used = false; // why the last run earned no star; whether the app was listening when the song was finished
-function settle() { const j = before; if (!j) return; before = null; j.at(1e6); result(j); }
-function over(p) { const j = judge; judged = ''; judge = null; cue = 0; if (!j) return; ended = at.mode === 'step'; before = j; const last = list.at(-1), end = performance.now() / 1000; j.end = Math.min(end + 0.45, Math.max(end, last ? j.t0 + secs(last.t) + 0.45 : 0)); if (at.mode === 'loop') j.onchange = null; setTimeout(() => { if (before === j && ears) settle(); }, ears === 'microphone' ? 1360 : 460); } // the new round shows its own signs
+function settle() { const j = before; if (!j) return; before = null; j.at(1e6); result(j, true); }
+function over(p) { const j = judge; judged = ''; judge = null; cue = 0; if (!j) return; ended = at.mode === 'step'; before = j; const last = list.at(-1), end = performance.now() / 1000; j.end = Math.min(end + 0.45, Math.max(end, last ? j.t0 + secs(last.t) + 0.45 : 0)); if (at.mode === 'loop') { held = !!climb && playing; j.onchange = ({ note, state }) => { if (note.id !== undefined) fades([note.id], state); }; } setTimeout(() => { if (before === j && ears) settle(); }, ears === 'microphone' ? 1360 : 460); } // the new round shows its own signs
 const painted = () => { if (song) sheet.mark([...verdicts].map(([id, state]) => ({ id, state }))); }; // signs on the sheet music
+// Practising without a piano (js/bus.js), from a song or from its menu.
+function bus(s, p, stage) {
+  if (playing || waiting) toggle(false); deaf(); panel(null); Sound.start(); Sound.load([...new Set(s.whole.notes.map(n => n.midi))]).catch(() => {});
+  Bus.open({ song: s, part: p, stage, still: still.matches, sound: (n, seconds) => { Sound.start(); Sound.play(n.midi, null, { key: seconds, ring: seconds }); }, onsound: on => Sound.mute(on ? false : saved.mute), onclose: () => { Sound.stop(); Sound.mute(saved.mute); if (!song) return; if (loaded < 1 || s.id !== song.id) loadPiano(); draw(); } });
+}
 const beatOf = (j, t) => toBeat(t - j.t0);
 const judgeAt = t => before && t < before.end ? before : judge;
 let own = 0; // the microphone may still hear the app itself up to this moment
 function heard(midi, t, sure = true) { if (t < own) return; touched = performance.now(); const j = judgeAt(t); if (!j) return; j === judge && paced() ? j.play(midi, undefined, sure) : j.play(midi, beatOf(j, t), sure); }
 function listening(kind) { // kind: 'microphone', 'cable' or '' for off
   const was = ears; ears = kind; judged = ''; ended = false; if (!kind) { settle(); judge = null; verdicts.clear(); tell('', ''); if (song) painted(); }
-  document.body.classList.toggle('hearing', !!kind); $('listen').children[1].textContent = kind ? 'Listening' : 'Listen'; $('listen').classList.toggle('lead', !!kind); $('level').style.scale = '0 1';
+  document.body.classList.toggle('hearing', !!kind); if (!Takes.on) $('listen').children[1].textContent = kind ? 'Listening' : 'Listen'; $('listen').classList.toggle('lead', !!kind); $('level').style.scale = '0 1';
   $('mic').textContent = kind === 'microphone' ? 'Stop listening' : 'Listen with the microphone'; $('cable').textContent = kind === 'cable' ? 'Stop using the cable keyboard' : 'Use a cable keyboard';
   if (song && was !== kind) { if (playing || waiting) toggle(false); if (kind && finished) return open({ ...at }); draw(); } // turned on at the end of a song: from the start, so there is something to hear
 }
-function deaf() { Listen.stop(); Midi.close(); if (ears) listening(''); }
+// "Play by ear" opens over the Learn page. A piano on a cable plays along when the browser already allows it.
+function earTrain(level) {
+  deaf(); Sound.start(); Sound.mute(false); const ready = Sound.load([53, 55, 57, 59, 60, 62, 63, 64, 65, 67, 69, 71, 72]).catch(() => {});
+  const view = EarView.open({ level, saved, ready, still: still.matches, sound: (m, seconds) => { Sound.start(); Sound.play(m, null, { key: seconds, ring: seconds }); }, onchange: save, onclose: () => { over = true; Midi.close(); Sound.stop(); Sound.mute(saved.mute); save(); if (song || course) return; drawPlace(); document.getElementById(`ear-${level}`)?.focus({ preventScroll: true }); } }); let over = false;
+  navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted' && !over) Midi.connect({ onnote: m => view.key(m), onrelease() {}, onstate() {} }); }).catch(() => {});
+}
+function deaf() { Takes.stop(); takes.hush(); Listen.stop(); Midi.close(); if (ears) listening(''); }
+const earWait = () => { $('waitnote').textContent = (song ? waits() : saved.wait) ? 'It stays on a note until you play it, or every note of a chord. Skip is always there.' : 'Loop and Play keep going at the speed you chose. Step still waits for you.'; };
 function earSwitches() {
-  $('waitfor').setAttribute('aria-pressed', saved.wait); $('waitnote').textContent = saved.wait ? 'It stays on a note until you play it, or every note of a chord. Skip is always there.' : 'Loop and Play keep going at the speed you chose. Step still waits for you.';
+  $('waitfor').setAttribute('aria-pressed', saved.wait); earWait();
   $('phones').setAttribute('aria-pressed', saved.phones); $('quiet').textContent = saved.phones ? 'The app may sound while the microphone listens.' : Listen.QUIET; $('accuracy').textContent = Listen.ACCURACY;
 }
+// Recording: the Listen button shows the time and stops it, so the panel can be closed while playing.
+const takes = TakesView($('recbox'), { song: () => song, who: People.id, before: () => { deaf(); if (playing || waiting) toggle(false); },
+  changed: () => { clearInterval(takes.timer); document.body.classList.toggle('recording', Takes.on); const b = $('listen').children[1]; if (!Takes.on) { b.textContent = ears ? 'Listening' : 'Listen'; return; } panel(null); const show = () => { b.textContent = `Stop ${Takes.clock(Takes.secs)}`; }; show(); takes.timer = setInterval(show, 500); } });
 const said = words => { $('earstate').textContent = words; };
 $('mic').onclick = () => {
   if (ears === 'microphone') { deaf(); return said(Listen.WORDS.stopped); } deaf(); Sound.start();
@@ -396,7 +506,7 @@ function showTempo() {
 function speedy(open) { const box = $('tempo'), was = box.classList.contains('open'); if (open === was) return; box.classList.toggle('open', open); $('speedbtn').setAttribute('aria-expanded', open); if (!open && box.contains(document.activeElement)) $('speedbtn').focus({ preventScroll: true }); }
 function more(open) { const box = $('tools'), was = box.classList.contains('open'); if (open === was) return; box.classList.toggle('open', open); $('more').setAttribute('aria-expanded', open); if (!open && box.contains(document.activeElement)) $('more').focus({ preventScroll: true }); }
 for (const [box, button, shut] of [['tempo', 'speedbtn', speedy], ['tools', 'more', more]]) $(box).addEventListener('focusout', e => { const to = e.relatedTarget; if (to && !$(box).contains(to) && to !== $(button) && !(box === 'tools' && $('name').contains(to))) shut(false); }); // tabbing past the last button closes it
-function setSpeed(v) { saved.speeds[song.id] = v; save(); if (playing) { Sound.unqueue(); Sound.fadeMusic(); sent = pos; zero = null; early = -1e9; join = true; } draw(); }
+function setSpeed(v) { if (climb && v !== climb.now) { climb = Climb.move(climb, v); saved.climb = climb.from; } saved.speeds[song.id] = v; save(); if (playing) { Sound.unqueue(); Sound.fadeMusic(); sent = pos; zero = null; early = -1e9; join = true; } draw(); }
 const setBpm = b => setSpeed(L.speedFor(part(), spot(), Math.max(20, Math.min(300, b))));
 // The two panels, Practice and Sound. Only one is open at a time.
 const PANELS = { practice: ['practice', 'practicebox'], check: ['listen', 'earbox'], sound: ['soundbtn', 'soundbox'] };
@@ -407,17 +517,17 @@ for (const [, box] of Object.values(PANELS)) $(box).addEventListener('keydown', 
 function panel(name) {
   speedy(false); more(false); const was = Object.keys(PANELS).find(k => !$(PANELS[k][1]).hidden);
   for (const [k, [b, box]] of Object.entries(PANELS)) { if (k === name) Pull.reset($(box)); $(box).hidden = k !== name; $(b).setAttribute('aria-expanded', k === name); }
-  document.body.classList.toggle('open', !!name); if (name) { $(PANELS[name][1]).scrollTop = 0; $(PANELS[name][1]).querySelector('[data-close]').focus({ preventScroll: true }); } else if (was && song) (sideways.matches ? $('more') : $(PANELS[was][0])).focus({ preventScroll: true });
+  document.body.classList.toggle('open', !!name); if (name === 'check') takes.draw(); else takes.hush(); if (name) { $(PANELS[name][1]).scrollTop = 0; $(PANELS[name][1]).querySelector('[data-close]').focus({ preventScroll: true }); } else if (was && song) (sideways.matches ? $('more') : $(PANELS[was][0])).focus({ preventScroll: true });
 }
 
 function toggle(v = !playing) {
-  if (v) sheet.rest();
-  if (waiting) { waiting = false; return draw(); }
+  if (v) { sheet.rest(); takes.hush(); }
+  held = false; if (waiting) { waiting = false; return draw(); }
   if (v && loaded < 1) { Sound.start(); waiting = true; return draw(); } // start as soon as the piano has loaded
   ended = false; Sound.start(); Sound.stop(); finished = false;
-  if (v && at.mode === 'step') { if (i === list.length - 1) i = -1; pos = i < 0 ? (ears && !saved.wait ? -L.countIn(part()) : toBeat(-0.8)) : list[i].t; } // Play carries on from the note on screen; from the top it waits a moment for the sound to be ready
+  if (v && at.mode === 'step') { if (i === list.length - 1) i = -1; pos = i < 0 ? (ears && !waits() ? -L.countIn(part()) : toBeat(-0.8)) : list[i].t; } // Play carries on from the note on screen; from the top it waits a moment for the sound to be ready
   if (v && at.mode === 'loop' && pos <= -L.countIn(part()) + 1e-6) pos = toBeat(secs(-L.countIn(part())) - 0.25); // a breath before the first click, so it isn't late
-  if (v && ears && !saved.wait) { cue = Math.max(0, here()); pos = Math.max(-L.countIn(part()), (list[cue]?.t ?? 0) - L.countIn(part())); if (at.mode === 'step') i = L.stepAt(list, pos); } // playing along: a bar to get ready
+  if (v && ears && !waits()) { cue = Math.max(0, here()); pos = Math.max(-L.countIn(part()), (list[cue]?.t ?? 0) - L.countIn(part())); if (at.mode === 'step') i = L.stepAt(list, pos); } // playing along: a bar to get ready
   if (!v && playing && hearing() && ears === 'microphone') own = performance.now() / 1000 + 0.3;
   playing = v; sent = pos - 1e-3; zero = null; early = -1e9; join = true;
   draw();
@@ -503,27 +613,27 @@ function foot(t, p) {
   if ($('pednow').textContent !== says) { $('pednow').textContent = says; $('pedal').classList.toggle('down', down); }
 }
 // Practice time: while music plays, or soon after the learner last did something in a song or a lesson.
-let touched = -1e9, spent = 0;
+let touched = -1e9, spent = 0, played = 0, playedId = ''; // played: seconds with this song since it was opened
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, true);
 function practice(dt) {
   if (!song && !course || document.hidden || !playing && performance.now() - touched > 30000) return;
-  spent += Math.min(dt, 1); if (spent >= 5) { Rewards.practise(saved, spent); spent = 0; save(); }
+  spent += Math.min(dt, 1); if (spent >= 5) { Rewards.practise(saved, spent); if (song) { if (playedId !== song.id) { playedId = song.id; played = 0; } played += spent; Recall.played(saved, song, played, Today.dayOf()); } spent = 0; save(); }
 }
 const inside = (n, t) => n.t <= t + 1e-6 && n.t + n.d > t + 1e-6;
 function tick(dt) {
-  practice(dt); if (playing) dt = Math.min(dt, 0.3); // after a stall the music waits instead of playing every missed note at once
+  practice(dt); resting(dt); if (playing) dt = Math.min(dt, 0.3); // after a stall the music waits instead of playing every missed note at once
   if ($('handbox').open) { preview?.frame(Math.min(dt, 0.1)); return; }
   if (course && LessonView.busy()) return lessonTick(Math.min(dt, 0.1)); if (stage3d) Object.assign(stage3d.want, { names: null, eye: null, shine: [], hush: [], plain: false, bare: false, under: 0 });
   const p = song ? part() : current().parts[0], want = stage3d?.want || {}, loop = at.mode === 'loop'; let now = [], count = '';
   const slow = song ? 1 : 1.7, sec = b => song ? secs(b) : L.secondsAt(p, b) * slow, beat = sec(pos + 1e-3) * 1e3 - sec(pos) * 1e3, run = song ? playing : !still.matches, ns = p.notes.filter(n => L.inStage(n, at.stage));
   if (run) {
-    pos = song ? toBeat(secs(pos) + dt) : pos + dt / beat;
+    if (!held) pos = song ? toBeat(secs(pos) + dt) : pos + dt / beat;
     if (pos >= p.beats) {
       if (!song) { pos -= p.beats + 1; }
-      else if (loop) { const n = L.countIn(p); pos = toBeat(secs(pos) - secs(p.beats) + secs(-n)); if (zero !== null) zero += secs(p.beats) - secs(-n); sent = early; early = -1e9; if (!hearing()) passes++; learned(); over(p); draw(); } // round again, with a fresh count of four
+      else if (loop) { const n = L.countIn(p); pos = toBeat(secs(pos) - secs(p.beats) + secs(-n)); if (zero !== null) zero += secs(p.beats) - secs(-n); sent = early; early = -1e9; if (!hearing()) passes++; learned(); const heard = judge; over(p); if (!heard && !ears) climbs(null); draw(); } // round again, with a fresh count of four
       else { i = list.length - 1; learned(); if (hearing() && ears === 'microphone') { Sound.stop(); own = performance.now() / 1000 + 0.3; } playing = false; over(p); draw(); } // the microphone must not judge the app's own last note
     }
-    if (song && playing) {
+    if (song && playing && !held) {
       if (judge) { judge.t0 = performance.now() / 1000 - secs(pos); judge.at(pos); }
       const ahead = toBeat(secs(pos) + 0.3), t0 = Sound.now(); // queue sound early, so a slow frame can't delay a note
       if (t0 === null) zero = null;
@@ -531,7 +641,7 @@ function tick(dt) {
       const when = b => zero === null ? null : zero + secs(b), due = b => b > sent && b <= ahead, foot = pedalOn();
       for (const n of ns) if (due(n.t)) Sound.play(n.midi, when(n.t), { key: (secs(n.t + n.d) - secs(n.t)) * 0.92 * short(n), ring: secs(n.t + (foot ? n.ring : n.d * 0.92 * short(n))) - secs(n.t), ...touch(n, ns.filter(m => m.t === n.t)) });
       if (saved.click || loop && pos < 0) for (const c of p.clicks ||= L.clicks(p)) if (due(c.t) && (saved.click || c.t < 0)) Sound.click(c.strong, when(c.t));
-      if (loop && ahead >= p.beats && zero !== null) for (const c of p.clicks ||= L.clicks(p)) { // the next count-in, so the beat never stumbles between rounds
+      if (loop && !climb && ahead >= p.beats && zero !== null) for (const c of p.clicks ||= L.clicks(p)) { // the next count-in, so the beat never stumbles between rounds
         const wait = secs(p.beats) + secs(c.t) - secs(-L.countIn(p)); if (c.t < 0 && c.t > early && wait <= secs(pos) + 0.3) { Sound.click(c.strong, zero + wait); early = c.t; }
       }
       if (saved.backing && Backing.ready() && zero !== null) {
@@ -547,10 +657,10 @@ function tick(dt) {
   if (run && !finished) {
     const lead = pos + 0.04 / beat;
     want.down = ns.filter(n => n.t <= lead && n.t + n.d - Math.min(0.22, n.d * 0.3) > lead);
-    want.soon = pos < 0 ? ns.filter(n => n.t === 0) : ns.filter(n => n.t > lead && n.t - lead < 0.6);
+    want.soon = pos < 0 ? ns.filter(n => n.t === 0) : ns.filter(n => n.t > lead && n.t - lead < 0.6); want.faint = faint(ns, lead, lead + 0.9);
     if (stage3d) aim(lead, p, false, (b, round) => sec(b) - sec(pos) + (round ? sec(p.beats) - sec(song ? -L.countIn(p) : -1) : 0)); marks(pos);
   } else {
-    strike -= dt; const s = finished || !song ? null : list[here()];
+    strike -= dt; const s = finished || !song ? null : list[here()]; want.faint = s ? faint(ns, s.t, s.t + 1e-3) : null;
     want.down = []; want.soon = [];
     if (s) { now = [...s.held, ...s.notes]; want.down = strike > 0.15 ? s.held : now; }
     else if (!finished) for (const hand of L.HANDS) if (L.inStage({ hand }, at.stage) && p.notes.some(n => n.hand === hand)) { // rest five fingers on five keys, or show the first notes of a harder song
@@ -571,7 +681,7 @@ function tick(dt) {
   if (keys) keys.querySelectorAll('[data-key]').forEach(b => { const at = stage3d.spot(+b.dataset.key).map(Math.round).join('px ') + 'px'; if (b.at !== at) { b.at = at; [b.style.left, b.style.top, b.style.width, b.style.height] = at.split(' '); } });
 }
 // A lesson of the course says what the piano shows.
-function lessonTick(dt) { at = { part: 0, stage: 'both', mode: 'step' }; LessonView.frame({ stage: stage3d, want: stage3d?.want, aim }); if (stage3d && $('place').querySelector('.scene:not([hidden])')) stage3d.frame(dt); LessonView.lay(stage3d); }
+function lessonTick(dt) { if (stage3d) stage3d.want.faint = null; at = { part: 0, stage: 'both', mode: 'step' }; LessonView.frame({ stage: stage3d, want: stage3d?.want, aim }); if (stage3d && $('place').querySelector('.scene:not([hidden])')) stage3d.frame(dt); LessonView.lay(stage3d); }
 // The first note is played on the 3D piano: a key goes down when it is tapped, and keeps some colour after it is up.
 function firstKeys(want) {
   const p = Welcome.played(), n = p && { midi: p.midi, hand: 'right', finger: 1 }, down = p && performance.now() - p.at < 450; if (want.stage !== 'none') stage3d.snap();
@@ -583,12 +693,12 @@ $('play').onclick = () => toggle();
 $('next').onclick = () => goTo(here() + 1);
 $('prev').onclick = () => goTo(here() - 1);
 $('onward').onclick = () => { Sound.start(); finished ? (location.hash = home) : advance(); };
-$('again').onclick = () => { const up = faster(); if (up) saved.speeds[song.id] = up; open({ ...at }); toggle(true); }; $('where').onclick = () => { if (sideways.matches) more(false); panel('practice'); };
+$('again').onclick = () => { const up = faster(); if (up) setSpeed(up); open({ ...at }); toggle(true); }; $('where').onclick = () => { if (sideways.matches) more(false); panel('practice'); };
 $('bpmfind').onclick = () => Uploads.seek(song.id, true);
 $('letters').onclick = () => { saved.letters = !saved.letters; save(); document.body.dataset.letters = saved.letters ? 'on' : 'off'; draw(); };
 $('ownbpm').onchange = e => { const v = parseInt(e.target.value, 10); if (v) Uploads.setSpeed(song.id, Math.max(20, Math.min(300, v))); else draw(); };
 $('mute').onclick = () => { saved.mute = !saved.mute; save(); Sound.mute(saved.mute); draw(); };
-for (const [name, [b]] of Object.entries(PANELS)) $(b).onclick = () => panel($(b).getAttribute('aria-expanded') === 'true' ? null : name);
+for (const [name, [b]] of Object.entries(PANELS)) $(b).onclick = () => name === 'check' && Takes.on ? (Takes.stop(), panel(name)) : panel($(b).getAttribute('aria-expanded') === 'true' ? null : name);
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => panel(null);
 for (const e of document.querySelectorAll('[data-vol]')) {
   const k = e.dataset.vol, say = () => { e.previousElementSibling.textContent = `${e.value}%`; }; e.value = Math.round(saved.vol[k] * 100); Sound.volume(k, saved.vol[k]); say();
@@ -601,8 +711,9 @@ $('types').onkeydown = e => {
 $('paintprev').onclick = () => recolour(-1); $('paintnext').onclick = () => recolour(1); $('palms').onclick = () => palms(!palm);
 $('hands').onclick = openHands; $('handno').onclick = () => $('handbox').close();
 $('handyes').onclick = () => {
+  if (saved.hand !== chosen) for (const id in saved.fit) delete saved.known[id]; // other notes may change for another hand
   saved.hand = chosen; if (sex) saved.about.gender = sex; else delete saved.about.gender; save(); stage3d?.setHand(chosen); stage3d?.snap(); handBtn(); $('handbox').close(); if (song?.mine) Uploads.refit(song.id); if (!song) drawPlace();
-  if (song) { strip(); draw(); }
+  if (song) { refit(); strip(); draw(); }
 };
 $('pedal').onclick = () => {
   if (song.demo) demoPedal = !demoPedal; else { saved.pedal = !saved.pedal; save(); }
@@ -622,6 +733,7 @@ function setBars(a, b) { settle();
 const barNow = () => [part().from, part().from + part().bars.length - 1];
 for (const [id, d, end] of [['barfromless', -1, 0], ['barfrommore', 1, 0], ['bartoless', -1, 1], ['bartomore', 1, 1]]) $(id).onclick = () => { let [a, b] = barNow(); if (end) { b += d; if (b < a) a = b; } else { a += d; if (a > b) b = a; } if (a >= 1 && b <= song.count) setBars(a, b); };
 $('barfrom').onchange = e => { const v = parseInt(e.target.value, 10), [, b] = barNow(); if (v) setBars(v, Math.max(v, b)); draw(); }; $('barto').onchange = e => { const v = parseInt(e.target.value, 10), [a] = barNow(); if (v) setBars(Math.min(a, v), v); draw(); };
+$('bus').onclick = () => bus(song, part(), at.stage);
 $('barwhole').onclick = () => { open({ ...at, mode: 'loop' }); };
 /* ---------- help ---------- */
 function openHelp() { if (playing || waiting) toggle(false); panel(null); $('helpbox').showModal(); $('helpbox').scrollTop = 0; }
@@ -650,7 +762,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'm') $('mute').click();
   else if (e.key === 'p') $('pedal').click();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (playing || waiting) toggle(false); LessonView.quiet(); if (Listen.on()) { deaf(); said('The microphone was turned off because you left the page.'); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (playing || waiting) toggle(false); LessonView.quiet(); Takes.stop(); takes.hush(); if (Listen.on()) { deaf(); said('The microphone was turned off because you left the page.'); } });
 const route = () => show(location.hash.slice(1));
 // Dark or light, and the pair of colours for the two hands. With nothing chosen, the page follows the device.
 function dress() {
@@ -669,30 +781,39 @@ new MutationObserver(paint).observe(document.documentElement, { attributes: true
 /* ---------- the learner's own songs (see js/upload.js) ---------- */
 const sameNotes = (a, b) => a.beats === b.beats && JSON.stringify([a.notes, a.tempo, a.bars]) === JSON.stringify([b.notes, b.tempo, b.bars]);
 function put(raw) { // add a song, or swap in a newer version of it, without disturbing a part being practised
-  const s = L.compile(raw), k = songs.findIndex(o => o.id === s.id), old = songs[k]; if (k < 0) songs.push(s); else songs[k] = s;
+  const s = L.compile(raw), f = fitted(s), k = songs.findIndex(o => o.id === s.id), old = songs[k]; if (k < 0) songs.push(s); else songs[k] = s;
   if (song?.id !== s.id) { if (!song && !course && place !== 'welcome') drawPlace(); return; }
-  settle(); const was = part(); if (range?.to > s.count) range = null; const whole = at.part >= old.parts.length, cut = !!range, n = s.parts.length === 1 ? 0 : whole ? s.parts.length : Math.min(at.part, s.parts.length), now = cut ? s.cut(range.from, range.to + 1) : s.parts[n] || s.whole, same = sameNotes(was, now), pace = !same && sameNotes({ ...was, tempo: 0 }, { ...now, tempo: 0 }); if (pace && cut) range = { ...range, part: now }; else if (!same) range = null; // only the speed changed: the chosen bars stay
-  if (same) { if (cut) {} else if (whole) s.whole = was; else s.parts[n] = was; }
-  song = s; at = { ...at, part: n }; saved.at[s.id] = range ? { ...at, bars: [range.from, range.to] } : at; save(); $('title').textContent = s.title; loadPiano(); judged = ''; if (same) { score(); draw(); } else { const keep = i; open(at, pace); if (at.mode === 'step') i = Math.min(keep, list.length - 1); draw(); }
+  settle(); const was = part(); if (range?.to > s.count) range = null; const whole = at.part >= old.parts.length, cut = !!range, n = s.parts.length === 1 ? 0 : whole ? s.parts.length : Math.min(at.part, s.parts.length), now = cut ? f.cut(range.from, range.to + 1) : f.parts[n] || f.whole, same = sameNotes(was, now), pace = !same && sameNotes({ ...was, tempo: 0 }, { ...now, tempo: 0 }); if (pace && cut) range = { ...range, part: now }; else if (!same) range = null; // only the speed changed: the chosen bars stay
+  if (same) { if (cut) {} else if (whole) f.whole = was; else f.parts[n] = was; }
+  song = f; at = { ...at, part: n }; saved.at[s.id] = range ? { ...at, bars: [range.from, range.to] } : at; save(); $('title').textContent = s.title; loadPiano(); judged = ''; if (same) { score(); draw(); } else { const keep = i; open(at, pace); if (at.mode === 'step') i = Math.min(keep, list.length - 1); draw(); }
 }
-function drop(id) { const k = songs.findIndex(s => s.id === id); if (k >= 0) songs.splice(k, 1); delete saved.songs[id]; delete saved.at[id]; delete saved.speeds[id]; delete saved.likes[id]; delete saved.stars[id]; if (saved.last === id) saved.last = Object.keys(saved.at).pop() || ''; save(); if (!song) drawPlace(); }
+function drop(id) { const k = songs.findIndex(s => s.id === id); if (k >= 0) songs.splice(k, 1); delete saved.songs[id]; delete saved.at[id]; delete saved.speeds[id]; delete saved.likes[id]; delete saved.stars[id]; for (const k of ['slips', 'recall', 'ready', 'fit', 'known']) delete saved[k][id]; Takes.wipe(t => t.song === id).catch(() => {}); if (saved.last === id) saved.last = Object.keys(saved.at).pop() || ''; save(); if (!song) drawPlace(); }
 function checkBtn() {
   const b = $('check'), job = Uploads.status(song?.id); b.hidden = !editable(); $('sheetedit').hidden = b.hidden; $('todo').hidden = b.hidden || !job; const count = $('tocheck'), n = !b.hidden && !job && song.unsure || 0; count.hidden = !n; if (n) { count.replaceChildren(String(n), el('span', { textContent: n === 1 ? ' note' : ' notes' }), ' to check'); count.setAttribute('aria-label', `${n} ${n === 1 ? 'note' : 'notes'} to check. Opens the sheet editor.`); } if (b.hidden) return; $('todo').textContent = '…'; b.classList.toggle('calls', !!(job || song.unsure));
   b.textContent = job ? job.words : song.unsure ? `Check ${song.unsure} ${song.unsure === 1 ? 'note' : 'notes'}` : 'Edit the sheet'; const top = b.classList.contains('calls'); if (top !== (b.previousElementSibling?.className === 'ptop')) top ? $('practicebox').querySelector('.ptop').after(b) : $('hands').before(b); // first only when it needs the learner
 }
 // The sheet can be edited in every song, not in warm-ups, the demo or the short pieces of the lessons.
 const editable = () => !!song && (song.mine || SONGS.some(s => s.id === song.id) && !song.warmup && !song.demo);
-$('check').onclick = $('sheetedit').onclick = $('tocheck').onclick = () => { if (playing || waiting) toggle(false); panel(null); if (Uploads.status(song.id)) return Uploads.show(); deaf(); Uploads.edit(song); };
+$('check').onclick = $('sheetedit').onclick = $('tocheck').onclick = () => { if (playing || waiting) toggle(false); panel(null); if (Uploads.status(song.id)) return Uploads.show(); deaf(); Uploads.edit(songs.find(s => s.id === song.id) || song); };
 // Where the learner is: bar from 0, beat in the bar, and a hand that plays there.
 function spotNow() { const p = part(), s = list[Math.max(0, here())], t = s?.t ?? 0, k = Math.max(0, p.bars.findLastIndex(b => b <= t + 1e-6)); return { bar: p.from - 1 + k, t: t - p.bars[k], hand: s?.notes[0]?.hand || 'right', began: here() >= 0 }; }
 // Back from the editor: the same part, hand and moment as before, now with the changed notes. An own copy of a built-in song takes over its place and speed.
 function backTo(id, spot, r) {
   if (!song) return; if (id !== song.id) { saved.at[id] = range ? { ...at, bars: [range.from, range.to] } : { ...at }; if (saved.speeds[song.id]) saved.speeds[id] = saved.speeds[song.id]; save(); history.replaceState(null, '', `#${id}`); show(id); }
-  if (!r.changed) return loadPiano(); const p = part(), k = spot.bar + 1 - p.from; if (spot.began && at.mode === 'step' && k >= 0 && k < p.bars.length && list.length) { i = Math.max(0, L.stepAt(list, p.bars[k] + spot.t)); pos = list[i].t; } draw();
+  if (!r.changed) return loadPiano(); delete saved.known[id]; save(); if (saved.fit[id]) { delete saved.fit[id]; save(); refit(); } // what the learner wrote is shown as written
+  const p = part(), k = spot.bar + 1 - p.from; if (spot.began && at.mode === 'step' && k >= 0 && k < p.bars.length && list.length) { i = Math.max(0, L.stepAt(list, p.bars[k] + spot.t)); pos = list[i].t; } draw();
 }
+// The welcome screen over Home. Someone new goes on to the questions.
+function hello() {
+  const isNew = Welcome.isNew(saved);
+  Hello.open({ isNew, names: saved.names, now: new Date(), language: async code => { if (await Languages.use(code) !== code) return false; saved.lang = code; save(); return true; }, go: () => { Sound.start(); isNew ? ask() : $('title').focus({ preventScroll: true }); } });
+  const ask = () => { if (!routed) return void (routed = ask); if (song || place !== 'welcome') return; hearNotes(); Welcome.ask(); drawPlace(); document.getElementById('asktitle')?.focus({ preventScroll: true }); };
+}
+let routed = null; // true when the first page is there. Before that: what to do then
 async function start() {
   Names.page(); Tongue.watch(document.documentElement); await Promise.race([Languages.use(saved.lang || (saved.welcome || saved.last ? 'en' : Languages.device())), new Promise(r => setTimeout(r, 4000))]);
-  Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); // don't wait for ever if the browser won't open its store
+  if (Hello.fits(location.hash)) hello();
+  Sound.mute(saved.mute); handBtn(); dress(); await Promise.race([Uploads.start(), new Promise(r => setTimeout(r, 1500))]); route(); { const then = routed; routed = true; then?.(); } // don't wait for ever if the browser won't open its store
   setTimeout(() => Sheet.load().catch(() => {}), 1200); // fetched early, so a song opens at once
   let before = performance.now(), skip = false; const loop = t => {
     requestAnimationFrame(loop); const rests = song && !playing && strike < -1.5 && !$('handbox').open; if (stage3d) stage3d.want.rests = !!rests;
@@ -700,5 +821,5 @@ async function start() {
     const dt = Math.max(0, (t - before) / 1000); before = t; tick(dt);
   }; requestAnimationFrame(loop);
 }
-globalThis.App = { start, put, drop, spot: spotNow, back: backTo, playing: () => playing || waiting, busy: () => playing || waiting || !!ears || !!course || place === 'welcome' || !!Uploads.status() || !!document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName), go: id => { Sound.start(); if (location.hash.slice(1) === id) show(id); else location.hash = id; }, hand: () => saved.hand, redraw: () => { if (!song) return; const e = document.activeElement, typed = /^bar(from|to)$/.test(e?.id) && e.value; draw(); if (typed) e.value = typed; }, play: m => { Sound.start(); Sound.load([...new Set([...(song?.whole.notes || []).map(n => n.midi), m])]).then(() => { Sound.stop(); Sound.play(m, null, { key: 1, ring: 1 }); }); } };
+globalThis.App = { start, put, drop, spot: spotNow, back: backTo, playing: () => playing || waiting, busy: () => playing || waiting || !!ears || !!course || Hello.on || place === 'welcome' || !!Uploads.status() || !!document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName), go: id => { Sound.start(); if (location.hash.slice(1) === id) show(id); else location.hash = id; }, hand: () => saved.hand, redraw: () => { if (!song) return; const e = document.activeElement, typed = /^bar(from|to)$/.test(e?.id) && e.value; draw(); if (typed) e.value = typed; }, play: m => { Sound.start(); Sound.load([...new Set([...(song?.whole.notes || []).map(n => n.midi), m])]).then(() => { Sound.stop(); Sound.play(m, null, { key: 1, ring: 1 }); }); } };
 }

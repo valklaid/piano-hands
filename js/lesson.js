@@ -271,8 +271,9 @@ const VOLUMES = { piano: 1, click: 0.6, music: 0.5 };
 // remind: weekdays (0 is Sunday) and a time for the calendar event. course: 'done' or 'skipped' by lesson id.
 const some = (o, fits) => Object.fromEntries(Object.entries(obj(o)).filter(([k, v]) => fits(v, k)));
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+const safeKeys = (k, v) => k in Object.prototype ? undefined : v; // names such as __proto__ from a damaged file would change every object
 function loadProgress(text) {
-  let p; try { p = JSON.parse(text); } catch { p = null; }
+  let p; try { p = JSON.parse(text, safeKeys); } catch { p = null; }
   p = obj(p);
   const songs = {};
   for (const [id, v] of Object.entries(obj(p.songs))) songs[id] = obj(v);
@@ -282,7 +283,7 @@ function loadProgress(text) {
     titles: some(p.titles, v => typeof v === 'string' && v.trim() && v.length <= 80), hidden: some(p.hidden, v => v === 1),
     likes: some(p.likes, v => v === 1), backing: p.backing === true, goals: some(p.goals, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 7), wait: p.wait !== false, stars: some(p.stars, v => [1, 2, 3].includes(v)), days: some(p.days, (v, k) => /^\d{4}-\d\d-\d\d$/.test(k) && Number.isFinite(v) && v > 0), goal: Number.isInteger(p.goal) && p.goal >= 1 && p.goal <= 7 ? p.goal : 3,
     remind: { days: Array.isArray(p.remind?.days) ? p.remind.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [], time: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.remind?.time) ? p.remind.time : '18:00' }, course: some(p.course, v => v === 'done' || v === 'skipped'),
-    phones: p.phones === true, sheet: p.sheet === 'only' ? 'only' : 'with', letters: p.letters !== false, look: ['light', 'dark'].includes(p.look) ? p.look : 'device', safe: p.safe === true, vol: Object.fromEntries(Object.entries(VOLUMES).map(([k, v]) => { const x = obj(p.vol)[k]; return [k, Number.isFinite(x) && x >= 0 && x <= 1 ? x : v]; })),
+    phones: p.phones === true, rest: p.rest !== false, slips: some(p.slips, v => v === obj(v)), recall: some(p.recall, v => v === obj(v)), ready: some(p.ready, v => v === obj(v)), ear: { ...obj(p.ear) }, fit: some(p.fit, v => v === 1), climb: Number.isFinite(p.climb) && p.climb >= 0.05 && p.climb <= 0.75 ? p.climb : 0, fade: p.fade === true, known: some(p.known, v => v === obj(v)), sheet: p.sheet === 'only' ? 'only' : 'with', letters: p.letters !== false, look: ['light', 'dark'].includes(p.look) ? p.look : 'device', safe: p.safe === true, vol: Object.fromEntries(Object.entries(VOLUMES).map(([k, v]) => { const x = obj(p.vol)[k]; return [k, Number.isFinite(x) && x >= 0 && x <= 1 ? x : v]; })),
     speeds: Object.fromEntries(Object.entries(obj(p.speeds)).filter(([, v]) => Number.isFinite(v) && v > 0 && v < 20)) };
 }
 // Where the learner stopped in a song, or its beginning if that place no longer exists.

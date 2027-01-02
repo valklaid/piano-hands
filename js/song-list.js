@@ -33,7 +33,7 @@ function cover(s) {
 // What a song's card says: its level and length, then how far the learner got.
 function facts(s, info) {
   const n = info.doneIn(s), count = s.parts.length;
-  const guess = s.mine && globalThis.Uploads?.speedOf(s.id); return { level: s.level, long: Lesson.lengthText(s), bpm: `${Lesson.bpmAt(s.whole, 0, 1)} BPM${guess && !guess.set ? '?' : ''}`, far: s.partial ? `${s.partial[0]} of ${s.partial[1]} lines read` : s.unsure ? `${s.unsure} to check` : n === count ? 'Learned' : n ? `${n} of ${count} parts` : info.started(s) ? 'Started' : '' };
+  const guess = s.mine && globalThis.Uploads?.speedOf(s.id); return { level: s.level, long: Lesson.lengthText(s), bpm: `${Lesson.bpmAt(s.whole, 0, 1)} BPM${guess && !guess.set ? '?' : ''}`, far: s.partial ? `${s.partial[0]} of ${s.partial[1]} lines read` : s.unsure ? `${s.unsure} to check` : n === count ? info.due === s.id ? 'Time to play it again' : 'Learned' : n ? `${n} of ${count} parts` : info.started(s) ? 'Started' : '' };
 }
 function card(s, info, go, redo) {
   if (editing === s.id) return edit(s, go, redo);
@@ -41,7 +41,7 @@ function card(s, info, go, redo) {
   const paper = el('span', { className: 'cover', ariaHidden: 'true' }), bar = el('i', { className: 'far' }); paper.innerHTML = cover(s); bar.style.setProperty('--far', part); paper.append(bar);
   const b = el('button', { className: 'song', value: s.id, onclick: () => { if (held()) return; go.open(s.id); } }, paper, el('strong', { textContent: s.title }), el('span', { className: 'facts' }, el('span', { textContent: `${f.level}, ${f.long}, ${f.bpm}` }), f.far && el('span', { className: 'got', textContent: f.far })), info.saved.stars[s.id] && Rewards.badge(info.saved.stars[s.id]));
   const on = hearted(info.saved, s), like = el('button', { id: `like-${s.id}`, className: 'like', ariaLabel: `Favourite: ${s.title}`, title: 'Favourite', onclick: () => go.like(s.id) }); like.innerHTML = HEART; like.setAttribute('aria-pressed', on);
-  const more = (x, y) => menu(s, go, redo, b, x, y), pen = s.mine && el('button', { id: `edit-${s.id}`, className: 'pen', ariaLabel: `Edit or delete ${s.title}`, title: 'Edit or delete', onclick: () => { const r = pen.getBoundingClientRect(); more(r.right, r.bottom); } }); if (pen) { pen.innerHTML = DOTS; pen.setAttribute('aria-haspopup', 'menu'); }
+  const more = (x, y) => menu(s, go, redo, b, x, y, info), pen = s.mine && el('button', { id: `edit-${s.id}`, className: 'pen', ariaLabel: `Edit or delete ${s.title}`, title: 'Edit or delete', onclick: () => { const r = pen.getBoundingClientRect(); more(r.right, r.bottom); } }); if (pen) { pen.innerHTML = DOTS; pen.setAttribute('aria-haspopup', 'menu'); }
   hold(b, more);
   return el('div', { className: s.mine ? 'item mine' : 'item' }, b, el('div', { className: 'corner' }, pen, like));
 }
@@ -55,14 +55,16 @@ function hold(b, open) {
   b.addEventListener('contextmenu', e => { e.preventDefault(); if (last === Infinity || shown) return; off(); const r = b.getBoundingClientRect(), key = !e.clientX && !e.clientY; open(key ? r.left + 20 : e.clientX, key ? r.top + 40 : e.clientY); });
 }
 let shown = null; // the menu that is open
-function menu(s, go, redo, from, x, y) {
+function menu(s, go, redo, from, x, y, info) {
   shown?.close(); const name = `songmenu`, item = (text, icon, run, cls = '') => { const b = el('button', { className: cls, textContent: text, onclick: e => run(e.currentTarget) }); b.setAttribute('role', 'menuitem'); b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`); return b; };
   const back = () => (document.querySelector(`.song[value="${s.id}"]`) || from).focus?.({ preventScroll: true }), then = run => () => { box.close(); run(); };
   const bin = item('Delete', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>', b => { if (b.classList.contains('sure')) { box.close(); go.remove(s.id); document.getElementById('find')?.focus({ preventScroll: true }); return; } b.classList.add('sure'); b.lastChild.textContent = s.mine ? 'Really delete? Press again' : 'Take it off the list? Press again'; place(); }, 'gone');
   const box = el('dialog', { id: name, ariaLabel: `${s.title}: what to do` }, el('p', { textContent: s.title }), el('div', { role: 'menu' },
     item('Edit name', '<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>', then(() => { editing = s.id; draft = null; redo(); const f = document.getElementById('newname'); f?.focus(); f?.select(); })),
     item('Edit sheet', '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', then(() => go.edit(s.id))),
-    s.mine && globalThis.Uploads?.canAgain(s.id) && item('Fix unsure parts', '<path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/>', then(() => go.fix(s.id))), bin));
+    s.mine && globalThis.Uploads?.canAgain(s.id) && item('Fix unsure parts', '<path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/>', then(() => go.fix(s.id))),
+    !s.warmup && !s.demo && item(info.saved.ready?.[s.id] ? 'Change the date' : 'Be ready by a date', '<path d="M5 6h14v14H5zM5 10h14M9 3.500v4M15 3.500v4"/>', then(() => go.date(s.id))),
+    !s.demo && item('Practise without a piano', '<path d="M8 3.500h8v17H8zM11 17.500h2"/>', then(() => go.bus(s.id))), !s.warmup && item('Print', '<path d="M7 8V3.500h10V8M7 16H4V8h16v8h-3M7 13.500h10v7H7z"/>', then(() => go.print(s.id))), bin));
   const place = () => { const w = box.offsetWidth, h = box.offsetHeight; box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, x - (x > innerWidth / 2 ? w : 0)))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, y + 6))}px`; };
   box.onclose = () => { box.remove(); shown = null; }; box.addEventListener('cancel', () => setTimeout(back)); box.addEventListener('pointerdown', e => { if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { box.close(); back(); } } });
   box.addEventListener('keydown', e => { const l = [...box.querySelectorAll('button')], i = l.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); l[to % l.length].focus(); } });

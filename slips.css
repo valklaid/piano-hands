@@ -1,0 +1,126 @@
+.slips {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: 12px;
+  border-radius: 22px;
+  color: var(--ink, light-dark(#17151c, #fff));
+  background: var(--panel, light-dark(#fff, #362955));
+  text-align: start;
+}
+.slips h2 {
+  margin: 0 0 8px;
+  margin-inline-start: 12px;
+  font: inherit;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.slips-list {
+  display: grid;
+  grid-template-columns: max-content 1fr auto auto;
+  gap: 6px 12px;
+}
+.slips-list button {
+  --lip: 0px;
+  box-sizing: border-box;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  justify-items: start;
+  min-height: 48px;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft, light-dark(#f2f2f7, #483870));
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.slips-list strong { font-size: 17px; font-weight: 800; }
+.slips-hand { display: flex; align-items: center; gap: 6px; }
+.slips-hand svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: light-dark(var(--leftChip, #cf3019), #ff9683);
+  stroke: none;
+}
+.slips-list [data-hand=right] .slips-hand svg {
+  fill: light-dark(var(--rightChip, #2f60fb), #97bcff);
+  transform: scaleX(-1);
+}
+.slips-count { font-size: 15px; color: var(--quiet, inherit); }
+.slips-loop {
+  width: 20px;
+  height: 20px;
+  justify-self: end;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slips-list button:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+@media (hover: hover) {
+  .slips-list button:hover { box-shadow: inset 0 0 0 2px currentColor; }
+}
+.slips-list button:is([data-down], :active) {
+  color-scheme: light;
+  background: var(--lead, #ffc92e);
+  color: #17151c;
+}
+.slips-list button:is([data-down], :active) .slips-count { color: inherit; }
+
+@media (max-width: 559px), (max-height: 480px) {
+  .slips { padding: 8px; }
+  .slips h2 { margin-bottom: 6px; font-size: 18px; line-height: 20px; }
+  .slips-list { gap: 3px 8px; }
+  .slips-list button { min-height: 44px; font-size: 15px; }
+}
+/* On a short screen, use a single strip if the host has room. */
+@media (max-height: 480px) {
+  .slips { max-width: 900px; }
+}
+@container (min-width: 640px) {
+  .slips-list { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .slips-list button {
+    grid-column: auto;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 8px;
+    padding-block: 8px;
+  }
+}
+@container (max-width: 310px) {
+  .slips-list { grid-template-columns: auto 1fr auto; }
+  .slips-list button { padding-inline: 8px; row-gap: 2px; }
+}
+@container (max-width: 310px) or (min-width: 640px) {
+  .slips-count { grid-area: 2 / 1 / 3 / 3; }
+  .slips-loop { grid-area: 1 / 3 / 3 / 4; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slips-enter { animation: slips-in 200ms ease-out; }
+}
+@keyframes slips-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+/* Speed that climbs: the steps in the corner of the picture. */
+#climb{position:absolute;z-index:2;bottom:12px;inset-inline-start:12px;display:flex;gap:4px;padding:5px;border-radius:16px;background:var(--panel);font-weight:600;font-size:15px}
+#climb[hidden]{display:none}
+#climb span{padding:5px 9px;border-radius:11px;color:var(--quiet)}
+#climb .did{color:var(--ink)}
+#climb .now{background:var(--main);color:var(--mainInk);font-weight:800}
+@media (max-width:900px){#climb .edge{display:none}#climb{font-size:13px;bottom:8px;inset-inline-start:8px}}
+#climbnote:empty,#fadenote:empty{display:none}
+@media (max-height:480px){#climb{bottom:auto;top:8px}}

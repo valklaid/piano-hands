@@ -1,4 +1,4 @@
-// Listens to a real piano through the microphone. The sound stays on this device: nothing is recorded or sent.
+// Listens to a real piano through the microphone. The sound stays on this device: this file keeps and sends nothing. Recording is js/record.js.
 {
 const WORDS = {
   asking: 'Your browser may ask to use the microphone. Choose Allow.',

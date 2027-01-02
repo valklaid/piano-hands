@@ -153,3 +153,17 @@ body:not([data-view=lesson]) header{padding-top:18px;padding-bottom:0}
 @media(max-height:640px){.is-plan .words>p{display:none}}
 .door{scroll-margin-top:calc(12px + env(safe-area-inset-top))}
 [dir=rtl]{--from:100%}
+/* Progress in a file, and the window that asks who is who (js/backup-view.js) */
+.backup .pair{display:flex;flex-wrap:wrap;gap:8px}.backup .pair button{flex:1 1 200px;min-height:50px}.backup .hint:empty{display:none}.backup .hint{margin:12px 0 0}
+.askbox{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;padding:22px;border:0;border-radius:24px;background:var(--ground);color:var(--ink)}.askbox h2{margin:0 0 4px;font-size:25px;letter-spacing:-.02em}.askbox p{margin:12px 0 0}.askbox .top p{margin:0;color:var(--quiet)}.askbox .hint:empty{display:none}
+.askbox .rows{display:grid;gap:10px;margin-top:16px}.askbox label{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:10px 14px;border-radius:16px;background:var(--panel)}.askbox label b{overflow-wrap:anywhere;min-width:0}.askbox select{font:inherit;font-weight:700;color:var(--ink);background:var(--soft);border:0;border-radius:12px;min-height:48px;padding:0 12px;max-width:100%}.askbox select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.askbox .act{display:flex;gap:8px;margin-top:18px}.askbox .act button{min-height:52px}.askbox .act .lead{flex:1}
+/* Weak bars, recordings and resting (js/slips-view.js, js/record.js) */
+.sheetweak{position:absolute;inset:0;pointer-events:none}.sheetweak i{position:absolute;border-radius:10px;background:#ff8a3d33;box-shadow:inset 0 -3px 0 #e5671a66}
+#slipend{position:absolute;inset:auto 12px 12px;z-index:3;display:grid}#slipend[hidden],#slipbars[hidden]{display:none}#slipbars{margin:16px 0 4px}#slipbars .slips{padding:12px 0 0;max-width:none;background:none}#slipbars .slips h2{margin-inline-start:0}
+#recbox{margin-top:8px}#rec{width:100%}#rec::before,.recording #listen::before{content:'';width:12px;height:12px;border-radius:50%;background:#d92020;flex:none}#rec.on{background:#d92020;color:#fff}#rec.on::before{background:#fff;border-radius:3px}
+.recording #listen svg{display:none}#recsay:empty{display:none}.take{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--soft)}.take>div{flex:1;min-width:0}.take strong,.take small{display:block}.take small{color:var(--quiet)}#takes{margin-top:10px}
+
+/* Printing and "Why this finger?" */
+.askbox label input[type=checkbox]{width:26px;height:26px;margin:0;accent-color:var(--ink)}.askbox label{min-height:52px;cursor:pointer}.askbox progress{width:100%;margin-top:12px;accent-color:var(--ink)}
+#why{display:block;min-height:32px;margin-top:4px;padding:2px 0;border:0;background:none;box-shadow:none;color:var(--quiet);font-size:15px;font-weight:600;line-height:1.35;text-align:start;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px;max-width:70ch}#why[hidden]{display:none}#why:active{transform:none}#why[aria-expanded=true]{text-decoration:none;color:var(--ink)}

@@ -95,11 +95,11 @@ function createSheet(box) {
     }
     cache.delete(key); cache.set(key, page); while (cache.size > KEEP) cache.delete(cache.keys().next().value);
     if (me !== asked) return; if (line) box.parentElement.style.setProperty('--want', `${page.want}px`); const same = now === page; if (now && !same) { light(now, []); now.signs.replaceChildren(); } now = page; now.stage = stage; page.root.dataset.stage = stage; if (box.firstChild !== page.root || box.childNodes.length > 1) box.replaceChildren(page.root); page.root.style.display = '';
-    if (!same) { swipe.reset(); beat = null; marks = []; box.scrollTo(0, 0); foot(page); paint(page, marks); } if (beat === null) page.bar.hidden = true; return true;
+    if (!same) { swipe.reset(); beat = null; marks = []; box.scrollTo(0, 0); foot(page); paint(page, marks); wash(page); } if (beat === null) page.bar.hidden = true; return true;
   }
 
   async function draw(song, part, text, line, scale, width, stale) {
-    const paper = el('div', { className: 'paper' }), bar = el('div', { className: 'sheetbar', hidden: true }), signs = el('div', { className: 'sheetsigns' }), feet = el('div', { className: 'sheetfeet' }), sides = el('div', { className: 'sheetsides', ariaHidden: 'true' }, el('b', { className: 'r', textContent: 'R' }), el('b', { className: 'l', textContent: 'L' })), root = el('div', { className: line ? 'sheetpage oneline' : 'sheetpage', role: 'img', ariaLabel: `Sheet music for ${song.title}` }, sides, bar, paper, feet, signs);
+    const paper = el('div', { className: 'paper' }), bar = el('div', { className: 'sheetbar', hidden: true }), signs = el('div', { className: 'sheetsigns' }), feet = el('div', { className: 'sheetfeet' }), weak = el('div', { className: 'sheetweak', ariaHidden: 'true' }), sides = el('div', { className: 'sheetsides', ariaHidden: 'true' }, el('b', { className: 'r', textContent: 'R' }), el('b', { className: 'l', textContent: 'L' })), root = el('div', { className: line ? 'sheetpage oneline' : 'sheetpage', role: 'img', ariaLabel: `Sheet music for ${song.title}` }, sides, weak, bar, paper, feet, signs);
     root.style.width = line ? 'max-content' : `${width}px`; if (!line) paper.style.width = `${width}px`; // the library lays out for the width of this element, so it must be on the page
     const old = [...box.children]; for (const c of old) c.style.display = 'none'; box.append(root); let osmd, want = 0;
     try {
@@ -107,7 +107,7 @@ function createSheet(box) {
       Object.assign(osmd.EngravingRules, { VexFlowDefaultNotationFontScale: innerHeight <= 480 ? 56 : HEAD, FingeringTextSize: 1.9, FingeringPaddingY: 0.3, PageTopMargin: line ? 0.5 : 4, PageBottomMargin: line ? 0.5 : 3.5, PageLeftMargin: 1, PageRightMargin: 1, BetweenStaffDistance: 4, StaffDistance: innerHeight <= 480 ? 3.5 : 5, VoiceSpacingAddendVexflow: innerWidth <= 640 ? 4 : 6, MinSkyBottomDistBetweenSystems: 4 });
       osmd.zoom = scale; await osmd.load(text); if (stale()) { root.remove(); return null; } osmd.zoom = scale; osmd.render(); if (line) stretch(osmd, paper, width);
     } catch (e) { root.remove(); for (const c of old) c.style.display = ''; throw e; }
-    const page = { root, paper, bar, signs, feet, part, line, heads: [], lit: new Set() }, art = paper.querySelector('svg'), whole = art.getBBox(), room = [0, 0];
+    const page = { root, paper, bar, signs, feet, weak, part, line, heads: [], lit: new Set() }, art = paper.querySelector('svg'), whole = art.getBBox(), room = [0, 0];
     for (let k = 0; k < 4; k++) { // numbers of chords may stand above or below everything else: then the page gets taller, so they are never cut off
       if (line) want = fit(art, whole, room); for (const e of art.querySelectorAll('.letters,.nums,.halo')) e.remove();
       Object.assign(page, places(paper, part, osmd)); const z = page.z, over = [-page.reach[0] / z, page.reach[1] / z - (whole.height + 8 + room[0] + room[1])]; if (!line || over.every(o => o < 0.5)) break; over.forEach((o, i) => { if (o > 0) room[i] += o + 2; });
@@ -316,6 +316,13 @@ function createSheet(box) {
     for (const [a, b] of spans) { const p = where(a), q = b >= page.part.beats - EPS ? { x: page.systems[last].end, sys: last } : where(b); for (let s = p.sys; s <= q.sys; s++) draw(s === p.sys ? p.x : page.spots.find(o => o.sys === s)?.x ?? 0, s === q.sys ? q.x : page.systems[s].end, s, s === p.sys, s === q.sys); }
     if (hint) { const e = el('small', { textContent: hint }); e.style.top = `${page.line ? page.paper.offsetHeight + 7 : page.systems[0].bottom + 7}px`; e.style.left = `${page.spots[0].x}px`; page.feet.append(e); }
   }
+  // A soft wash behind the bars that go wrong most, on the staff of that hand. list: [{ bar, hand }] with bar numbers of the song.
+  let weakBars = [];
+  function wash(page) {
+    page.weak.replaceChildren(); for (const { bar, hand } of weakBars) { const on = page.heads.filter(h => h.n.bar === bar && h.n.hand === hand && Math.abs(h.t - h.n.t) <= 0.02); for (const k of new Set(on.map(h => h.sys))) {
+      const l = on.filter(h => h.sys === k), y = page.systems[k], top = hand === 'left' && y.mid ? y.mid + 4 : y.top, bottom = hand === 'right' && y.mid ? y.mid - 4 : y.bottom, x = Math.min(...l.map(h => h.x - h.w)) - 6, e = el('i'); Object.assign(e.style, { left: `${x}px`, top: `${top}px`, width: `${Math.max(...l.map(h => h.x + h.w)) + 6 - x}px`, height: `${bottom - top}px` }); page.weak.append(e); } }
+  }
+  const weak = list => { weakBars = list; if (now) wash(now); };
   let last = []; // the newest marks, also those given while the music was still being drawn
   const mark = list => { last = marks = list || []; if (now) paint(now, marks); };
   const flag = list => { flags = list; if (now) paint(now, marks); }, pedal = (list, words = '') => { spans = list; hint = words; if (now) foot(now); };
@@ -334,7 +341,7 @@ function createSheet(box) {
     view: () => { if (!now?.line || !api.onswipe) return null; const list = mine(); return { root: now.root, xs: list.map(s => s.x), k: Math.max(0, list.findLastIndex(s => s.t <= (now.spot?.t ?? 0) + EPS)) }; }, still: () => calm.matches,
     start: () => api.onswipe.start(), move: k => api.onswipe.move(mine()[k].t), end: k => api.onswipe.end(mine()[k].t), edge: (side, far) => api.onswipe?.edge(side, far), turn: side => api.onswipe.turn(side), cancel: () => api.onswipe?.cancel(),
   });
-  const api = { show, at, size, clear, mark, flag, pedal, onpick: null, onswipe: null, rest: () => swipe.reset(), asked: null }; return api;
+  const api = { show, at, size, clear, mark, flag, pedal, weak, onpick: null, onswipe: null, rest: () => swipe.reset(), asked: null }; return api;
 }
 globalThis.createSheet = createSheet;
 globalThis.Sheet = { xml, keyOf: L.keyOf, load, split, tuplets, timeOf };

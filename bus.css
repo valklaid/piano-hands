@@ -1,0 +1,216 @@
+/* Practise without a piano. Colours, type and the pressed edge come from app.css. */
+
+html:has(dialog.bus[open]), body:has(dialog.bus[open]) { overflow:hidden; overscroll-behavior:none }
+dialog.bus {
+  --gutter:clamp(14px,3.5vw,50px);
+  position:fixed; inset:0; margin:0; width:100%; height:100dvh; max-width:none; max-height:none;
+  border:0; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font:inherit; color:var(--ink); background:var(--ground); overflow:hidden; overscroll-behavior:none;
+  transition:none; translate:none;
+}
+.bus::backdrop { background:var(--ground) }
+.bus-wrap, .bus-play { height:100%; display:flex; flex-direction:column; min-height:0 }
+.bus-play { flex:1; outline:none }
+.bus [data-hand=right] { --hand:var(--right); --text:var(--rightText); --chip:var(--rightChip) }
+.bus [data-hand=left] { --hand:var(--left); --text:var(--leftText); --chip:var(--leftChip) }
+.bus-top {
+  display:flex; align-items:center; gap:12px; padding:clamp(10px,2.3dvh,24px) var(--gutter);
+  background:var(--panel); border-bottom:1px solid var(--hair);
+}
+.bus-x, .bus-status button { padding:0; min-height:44px; width:44px; flex:none; border-radius:50%; --lip:0px }
+.bus-x, .bus-sound, .bus-choice { background:var(--ground) }
+.bus-name { flex:1; line-height:1.2 }
+.bus-name h2 { font-size:clamp(19px,2vw,26px); font-weight:800; letter-spacing:-.035em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.bus-name p { font-size:14px; color:var(--quiet); margin-top:3px }
+.bus-modes { display:flex; padding:4px; gap:2px; background:var(--ground); border-radius:18px; margin-inline-end:auto }
+.bus-modes button { background:none; --lip:0px; min-height:44px; font-size:15px; border-radius:14px; padding:0 16px }
+.bus-top svg { width:21px; height:21px; stroke-width:2 }
+.bus-choice, .bus-sound {
+  --lip:0px; min-height:44px; display:flex; gap:8px; align-items:center; justify-content:center;
+  padding:0 14px; font-size:15px; border-radius:14px; font-weight:650; flex:none;
+}
+.bus-sound { margin-inline-start:clamp(0px,6vw - 54px,80px) }
+.bus-choice { position:relative; color:var(--text); background:color-mix(in srgb,var(--hand,var(--ink)) 12%,var(--panel)) }
+.bus-choice svg { width:18px; height:18px }
+.bus-choice select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px }
+.bus-choice:focus-within { outline:3px solid var(--ink); outline-offset:2px }
+.bus-choice:has(:disabled) svg { display:none }
+
+/* The first column is the one to play. A chord occupies a single column. */
+.bus-score {
+  width:min(calc(100% - 2 * var(--gutter)),1040px); margin:clamp(12px,4dvh,58px) auto 0;
+  --unit:clamp(54px,7.2vw,84px); --height:clamp(74px,11dvh,108px);
+}
+.bus-status { display:flex; gap:16px; align-items:center; color:var(--quiet); font-size:15px; font-variant-numeric:tabular-nums }
+.bus-status b { font-weight:650 }
+.bus-status button { background:none; margin-inline:-8px -10px }
+.bus-progress { flex:1; height:7px; border-radius:8px; background:var(--soft); overflow:hidden }
+.bus-progress i { display:block; height:100%; border-radius:inherit; background:var(--right) }
+.bus[data-stage=left] .bus-progress i { background:var(--left) }
+.bus[data-stage=both] .bus-progress i { background:var(--ink) }
+.bus-window {
+  position:relative; overflow:hidden; padding:19px 0 5px;
+  mask-image:linear-gradient(90deg,#000 0 91%,transparent);
+}
+.bus-window::before {
+  content:""; position:absolute; width:100%; height:49px; top:calc(50% - 17px);
+  background:repeating-linear-gradient(to bottom,var(--hair) 0 1px,transparent 1px 12px);
+}
+.bus-track { position:relative; display:flex; gap:8px; width:max-content; pointer-events:none }
+.bus-column { display:grid; gap:6px; flex:none; position:relative }
+.bus-column > div { display:flex; gap:3px; height:var(--height) }
+.bus-note {
+  width:calc(var(--unit) * (.55 + .45 * var(--length))); min-width:38px;
+  background:color-mix(in srgb,var(--hand) 14%,var(--panel)); color:var(--text);
+  font-size:calc(var(--height) * .42); font-weight:800; letter-spacing:-.04em; line-height:1;
+  border-radius:16px; display:grid; place-items:center; align-content:center; gap:5px;
+  box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--hand) 16%,transparent);
+}
+.bus-note span { font-weight:650; font-size:clamp(15px,var(--height) * .22,23px); letter-spacing:0 }
+.bus-column:first-child .bus-note { background:var(--lead); color:#17151c; box-shadow:inset 0 0 0 2.5px #17151c,inset 0 -6px 0 #0002 }
+.bus-column:first-child::before {
+  content:""; position:absolute; left:50%; top:-14px; transform:translateX(-50%); border-inline:7px solid transparent; border-top:8px solid var(--ink)
+}
+.bus[data-stage=both] .bus-score { --height:clamp(44px,7dvh,68px); --unit:clamp(50px,6.5vw,76px) }
+.bus[data-stage=both] .bus-column { width:calc(var(--unit) * var(--units)); grid-template-columns:100% }
+.bus[data-stage=both] .bus-window { padding-left:22px }
+.bus[data-stage=both] .bus-note { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:12px; min-width:47px }
+.bus[data-stage=both] .bus-window::before { left:22px }
+.bus[data-stage=both] .bus-score { position:relative }
+.bus[data-stage=both] .bus-column:first-child > div::before {
+  content:'L'; position:absolute; left:-22px; align-self:center; color:var(--text); font-weight:800; font-size:15px
+}
+.bus[data-stage=both] .bus-column:first-child > [data-hand=right]::before { content:'R' }
+
+.bus-guide { flex:1; display:grid; align-content:center; gap:6px; text-align:center; padding:0 12px; z-index:1 }
+.bus-guide strong { font-size:clamp(21px,3.6dvh,34px); line-height:1.17; font-weight:800; letter-spacing:-.035em; text-wrap:balance }
+.bus-guide p { font-size:clamp(15px,2.25dvh,20px); color:var(--quiet); margin-top:4px; font-weight:600; text-wrap:balance }
+.bus-clock { display:flex; gap:6px; justify-content:center; align-items:center; font-size:15px; font-weight:700 }
+.bus-clock span { margin-inline-start:5px }
+.bus-clock i { width:12px; height:12px; border-radius:50%; background:var(--soft); border:1px solid var(--quiet) }
+.bus-clock .lit { background:var(--lead); outline:2px solid var(--ink) }
+
+/* Reserve a thumb's reach below the other four fingers. The wrist runs off the screen. */
+.bus-hands {
+  display:flex; justify-content:center; gap:clamp(8px,6vw,100px); flex:none; height:min(51dvh,104vw,510px);
+  position:relative; isolation:isolate; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+.bus-hands::before {
+  content:""; position:absolute; inset:-8% 0 0; z-index:-1;
+  background:radial-gradient(circle,var(--hair) 1.3px,transparent 1.5px) center/22px 22px;
+  mask-image:linear-gradient(transparent,#000 22%);
+}
+.bus-hand { position:relative; height:100%; width:min(96%,56dvh,498px); container-type:inline-size }
+.bus[data-stage=both] .bus-hand { width:min(45%,56dvh,460px) }
+.bus[data-stage=both] .bus-hands { height:min(50dvh,49vw,475px) }
+.bus-palm {
+  position:absolute; width:100%; height:100%; overflow:visible;
+  stroke:color-mix(in srgb,var(--hand) 44%,var(--ground)); stroke-width:2.5;
+  fill:color-mix(in srgb,var(--hand) 12%,var(--ground));
+}
+.bus-palm path + path { fill:none; stroke:color-mix(in srgb,var(--hand) 28%,var(--ground)) }
+.bus-hand[data-hand=left] .bus-palm { transform:scaleX(-1) }
+.bus .bus-pad {
+  position:absolute; margin:-8.9% 0 0 -8.9%; padding:0; width:17.8%; aspect-ratio:1; min-height:0;
+  font-size:9cqw; line-height:1; font-weight:800; border-radius:50%; touch-action:none; translate:none!important;
+  color:white; background:var(--hand); --depth:color-mix(in srgb,var(--hand),#000 30%);
+  box-shadow:0 1.25cqw 0 var(--depth),0 2cqw 2.8cqw #17151c22,inset 0 .7cqw #ffffff42;
+  transition:none; -webkit-user-select:none; user-select:none;
+}
+.bus-hand[data-hand=left] .bus-pad { color:#17151c }
+.bus .bus-pad[data-next] {
+  color:#17151c; background:var(--lead); --depth:#bb8010;
+  outline:3px solid var(--ink); outline-offset:4px;
+}
+.bus .bus-pad:focus-visible { box-shadow:0 0 0 3px var(--panel),0 0 0 7px var(--ink), inset 0 0 0 4px var(--ink) }
+.bus .bus-pad.pressed { box-shadow:inset 0 1cqw 0 #17151c33; filter:brightness(.92) }
+@media (hover:hover) and (pointer:fine) {
+  .bus-hand[data-hand=left] .bus-pad::after {
+    content:attr(data-key); position:absolute; top:calc(100% + 3.4cqw); color:var(--text); background:var(--panel);
+    font:650 clamp(12px,3.2cqw,16px)/1.4 system-ui; min-width:1.6em; padding:0 .35em; border-radius:6px;
+    border:1px solid var(--hair); box-shadow:0 2px 0 var(--hair); pointer-events:none;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .bus:not(.bus-still) .bus-pad.pressed { translate:0 1.2cqw!important }
+  .bus:not(.bus-still) .bus-progress i { transition:width .15s }
+}
+dialog.bus.bus-still button { transition:none!important; translate:none!important; scale:none!important }
+
+.bus-message { flex:1; display:grid; place-content:center; justify-items:center; text-align:center; padding:16px; gap:28px }
+.bus-message h2 { font-size:clamp(24px,4vw,40px); line-height:1.2; letter-spacing:-.03em; max-width:22em; text-wrap:balance; outline:none }
+.bus-message div { display:flex; flex-wrap:wrap; gap:10px; justify-content:center }
+.bus-message button { min-height:50px }
+
+@media (max-width:1000px) {
+  .bus-top { gap:8px; padding-inline:min(18px,var(--gutter)) }
+  .bus-modes button, .bus-choice { font-size:14px; padding:0 10px; gap:6px }
+  .bus-sound { width:44px; padding:0; margin:0 }
+  .bus-sound span { display:none }
+}
+@media (max-width:759px) and (min-height:481px) {
+  .bus-top { flex-wrap:wrap; row-gap:12px; padding-block:12px }
+  .bus-modes { order:1; width:100%; justify-content:center }
+  .bus-modes button { flex:1 0 auto; padding:0 3px; font-size:clamp(13px,3.8vw,16px) }
+  .bus-score { margin-top:clamp(6px,2dvh,22px) }
+  .bus-guide strong { font-size:clamp(21px,5.9vw,28px) }
+  .bus-hands { height:min(47dvh,104vw) }
+  .bus-hand { width:min(98%,54dvh) }
+  .bus[data-stage=both] .bus-hands { height:min(39dvh,48vw) }
+}
+@media (max-width:480px) {
+  .bus-top { gap:10px 6px; padding-inline:12px }
+  .bus-name p { font-size:13px }
+  .bus-x { margin-inline-start:-6px; background:none }
+  .bus-choice { padding-inline:9px; gap:2px }
+  .bus-status { font-size:14px; gap:12px }
+  .bus-top svg { width:19px; height:19px }
+  .bus-message div { flex-direction:column; width:min(240px,100%) }
+}
+@media (max-width:359px) {
+  .bus-modes svg { display:none }
+  .bus-choice { max-width:86px; line-height:1.1 }
+}
+@media (min-height:481px) and (max-height:710px) and (max-width:759px) {
+  .bus-top { row-gap:6px; padding-block:8px }
+  .bus-score { margin-top:4px; --height:66px }
+  .bus-hands { height:43dvh }
+  .bus-hand { width:min(96%,51dvh) }
+  .bus-guide { gap:2px }
+  .bus-guide p { margin-top:2px }
+}
+@media (max-height:600px) {
+  .bus-score { margin-top:0; --height:60px }
+  .bus-guide strong { font-size:19px }
+  .bus-guide p, .bus-clock { font-size:14px; margin:0 }
+  .bus-guide { gap:0 }
+  .bus-hands { height:40dvh }
+}
+@media (max-height:480px) {
+  .bus-top { padding:4px 10px; gap:6px }
+  .bus-modes { padding:2px; border-radius:13px }
+  .bus-top button, .bus-choice { min-height:40px; font-size:14px; border-radius:11px }
+  .bus-name h2 { font-size:17px }
+  .bus-name p { font-size:12px; margin:0 }
+  .bus-score, .bus[data-stage=both] .bus-score { --height:clamp(32px,10dvh,44px); --unit:55px; display:flex; align-items:center; gap:12px; width:96% }
+  .bus-status { display:grid; grid-template-columns:auto auto; gap:0; flex:none; font-size:13px }
+  .bus-status button { margin:0 }
+  .bus-progress { grid-area:2/1; height:5px; margin-top:-8px }
+  .bus-window { flex:1; padding:10px 0 4px }
+  .bus-column { gap:3px }
+  .bus-column:first-child::before { top:-9px; border-top-width:6px }
+  .bus .bus-note { display:flex; align-items:center; justify-content:center; font-size:20px; border-radius:10px; min-width:45px }
+  .bus-guide { display:flex; align-items:center; justify-content:center; gap:12px; line-height:1.15 }
+  .bus-guide strong { font-size:18px }
+  .bus-guide p { font-size:13px }
+  .bus-hands, .bus[data-stage=both] .bus-hands { height:min(46dvh,calc(100dvh - 204px - env(safe-area-inset-bottom) - env(safe-area-inset-top))) }
+  .bus-hand, .bus[data-stage=both] .bus-hand { width:min(45%,80dvh,350px) }
+  .bus-hand[data-hand=left] .bus-pad::after { display:none }
+}
+@media (max-height:480px) and (max-width:740px) {
+  .bus-top { padding-inline:4px; gap:3px }
+  .bus-modes svg { display:none }
+  .bus-top .bus-modes button, .bus-choice { font-size:13px; padding:0 6px }
+  .bus-top .bus-choice { max-width:86px; line-height:1 }
+  .bus-guide p { display:inline; margin-inline-start:8px }
+}

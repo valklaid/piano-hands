@@ -269,7 +269,7 @@ globalThis.createStage = function (canvas) {
       h.z = glide(at.z, plan.z, time, dt, true);
       h.y = glide(at.y, plan.up || 0, snap ? 0 : Math.max(time, 0.18), dt, true);
       const turned = glide(at.turn, -plan.turn * h.sign, time, dt, true);
-      h.show += ((!active ? 0 : h.hides > 0.25 ? 0.6 : 1) - h.show) * (snap ? 1 : ease(8, dt));
+      h.show += ((!active ? 0 : (h.hides > 0.25 ? 0.6 : 1) * (want.faint?.[h.name] ?? 1)) - h.show) * (snap ? 1 : ease(8, dt));
       h.group.scale.set(h.sign, 1, 1);
       h.group.position.set(h.x, h.y, h.z);
       h.group.rotation.set(0, turned, 0);
@@ -329,7 +329,7 @@ globalThis.createStage = function (canvas) {
     for (const k of keys.values()) {
       const n = want.down.find(n => n.midi === k.m), s = !n && want.soon.find(n => n.midi === k.m);
       if (k.m in under) k.played = n; // once its finger has left, a key stays up, though the pedal holds the sound
-      k.down = under[k.m] ?? k.down + ((n && k.played !== n ? 1 : 0) - k.down) * quick; const shine = !n && !s && want.shine.includes(k.m); k.tint += ((n || shine ? 1 : s ? 0.3 : 0) - k.tint) * quick;
+      k.down = under[k.m] ?? k.down + ((n && k.played !== n ? 1 : 0) - k.down) * quick; const shine = !n && !s && want.shine.includes(k.m); k.tint += ((n || shine ? 1 : s ? 0.3 * (want.faint?.[s.hand] ?? 1) : 0) - k.tint) * quick;
       if (n || s) k.color.copy((n || s).shine ? GOLD : colors[(n || s).hand]); else if (shine) k.color.copy(GOLD);
       const pos = L.keyPos(k.m), out = pos < want.range[0] - 0.4 || pos > want.range[1] + 0.4 ? 1 : 0; k.out += (out - k.out) * quick; k.dim(k.out);
       k.pivot.rotation.x = k.down * (k.black ? 0.075 : 0.062);
@@ -348,12 +348,12 @@ globalThis.createStage = function (canvas) {
       h.fade(h.show); h.press.forEach((p, f) => h.u.glow.value[f] = p);
       h.pose(h.targets);
       const fingers = h.joints.map(j => j.map(q => v3.fromArray(q).applyMatrix4(h.group.matrixWorld).toArray())); h.hides = active && toPlay.some(n => !(n.hand === h.name && h.rise > 0.5 && due > 0.5) && Pose.covers(fingers, n.spot)) /* in the air it may pass over its own next letters */ ? (snap ? 1 : (h.hides || 0) + dt) : 0; // seconds a letter to play has been hidden: a finger just passing over doesn't count
-      h.letter.position.set(h.shape[2].base[0] + 0.6, h.shape[2].base[1] + 1.2, h.shape[2].base[2] + (small ? 1.2 : camera.aspect > 1.9 ? 1.2 : 2.6)).applyMatrix4(h.group.matrixWorld); { const sc = world * 1.15 * h.letter.position.distanceTo(camera.position); h.letter.scale.set(sc, sc, 1); h.letter.material.opacity = active ? 1 : 0; h.letter.visible = active && !want.eye; }
+      h.letter.position.set(h.shape[2].base[0] + 0.6, h.shape[2].base[1] + 1.2, h.shape[2].base[2] + (small ? 1.2 : camera.aspect > 1.9 ? 1.2 : 2.6)).applyMatrix4(h.group.matrixWorld); { const sc = world * 1.15 * h.letter.position.distanceTo(camera.position); h.letter.scale.set(sc, sc, 1); h.letter.material.opacity = active ? want.faint ? h.show : 1 : 0; h.letter.visible = active && !want.eye; }
       h.badges.forEach((s, f) => {
         const j = h.joints[f], a = small ? j.at(-2) : j[1], b = small ? j.at(-1) : j[2], k = small ? 0.8 : f ? 0.12 : 0.85, on = !!h.on[f], look = on ? 1 : small ? 2 : 0; // on a small screen the numbers sit on the fingertips, and a finger that rests has only a faint one
         s.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 0.7, a[2] + (b[2] - a[2]) * k).applyMatrix4(h.group.matrixWorld);
         const sc = world * s.position.distanceTo(camera.position) * (small ? on ? 1 : 0.85 : 1 + 0.28 * h.press[f]); s.scale.set(sc, sc, 1);
-        s.visible = active && !want.eye; if (look !== s.look) { s.look = look; s.material.map = h.maps[f][look]; s.material.opacity = look === 2 ? 0.6 : 1; }
+        s.visible = active && !want.eye; if (look !== s.look) { s.look = look; s.material.map = h.maps[f][look]; s.material.opacity = look === 2 ? 0.6 : 1; } if (want.faint || s.faded) { s.material.opacity = (want.faint ? h.show : 1) * (look === 2 ? 0.6 : 1); s.faded = !!want.faint; }
       });
     }
     snap = false; renderer.render(scene, camera);

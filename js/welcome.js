@@ -40,9 +40,9 @@ const titleOf = (info, x) => (x.kind === 'song' ? info.songs.find(s => s.id === 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 const NOTES = [60, 62, 64, 65, 67, 69, 71, 72], HEAR = Array.from({ length: 24 }, (_, i) => 53 + i), STAY = 420; // each answer plays a white key from middle C up; ms an answer is seen before the next question
-let step = 0, timer = 0, seen = null;
+let step = 0, timer = 0, seen = null, first = 0; // first: 1 after the welcome screen (js/hello.js), so Back never opens a second one
 // step: 0 opening, then the questions asked, then the plan and the first note
-const begin = () => { clearTimeout(timer); step = 0; seen = null; };
+const begin = () => { clearTimeout(timer); step = first = 0; seen = null; };
 const lead = (id, text, onclick) => el('button', { id, className: 'lead', textContent: text, onclick }), quiet = (id, text, onclick) => el('button', { id, className: 'quiet', textContent: text, onclick });
 const head = text => el('h1', { id: 'asktitle', tabIndex: -1, textContent: text });
 
@@ -60,7 +60,7 @@ const SCREENS = {
   ask(info, go, to) {
     const s = info.saved, a = s.about, list = asked(a), q = list[step - 1], next = () => to(step + 1), on = v => String(has(s, q.k, v));
     const bar = el('div', { className: 'far', role: 'progressbar', ariaLabel: `Question ${step} of ${list.length}`, ariaValueMin: 0, ariaValueMax: list.length, ariaValueNow: step }, el('i')); bar.style.setProperty('--far', step / list.length);
-    const back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK;
+    const back = el('button', { id: 'askback', ariaLabel: 'Back', onclick: () => to(step - 1) }); back.innerHTML = BACK; if (step <= first) back.style.visibility = 'hidden';
     const board = cards(q.q, q.opts(a).map(([v, text, small], i) => [`ask-${v.toLowerCase().replaceAll(' ', '-')}`, text, small, on(v), () => {
       clearTimeout(timer); put(s, q.k, v, info.now); go.keep(q.k); if (on(v) === 'true') go.note(NOTES[i]);
       [...board.children].forEach((b, n) => b.setAttribute('aria-pressed', on(q.opts(a)[n][0]))); if (!q.many) timer = setTimeout(next, STAY);
@@ -94,10 +94,10 @@ const SCREENS = {
 };
 // info: { saved, songs, now }. go: { to(place), finish(place), keep(question), ready(), note(midi) }.
 function draw(box, info, go) {
-  const n = asked(info.saved.about).length, name = !step ? 'open' : step <= n ? 'ask' : step === n + 1 ? 'plan' : 'note', to = k => { clearTimeout(timer); step = Math.max(0, k); go.redraw(); };
+  const n = asked(info.saved.about).length, name = !step ? 'open' : step <= n ? 'ask' : step === n + 1 ? 'plan' : 'note', to = k => { clearTimeout(timer); step = Math.max(first, k); go.redraw(); };
   const page = el('section', { className: `welcome is-${name}` }, ...SCREENS[name](info, go, to)); const id = box.contains(document.activeElement) && document.activeElement.id; box.replaceChildren(page); if (seen === step) { if (id) document.getElementById(id)?.focus({ preventScroll: true }); return; }
   const d = seen === null ? 0 : step > seen ? 36 : -36; seen = step; if (!d) return; page.querySelector('#asktitle').focus({ preventScroll: true }); scrollTo(0, 0);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) page.animate([{ opacity: 0, transform: `translateX(${d}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }); else page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
 }
-globalThis.Welcome = { played: () => deep, ASK, asked, HEAR, isNew, put, answer, suggested, tips, begin, draw, stop: () => clearTimeout(timer) };
+globalThis.Welcome = { played: () => deep, ask: () => { clearTimeout(timer); step = first = 1; seen = null; },  ASK, asked, HEAR, isNew, put, answer, suggested, tips, begin, draw, stop: () => clearTimeout(timer) };
 }

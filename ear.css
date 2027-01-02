@@ -1,0 +1,133 @@
+/* Play by ear uses the lesson colours and the button edges from app.css. */
+html:has(dialog.ear[open]){overflow:hidden}
+dialog.ear{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;border:0;background:var(--ground);color:var(--ink);font:inherit;overscroll-behavior:contain}
+dialog.ear::backdrop{background:var(--ground)}
+.ear.ear-still,.ear.ear-still::backdrop,.ear.ear-still *{transition:none!important;animation:none!important;translate:none!important}
+.ear.ear-still button{scale:none!important}
+.ear-shell{--pad:clamp(12px,3vw,32px);width:min(100%,1060px);margin:auto;height:100%;display:grid;align-content:center;gap:clamp(12px,2.5dvh,28px);padding:max(10px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
+.ear h2{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:800;letter-spacing:-.04em;text-wrap:balance;outline:none}
+.ear p{font-size:clamp(16px,2vw,20px);line-height:1.35;margin-top:10px;text-wrap:balance}
+.ear-head{position:relative;display:flex;align-items:center;justify-content:space-between}
+.ear-exit{width:46px;padding:0;border-radius:50%;flex:none}
+.ear-back{padding-inline:10px 14px;gap:4px}
+.ear-back svg,.ear :dir(rtl).ear-level>svg:last-child,.ear-actions:dir(rtl) svg:last-child{scale:-1 1}
+.ear-back:dir(rtl) svg{scale:1}
+.ear-picture{width:auto;height:100%;stroke:none;fill:none;overflow:visible}
+.ear-wave{opacity:0}
+.ear-playing .ear-wave{opacity:1}
+
+/* Each cover is a preview of the exercise. */
+.ear-menu .ear-head{border-radius:22px;background:var(--stage);padding:0 clamp(18px,4vw,44px);height:clamp(148px,26dvh,232px)}
+.ear-menu .ear-picture{height:88%;max-width:46%;margin-inline-end:4%}
+.ear-menu p{max-width:34ch}
+.ear-menu .ear-exit{position:absolute;inset-block-start:12px;inset-inline-end:12px}
+.ear-list{display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,1.65dvh,16px) 18px}
+.ear-level{padding:8px 16px 10px 12px;gap:14px;justify-content:start;text-align:start;height:clamp(68px,12.6dvh,116px)}
+.ear-cover{width:auto;height:min(100%,80px);aspect-ratio:1.2;border-radius:10px;stroke:none}
+.ear-number{width:1.3em;text-align:center;font-size:20px;font-weight:800;color:var(--quiet)}
+.ear-label{flex:1}
+.ear-label strong,.ear-label small{display:block;line-height:1.22}
+.ear-label strong{font-size:clamp(17px,2.1vw,22px);font-weight:800;letter-spacing:-.02em}
+.ear-label small{font-size:clamp(14px,1.6vw,16px);margin-top:4px;font-weight:500;color:var(--quiet)}
+.ear-best{font-size:15px;font-weight:800;color:var(--rightText)}
+@media(max-width:920px){
+  .ear-level{padding-inline:8px;gap:8px}
+  .ear-cover{max-width:72px}
+}
+@media(max-width:739px) and (min-height:481px){
+  .ear-menu{max-width:530px;gap:1.6dvh}
+  .ear-menu .ear-head{height:clamp(108px,18dvh,166px);padding-inline:16px}
+  .ear-menu .ear-head>div{width:62%}
+  .ear-menu .ear-picture{max-width:42%;margin:24px -8px 0;height:auto}
+  .ear-menu p{font-size:14px;margin-top:6px}
+  .ear-menu .ear-exit{inset-block-start:3px;inset-inline-end:4px;background:none;--lip:0px}
+  .ear-list{grid-template-columns:1fr;gap:1dvh}
+  .ear-level{height:clamp(54px,8.55dvh,86px);padding-block:5px 7px}
+  .ear-number{font-size:16px}
+  .ear-label small{margin-top:2px;font-size:13px}
+}
+@media(max-height:720px) and (min-width:740px),(max-height:480px){
+  .ear-menu{gap:10px}
+  .ear-menu .ear-head{height:clamp(72px,22dvh,148px);padding-inline:20px}
+  .ear-menu h2{font-size:clamp(24px,7dvh,34px)}
+  .ear-menu p{font-size:14px;margin-top:4px;max-width:50ch}
+  .ear-menu .ear-picture{margin-inline-end:9%}
+  .ear-list{gap:8px 12px}
+  .ear-level{height:clamp(52px,15.5dvh,100px);padding-block:5px 7px}
+  .ear-label strong{font-size:17px}
+  .ear-label small{font-size:13px;margin-top:2px}
+}
+
+/* A question and its response share a centre line. Sideways phones put them side by side. */
+.ear-game,.ear-end{position:relative;text-align:center;justify-items:center;grid-template-columns:100%}
+.ear-game{max-width:1020px;grid-template-rows:auto 1fr auto;align-items:center;gap:1.5dvh;padding-block:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-bottom));max-height:960px}
+.ear-game .ear-head,.ear-end .ear-head{width:100%}
+.ear-progress{position:absolute;inset-inline-start:50%;transform:translateX(-50%);font-weight:700;font-size:15px;width:clamp(132px,34vw,310px)}
+.ear-progress:dir(rtl){transform:translateX(50%)}
+.ear-progress>div{display:flex;gap:4px;margin-top:6px}
+.ear-progress i{height:8px;border-radius:4px;background:var(--soft);flex:1}
+.ear-progress .ear-now{background:var(--lead);outline:2px solid var(--ink)}
+.ear-progress .ear-done{background:var(--ink)}
+.ear-prompt,.ear-response{display:grid;justify-items:center;width:100%;align-content:center}
+.ear-prompt p{margin:8px 12px 0;color:var(--quiet)}
+.ear-listen{display:grid;justify-items:center;align-content:center;margin-top:1.6dvh;gap:1.6dvh}
+.ear-listen .ear-picture{height:clamp(86px,20dvh,220px);max-width:80vw}
+.ear-again,.ear-actions button{font-weight:750;font-size:18px;min-height:54px;min-width:164px;border-radius:16px}
+.ear-status{font-size:clamp(18px,2.5vw,23px);font-weight:750;line-height:1.2;margin-block-end:2dvh}
+.ear-box{display:flex;justify-content:center;width:100%}
+.ear-actions{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:2.4dvh}
+.ear-game .ear-actions{min-height:54px}
+.ear-options{max-width:590px;gap:clamp(12px,2vw,20px)}
+.ear-option{flex:1;position:relative;height:clamp(122px,22dvh,200px);flex-direction:column;gap:6px;font-weight:800;font-size:clamp(22px,3vw,30px);border-radius:22px;line-height:1.1}
+.ear-option>svg{width:clamp(40px,7.6dvh,66px);height:auto;stroke:#17151c}
+.ear-option>svg:not(:has(circle)){stroke:currentColor}
+.ear-option small{font-weight:550;font-size:16px}
+.ear-option .ear-mark{position:absolute;top:12px;inset-inline-end:12px}
+.ear-lit.ear-option,.ear-piano .ear-white.ear-lit{background:var(--lead);color:#17151c}
+.ear-end{gap:18px}
+.ear-end .ear-head{position:absolute;top:max(16px,env(safe-area-inset-top));width:calc(100% - 2 * var(--pad))}
+.ear-end .ear-picture{height:min(28dvh,250px);max-width:88vw}
+.ear-end h2{max-width:22ch}
+.ear-end p{margin:0}
+
+/* Only the white keys are targets. Their full lower ends stay at least 44px wide. */
+.ear-piano{display:flex;position:relative;width:clamp(calc(44px * var(--count)),100%,calc(100px * var(--count)));height:clamp(148px,27dvh,256px);background:#17151c;border-top:10px solid #523993;border-radius:8px;box-shadow:0 0 0 4px #17151c}
+.ear-white.ear-white{position:relative;flex:1;padding:0 0 12px;flex-direction:column;justify-content:end;gap:4px;border-radius:0 0 6px 6px;font-size:clamp(17px,3vw,26px);font-weight:800;line-height:1.15;background:var(--key);color:#17151c;border-inline:1px solid #17151c;--lip:7px;--edge:#17151c30;--ink:#17151c}
+.ear-piano button.ear-white:is(:hover,[data-down]){translate:none;scale:none}
+.ear-white.ear-white:focus-visible{outline:4px solid #2448bd;outline-offset:-5px}
+.ear-sharp{position:absolute;z-index:1;top:0;inset-inline-start:calc((var(--after) - .3) * 100% / var(--count));background:#17151c;box-shadow:inset 0 -5px #090811;border-radius:0 0 5px 5px;width:calc(60% / var(--count));height:54%}
+.ear-white .ear-mark svg{width:clamp(17px,3dvh,25px);height:auto}
+@media(max-width:739px){
+  .ear-game{padding-inline:0}
+  .ear-game .ear-head{padding-inline:12px}
+  .ear-progress{font-size:13px}
+  .ear-back{padding-inline:4px 10px;gap:0}
+  .ear-again,.ear-actions button{min-width:142px;font-size:16px;min-height:48px}
+  .ear-options{padding-inline:14px}
+  .ear-piano{max-width:calc(100% - 16px);min-width:calc(44px * var(--count))}
+  .ear-prompt h2{margin-inline:10px}
+  .ear-game .ear-actions{min-height:48px}
+}
+@media(max-height:715px){
+  .ear-game{padding-block:10px;gap:8px}
+  .ear-prompt h2{font-size:30px}
+  .ear-prompt p{font-size:16px;margin-top:6px}
+  .ear-listen .ear-picture{height:16dvh}
+  .ear-white.ear-white{font-size:18px}
+  .ear-again,.ear-actions button{min-height:46px}
+  .ear-game .ear-actions{min-height:46px}
+}
+@media(max-height:480px) and (min-width:560px){
+  .ear-game{grid-template: auto 1fr / minmax(0,1fr) minmax(352px,1.35fr);gap:10px 22px}
+  .ear-game .ear-head{grid-column:1/-1}
+  .ear-listen .ear-picture{height:28dvh}
+  .ear-piano,.ear-option{height:44dvh}
+  .ear-end{gap:8px}
+  .ear-end h2{font-size:30px}
+  .ear-actions button{min-width:140px;font-size:16px}
+  .ear-status{font-size:18px}
+  .ear-prompt h2{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){
+  dialog.ear,.ear::backdrop,.ear *{transition:none!important;animation:none!important}
+}
